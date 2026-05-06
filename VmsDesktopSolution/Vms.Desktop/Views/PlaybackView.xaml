@@ -1,0 +1,463 @@
+<UserControl x:Class="Vms.Desktop.Views.PlaybackView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:Vms.Desktop.Views"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:converters="clr-namespace:Vms.Desktop.Converters"
+             xmlns:vm="clr-namespace:Vms.Desktop.ViewModels"
+             d:DesignHeight="700" d:DesignWidth="1200" 
+             xmlns:wf="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
+             mc:Ignorable="d"
+             Background="{StaticResource BgDarkBrush}">
+    <UserControl.Resources>
+        <converters:AvailableDateConverter x:Key="AvailableDateConverter"/>
+        
+        <!-- Themed DatePicker style -->
+        <Style TargetType="DatePicker">
+            <Setter Property="Background" Value="#1C2130"/>
+            <Setter Property="BorderBrush" Value="#2D3345"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Height" Value="36"/>
+        </Style>
+
+        <!-- Themed DatePickerTextBox -->
+        <Style TargetType="DatePickerTextBox">
+            <Setter Property="Background" Value="#1C2130"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DatePickerTextBox">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Themed Calendar -->
+        <Style TargetType="Calendar">
+            <Setter Property="Background" Value="#1C2130"/>
+            <Setter Property="BorderBrush" Value="#2A5BD7"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <Style TargetType="CalendarDayButton">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CalendarDayButton">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="2" Margin="1"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontSize="15" FontWeight="ExtraBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#3D4459"/>
+                                <Setter Property="Foreground" Value="#00f3ff"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#00f3ff"/>
+                                <Setter Property="Foreground" Value="Black"/>
+                                <Setter Property="FontWeight" Value="Black"/>
+                            </Trigger>
+                            <Trigger Property="IsToday" Value="True">
+                                <Setter Property="BorderBrush" Value="#00f3ff"/>
+                                <Setter Property="BorderThickness" Value="2"/>
+                                <Setter Property="Foreground" Value="#00f3ff"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#333333"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="CalendarButton">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="MinWidth" Value="48"/>
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+
+        <Style TargetType="CalendarItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CalendarItem">
+                        <Border Background="#1C2130" BorderBrush="#2D3345" BorderThickness="1" CornerRadius="8" Padding="12">
+                            <StackPanel>
+                                <!-- Header row: prev / title / next -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="40"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="PART_PreviousButton" Content="‹" Grid.Column="0"
+                                            Foreground="#60A5FA" Background="Transparent" BorderThickness="0"
+                                            FontSize="24" Cursor="Hand" FontWeight="Bold"/>
+                                    <Button x:Name="PART_HeaderButton" Grid.Column="1"
+                                            Foreground="White" Background="Transparent" BorderThickness="0"
+                                            FontWeight="Black" FontSize="16" Cursor="Hand">
+                                        <!-- text set by binding -->
+                                    </Button>
+                                    <Button x:Name="PART_NextButton" Content="›" Grid.Column="2"
+                                            Foreground="#60A5FA" Background="Transparent" BorderThickness="0"
+                                            FontSize="24" Cursor="Hand" FontWeight="Bold"/>
+                                </Grid>
+                                <Grid x:Name="PART_MonthView"/>
+                                <Grid x:Name="PART_YearView" Visibility="Hidden"/>
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Small icon-style playback buttons -->
+        <Style x:Key="PlaybackCtrlBtn" TargetType="Button">
+            <Setter Property="Background" Value="#1C2130"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#2D3345"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#252A3D"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PlayBtnStyle" TargetType="Button" BasedOn="{StaticResource PlaybackCtrlBtn}">
+            <Setter Property="Background" Value="#2A5BD7"/>
+            <Setter Property="BorderBrush" Value="#2A5BD7"/>
+            <Setter Property="Width" Value="56"/>
+            <Setter Property="Content" Value="▶"/>
+        </Style>
+
+        <Style x:Key="TogglePlayBtnStyle" TargetType="Button" BasedOn="{StaticResource PlaybackCtrlBtn}">
+            <Setter Property="Background" Value="#2A5BD7"/>
+            <Setter Property="BorderBrush" Value="#2A5BD7"/>
+            <Setter Property="Width" Value="56"/>
+            <Setter Property="Content" Value="▶"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="Content" Value="⏸"/>
+                    <Setter Property="Background" Value="#D97706"/>
+                    <Setter Property="BorderBrush" Value="#D97706"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="180"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition>
+                <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                        <Setter Property="Width" Value="280"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
+                                <Setter Property="Width" Value="0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ColumnDefinition.Style>
+            </ColumnDefinition>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Sidebar -->
+        <Border Grid.Row="0" Grid.Column="0" Grid.RowSpan="2"
+                Background="{StaticResource SidebarBgBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Margin="18,18,18,10">
+                    <TextBlock Text="PLAYBACK SEARCH" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,16"/>
+
+                    <TextBlock Text="Date" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,6"/>
+                    <!-- Custom date entry row instead of raw DatePicker -->
+                    <Border Background="#1C2130" BorderBrush="#00f3ff" BorderThickness="1" CornerRadius="6" Padding="5" Margin="0,0,0,10">
+                        <Viewbox Stretch="Uniform" Height="220" HorizontalAlignment="Center">
+                            <Calendar SelectedDate="{Binding SelectedDate}" 
+                                      Background="Transparent" 
+                                      BorderThickness="0"
+                                      Foreground="White"
+                                      HorizontalAlignment="Center">
+                                <Calendar.Resources>
+                                    <Style TargetType="CalendarDayButton">
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                        <Setter Property="FontWeight" Value="Normal"/>
+                                        <!-- Highlight available dates triggers -->
+                                        <Style.Triggers>
+                                            <DataTrigger Value="True">
+                                                <DataTrigger.Binding>
+                                                    <MultiBinding Converter="{StaticResource AvailableDateConverter}">
+                                                        <Binding />
+                                                        <Binding Path="DataContext.AvailableDates" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                                    </MultiBinding>
+                                                </DataTrigger.Binding>
+                                                <Setter Property="Foreground" Value="#00f3ff"/>
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="BorderBrush" Value="#00f3ff"/>
+                                                <Setter Property="Background" Value="#1A00f3ff"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                    
+                                    <Style TargetType="CalendarButton">
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                        <!-- Keep month buttons white normally -->
+                                    </Style>
+                                </Calendar.Resources>
+
+                                <Calendar.Style>
+                                    <Style TargetType="Calendar">
+                                        <Setter Property="Background" Value="#1C2130"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                    </Style>
+                                </Calendar.Style>
+                            </Calendar>
+                        </Viewbox>
+                    </Border>
+
+                    <TextBlock Text="Select Camera" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,14,0,6"/>
+                </StackPanel>
+
+                <TreeView x:Name="DeviceTreeView" Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="10,0" ItemsSource="{Binding Devices}"
+                          SelectedItemChanged="DeviceTreeView_SelectedItemChanged"
+                          MouseDoubleClick="DeviceTreeView_MouseDoubleClick">
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Type}" Value="camera">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.Resources>
+                        <HierarchicalDataTemplate DataType="{x:Type vm:DeviceNodeViewModel}" ItemsSource="{Binding Channels}">
+                            <HierarchicalDataTemplate.ItemContainerStyle>
+                                <Style TargetType="TreeViewItem">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOnline}" Value="False">
+                                            <Setter Property="IsEnabled" Value="False"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </HierarchicalDataTemplate.ItemContainerStyle>
+                            <StackPanel Orientation="Horizontal" Margin="2">
+                                <Ellipse Width="8" Height="8" Margin="0,0,8,0">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="#FF4D4D"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                    <Setter Property="Fill" Value="#4ADE80"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </HierarchicalDataTemplate>
+                        <DataTemplate DataType="{x:Type vm:ChannelNodeViewModel}">
+                            <StackPanel Orientation="Horizontal" Margin="18,3,2,3">
+                                <TextBlock Text="[C]" FontSize="11" Margin="0,0,8,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#FF4D4D"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                    <Setter Property="Foreground" Value="#4ADE80"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Name}" FontSize="12">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#666666"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </TreeView.Resources>
+                </TreeView>
+
+                <Border Grid.Row="2" Padding="18,12">
+                    <Button Content="START SEARCH"
+                            Command="{Binding SearchCommand}"
+                            Height="40" FontWeight="SemiBold" FontSize="13"
+                            BorderBrush="#2A5BD7"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Video Grid / Player Area -->
+        <ItemsControl Grid.Row="0" Grid.Column="1" Margin="10" ItemsSource="{Binding PlaybackTiles}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="{Binding Rows}" Columns="{Binding Columns}"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <local:PlaybackTileControl Margin="1"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Timeline Section -->
+        <Grid Grid.Row="1" Grid.Column="1" Margin="10,0,10,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Playback controls bar -->
+            <Border Grid.Row="0" Background="{StaticResource CardBgBrush}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,1,1,0"
+                    CornerRadius="6,6,0,0">
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,4">
+                    <TextBlock Text="{Binding CurrentTime, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" Foreground="White"
+                               VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Margin="0,4,16,4"/>
+                    <Rectangle Width="1" Height="20" Fill="{StaticResource BorderBrush}" Margin="0,4"/>
+                    <Button Content="◀◀" ToolTip="Rewind 10s" Style="{StaticResource PlaybackCtrlBtn}" Margin="8,4,4,4"
+                            Command="{Binding SeekCommand}" CommandParameter="-10"/>
+                    <Button Style="{StaticResource TogglePlayBtnStyle}" ToolTip="Play / Pause" Margin="4,4"
+                            Command="{Binding TogglePlayCommand}"/>
+                    <Button Content="▶▶" ToolTip="Forward 10s" Style="{StaticResource PlaybackCtrlBtn}" Margin="4,4,12,4"
+                            Command="{Binding SeekCommand}" CommandParameter="10"/>
+
+                    <Rectangle Width="1" Height="20" Fill="{StaticResource BorderBrush}" Margin="0,4"/>
+                    
+                    <Button Margin="12,4,4,4"
+                            ToolTip="Mute/Unmute Selected Tile"
+                            Command="{Binding ToggleMuteCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PlaybackCtrlBtn}">
+                                <Setter Property="Content" Value="🔊"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedTile.IsMuted}" Value="True">
+                                        <Setter Property="Content" Value="🔇"/>
+                                        <Setter Property="ToolTip" Value="Unmute Selected Tile"/>
+                                        <Setter Property="Foreground" Value="#EF4444"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Command="{Binding ToggleStreamTypeCommand}" Margin="4,4" Width="40" Padding="0,2">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PlaybackCtrlBtn}">
+                                <Setter Property="Content" Value="SD"/>
+                                <Setter Property="ToolTip" Value="Stream Quality (SD/HD)"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedTile.CurrentStreamType}" Value="Main">
+                                        <Setter Property="Content" Value="HD"/>
+                                        <Setter Property="Foreground" Value="#60A5FA"/>
+                                        <Setter Property="BorderBrush" Value="#2A5BD7"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedTile.CurrentStreamType}" Value="Sub">
+                                        <Setter Property="Content" Value="SD"/>
+                                        <Setter Property="Foreground" Value="#A0AEC0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="📸" ToolTip="Snapshot" Style="{StaticResource PlaybackCtrlBtn}" Margin="4,4"
+                            Command="{Binding CaptureSnapshotCommand}"/>
+
+                    <Button Content="{Binding DownloadButtonText}" ToolTip="{Binding DownloadButtonToolTip}" Style="{StaticResource PlaybackCtrlBtn}" Margin="4,4"
+                            Command="{Binding DownloadClipCommand}" Foreground="#00f3ff" BorderBrush="#00f3ff" BorderThickness="1.5"/>
+
+                    <Button Content="⛶" ToolTip="Fullscreen" Style="{StaticResource PlaybackCtrlBtn}" Margin="4,4"
+                            Command="{Binding ToggleFullscreenCommand}"/>
+
+                    <Rectangle Width="1" Height="20" Fill="{StaticResource BorderBrush}" Margin="8,4"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,4">
+                        <TextBlock Text="Grid Selection: " Foreground="White" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding LayoutOptions}" 
+                                  SelectedItem="{Binding SelectedLayout, Mode=TwoWay}"
+                                  Width="80" Height="28"/>
+                    </StackPanel>
+
+                    <Button Content="✕" ToolTip="Close" Style="{StaticResource PlaybackCtrlBtn}" Margin="12,4,4,4"
+                            Command="{Binding StopCommand}" Foreground="#EF4444"/>
+                </WrapPanel>
+            </Border>
+
+            <!-- Timeline -->
+            <local:TimelineControl Grid.Row="1" 
+                                   CurrentTime="{Binding CurrentTime, Mode=TwoWay}"
+                                   Recordings="{Binding Segments}"
+                                   Background="#161925"/>
+        </Grid>
+    </Grid>
+</UserControl>
+

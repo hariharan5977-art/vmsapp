@@ -1,0 +1,31 @@
+<!-- TvtVms.Video.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Platforms>x64</Platforms>
+    <RootNamespace>TvtVms.Video</RootNamespace>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TvtVms.Core\TvtVms.Core.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- GPU decode: Media Foundation + D3D11 (DXVA2) -->
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.*"/>
+    <PackageReference Include="Vortice.Direct3D11"      Version="3.*"/>
+    <PackageReference Include="Vortice.DXGI"             Version="3.*"/>
+    <PackageReference Include="Vortice.D3DCompiler"      Version="3.*"/>
+
+    <!--
+      FFmpeg fallback (optional — only add if you want software or d3d11va fallback)
+      <PackageReference Include="FFmpeg.AutoGen"         Version="7.*"/>
+    -->
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "2x8JujqEQJg=",
+  "success": true,
+  "projectFilePath": "D:\\project - Copy\\temp_font_check\\temp_font_check.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\LOOKMAN\\.nuget\\packages\\microsoft.win32.systemevents\\10.0.7\\microsoft.win32.systemevents.10.0.7.nupkg.sha512",
+    "C:\\Users\\LOOKMAN\\.nuget\\packages\\system.drawing.common\\10.0.7\\system.drawing.common.10.0.7.nupkg.sha512"
+  ],
+  "logs": []
+}

@@ -1,0 +1,2308 @@
+// Microsoft Visual C++ generated resource script.
+//
+#include "resource.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+#include "afxres.h"
+
+/////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// 中文(简体) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)
+LANGUAGE LANG_CHINESE, SUBLANG_NEUTRAL
+#pragma code_page(936)
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// String Table
+//
+
+STRINGTABLE
+BEGIN
+    IDS_CONNECT_TYPE        "连接方式"
+    IDS_REGISTER_TO_CONTROL_CENTER "设备主动注册到中心"
+    IDS_REGISTER            "注册端口"
+    IDS_CONFIREM            "确定"
+    IDS_CANCEL              "取消"
+    IDS_LOGIN               "登录"
+    IDS_USERNAME            "用户名"
+    IDS_PASSWORD            "密码"
+    IDS_DOMAIN              "域名"
+    IDS_PORT                "端口"
+    IDS_DEVICE_SN           "设备 SN"
+    IDS_LIVE                "预览"
+    IDS_SEARCH_BACKUP       "搜索/备份"
+    IDS_CONFIG              "配置"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_TOOL                "工具"
+    IDS_FACE_MATCH          "人脸识别"
+    IDS_SMART               "智能"
+    IDS_FR_TEMPERATURE_PASSLINE "红外温控/过线"
+    IDS_FACE_MATCH_ALARM_PICTURE "人脸比对"
+    IDS_LOG_ON              "日志开启"
+    IDS_LOG_OFF             "日志关闭"
+    IDS_CAPTURE_JPG         "截取 JPG"
+    200                     "开始"
+    IDS_STOP                "停止"
+    IDS_CAPTURE             "截图"
+    IDS_BRIGHT              "亮度"
+    IDS_SAVE                "保存"
+    IDS_SATURATION          "饱和度"
+    IDS_DEFAULT             "默认"
+    IDS_TONE                "色调"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_CONTRAS             "对比度"
+    IDS_PTZ                 "云台控制"
+    IDS_SPEED               "速度"
+    IDS_FOCUS               "调焦"
+    IDS_ZOOM                "缩放"
+    IDS_APERT               "光圈"
+    IDS_AUTO_SCAN           "自动扫描"
+    IDS_RANDOM_SCAN         "随机扫描"
+    IDS_PRESET              "预置点"
+    IDS_SET                 "设置"
+    IDS_GO                  "Go"
+    IDS_DEL                 "删除"
+    IDS_TRACK               "巡航线"
+    IDS_CURISE              "轨迹"
+    IDS_MANUAL_ALARM        "手动报警"
+    IDS_SHOW_RECT           "人脸侦测"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_REFRESH_RULE        "规则框"
+    IDS_FISH_EYE            "鱼眼"
+    IDS_FILE                "文件"
+    IDS_EVENT               "事件"
+    IDS_TIME                "时间"
+    IDS_DATE                "日期"
+    IDS_PICTURE             "图片"
+    IDS_CHANNEL             "通道"
+    IDS_SEARCH              "搜索"
+    IDS_LOCK                "锁定"
+    IDS_UNLOCK              "解锁"
+    IDS_DELETE              "删除"
+    IDS_SAVE_PATH           "保存路径"
+    IDS_MAIN                "主码流"
+    IDS_SUB                 "子码流"
+    IDS_SAVE_TO_USB         "备份到U盘"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_GET_SAVE_TO_USB_PROCESS "备份到U盘进度"
+    IDS_GET_RECORD_DAYS     "查询设备录像天数"
+    IDS_DISK                "磁盘"
+    IDS_YES                 "确定"
+    IDS_NO                  "否"
+    IDS_SIZE                "大小[GB]"
+    IDS_RECORDING_DAYS      "录像天数"
+    IDS_MOTION              "移动侦测"
+    IDS_SENSOR              "传感器报警"
+    IDS_NORMAL              "普通"
+    IDS_ALL                 "全部"
+    IDS_START_TIME          "开始时间"
+    IDS_STOP_TIME           "结束时间"
+    IDS_SELECT              "选择"
+    IDS_STATUS              "状态"
+    IDS_YEAR                "年"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_MONTH               "月"
+    IDS_DAY                 "日"
+    IDS_SNAPSHOT_MODE       "图片类型"
+    IDS_BASIC               "基本配置"
+    IDS_DATE_TIME           "日期&时间"
+    IDS_DST                 "夏令时"
+    IDS_MAIN_CAMER          "主输出"
+    IDS_SPOT_CAMER          "辅助输出"
+    IDS_AUDIO               "音频"
+    IDS_OSD                 "字符叠加"
+    IDS_ALARM_ENCODE        "报警编码"
+    IDS_NET_ENCODE          "网络编码"
+    IDS_SCHEDULE_ENCODE     "计划编码"
+    IDS_RECORD_PLAR         "录像计划"
+    IDS_SENSOR_PLAN         "传感器计划"
+    IDS_MOTION_PLAN         "移动计划"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_RECORD              "录像"
+    IDS_NETWORK             "网络"
+    IDS_MAIL                "邮件"
+    IDS_VIDEO_LOSS          "视频丢失"
+    IDS_VIDEO_COLOR         "视频颜色"
+    IDS_IMPORT_EXPORT       "导入/导出"
+    IDS_IMPORT              "导入"
+    IDS_EXPORT              "导出"
+    IDS_BROWSE              "浏览"
+    IDS_DEVICE_UPGRADE      "设备升级"
+    IDS_UPGRADE             "升级"
+    IDS_UPGRADE_IPC         "升级IPC"
+    IDS_USER_MANAGE         "用户管理"
+    IDS_EDIT_USER           "编辑用户"
+    IDS_URL_HEAD            "标题头"
+    IDS_XML                 "XML"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_RESPONSE            "响应"
+    IDS_SEND                "发送"
+    IDS_TRANSPARENT         "透传"
+    IDS_ENTER_CONFIG        "进入配置"
+    IDS_GET_CONFIG          "获取配置"
+    IDS_SAVE_CONFIG         "保存配置"
+    IDS_INVERT              "反选"
+    IDS_GET_CHANNEL_NAME    "获取通道名称"
+    IDS_SET_CHANNE_NAME     "设置通道名称"
+    IDS_GET_IPC_INFO        "获取IPC信息"
+    IDS_EXIT_CONFIG         "退出配置"
+    IDS_SEARCH_LOG          "日志查询"
+    IDS_TYPE                "类型"
+    IDS_IP_ADDRESS          "IP 地址"
+    IDS_SEARCH_DEVICE       "搜索设备"
+    IDS_ACTIVE_PASSWORD     "激活密码"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_LEVEL               "Level"
+    IDS_MODIFY              "修改"
+    IDS_LOGIN_DEVICE        "主动登录到设备"
+    IDS_NVR_CHANNEL         "NVR 通道"
+    IDS_Reboot              "重启"
+    IDS_PTZ_FUNCTION        "云台功能"
+    IDS_VOICE               "音量"
+    IDS_SYSTEM_TIME         "系统时间"
+    IDS_FACE_INFO_GROUPS    "目标组信息"
+    IDS_QUERY               "获取目标"
+    IDS_CREATE              "创建目标"
+    IDS_EDIT                "编辑目标"
+    IDS_FACE_INFO           "人脸信息"
+    IDS_QUERY_FACEMATCH_ALARM "设置人脸对比报警"
+    IDS_EDIT_FACEMATCH_ALARM "智能事件"
+    IDS_NAME                "姓名"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_BIRTHDAY            "出生日期"
+    IDS_NATIVE_PLACE        "籍贯"
+    IDS_CERTIFICATENUM      "证件号码"
+    IDS_MOBILE              "手机号码"
+    IDS_NUMBER              "编号"
+    IDS_COPY                "复制目标"
+    IDS_CH_SNAP_FACE_IMAGE  "通道人脸抓拍信息"
+    IDS_QUERY_CH_SNAP_LIST  "查询通道抓图"
+    IDS_SEARCH_IMG_BY_IMG   "以图搜图"
+    IDS_QUERY_CH_SNAP_LIST_V2 "查询人脸抓图"
+    IDS_SEARCH_IMG_BY_IMG_V2 "以图搜图V2"
+    IDS_SEARCH_IMAGE_BY_IMAGE_RESULT "以图搜图结果"
+    IDS_ALLOW_LIST          "白名单"
+    IDS_STRANGER            "陌生人"
+    IDS_BLOCK_LIST          "黑名单"
+    IDS_SEARCH_SNAP         "查询抓拍图片"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_SNAP                "抓拍图片"
+    IDS_ORIGINAL_IMAGE      "原始图片"
+    IDS_VIEW_IMAGE          "查看图片"
+    IDS_FROM_ALLBUM         "来自目标库"
+    IDS_FROM_SNAP           "来自抓拍"
+    IDS_FROM_GROUP          "来自整个目标库"
+    IDS_FROM_EXTERNAL       "自选图片"
+    IDS_INTRUSION           "区域入侵"
+    IDS_TRIPWIRE            "跨界"
+    IDS_MALE                "男性"
+    IDS_FEMALE              "女性"
+    IDS_CRA                 "机动车"
+    IDS_MOTOCYCLE           "非机动车"
+    IDS_FACE                "人脸"
+    IDS_FIGURE              "图像"
+    IDS_VEHICLE             "车辆"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_ENABLE              "启用"
+    IDS_TEMPERATURE         "温度单位"
+    IDS_HIGH_TEMPERATUR     "高温异常报警"
+    IDS_LOW_TEMPERATUR      "低温异常报警"
+    IDS_ALARM_TIME          "报警时间"
+    IDS_SNAPSHOT            "SD卡抓图"
+    IDS_MASK                "Mask"
+    IDS_ALARM_AUDIO         "声音报警"
+    IDS_RESET               "重置"
+    IDS_GET_COUNT           "获取过线数据"
+    IDS_SNAP_PICTURE        "抓拍图"
+    IDS_TARGET_PICTURE      "目标图"
+    IDS_SOURCE_PICTURE      "背景图"
+    IDS_SIMILARITY          "相似度"
+    IDS_CREDENTIAL          "证件号码"
+    IDS_SUBSCRIBE_INTELLIGENT_ALRAM_FOR_IPC "IPC智能报警订阅"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_AVD                 "AVD事件"
+    IDS_VFD                 "VFD事件"
+    IDS_OSC                 "OSC事件"
+    IDS_PEA                 "区域入侵事件"
+    IDS_VIHICLE             "车牌识别事件"
+    IDS_AOIENTRY            "进入警戒区域"
+    IDS_AOILEAVE            "离开警戒区域"
+    IDS_PASSLINE            "过线统计"
+    IDS_TRAFFIC             "区域统计"
+    IDS_OPEN                "开启"
+    IDS_BACKUP              "备份"
+    IDS_USER                "用户"
+    IDS_GET_DEVICE_INFO     "获取设备信息"
+    IDS_SYSTEM_OP           "系统操作"
+    IDS_CONFIG_OP           "配置操作"
+    IDS_PLAY_BACK           "回放"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_LOG_SEARCH          "日志检索"
+    IDS_VIEW_INFO           "查看信息"
+    IDS_ERROR               "异常"
+    IDS_REFRESH             "刷新"
+    IDS_APPLY               "更改属性"
+    IDS_FORMAT              "格式化"
+    IDS_GET                 "获取"
+    IDS_TRANSPORT           "转发"
+    IDS_ACTIVE_DEVICE       "激活设备"
+    IDS_LOG_PATH            "日志路径"
+    IDS_LOG_LEVEL           "日志级别"
+    IDS_SET_LOG             "日志设置"
+    IDS_MESSAGE_CALLBACK    "消息回调"
+    IDS_TIPS                "提示:密码为9-15位,必须由数字，特殊字符，大小写字母四种组合!"
+    IDS_CLOSE               "关闭"
+    IDS_TOTAL_SPACE         "总空间[GB]"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_LEFT_SPACE          "剩余空间[GB]"
+    IDS_ATTRIBUTE           "属性"
+    IDS_ACTIVE_STATUS       "激活状态"
+    IDS_DEVICE_TYPE         "设备类型"
+    IDS_PRODUCT_TYPE        "产品类型"
+    IDS_MAC_ADDRESS         "MAC地址"
+    IDS_PASSWORD_LEVEL      "密码强度"
+    IDS_FACE_MATCH_TIPS     "双击目标组内选项，获取该组对应目标，并选中组\n双击目标内选项，获取该目标对应图片，并选中目标\n\n双击通道人脸抓拍内选项，获取该抓拍对应图片，并选中抓拍"
+    IDS_CREATE_EDIT_GOUP_NAME "创建/编辑组名："
+    IDS_IMG_LIST            "图片列表"
+    IDS_FR_THERMAL          "热成像"
+    IDS_SUBSCRIBE_INTELLIGENT "NVR智能事件订阅"
+    IDS_VFD_MATCH           "订阅人脸比对"
+    IDS_SUBSCRIBE           "订阅"
+    IDS_LIVE_FAILED         "预览失败！"
+    IDS_ERROR_CODE          "错误代码"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_SNAP_FAILED         "手动抓图失败"
+    IDS_START_AUDIO_FAILED  "开启声音失败！"
+    IDS_START_AUDIO         "开启声音"
+    IDS_CLOSE_AUDIO         "关闭声音"
+    IDS_SUCCESS             "成功了"
+    IDS_FAILED              "失败了"
+    IDS_BACKUP_FAILED       "备份失败"
+    IDS_PATH_EMPTY          "路径不能为空！"
+    IDS_SELECT_PATH         "请选择路径"
+    IDS_ENTER_CONFIG_FAILED "进入配置失败，可能有其他人在配置！"
+    IDS_EDIT_SYSTEM_CONFIG  "修改系统基本配置，需要重启设备，其他的修改不会生效，确定吗？"
+    IDS_FULL_16             "最多允许选择16个！"
+    IDS_LOGIN_FAILED        "登录失败！"
+    IDS_OPEN_LOG            "开启日志"
+    IDS_ADD                 "添加"
+    IDS_DELETE_ALL          "删除全部"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_OK                  "确定"
+    IDS_SELECT_PIC_PATH     "请选择图片路径"
+    IDS_VOLUME              "音量"
+    IDS_PLAYBACK_NUM        "回放路数"
+    IDS_FIND_NO_FILE        "没有找到文件！"
+    IDS_NO_SELECT_FILE      "一个文件都没选择！"
+    IDS_LOCKED              "已锁定"
+    IDS_MANUAL_RECORD       "事件录像"
+    IDS_SCHEDULE_RECORD     "排程录像"
+    IDS_MOTION_RECORD       "移动侦测录像"
+    IDS_SENSOR_RECORD       "传感器报警录像"
+    IDS_FIND_DISK_FAILED    "查找硬盘失败！"
+    IDS_FIND_NO_LOG         "未找到日志"
+    IDS_CHNAGE_LANG_MSG     "更改语言需要重启应用，是否执行此操作？"
+    IDS_CLOSE_LOG           "关闭日志"
+    IDS_EXIT_MSG            "确定退出程序？"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_DEVICE_OFFLINE      "设备离线！"
+    IDS_DISK_NO             "磁盘编号"
+    IDS_SHELTER             "图像遮挡"
+    IDS_DISK_FULL           "磁盘满"
+    IDS_NONE_RECORD         "无录像"
+    IDS_BEHIVOR_RECORD      "行为录像"
+    IDS_ALARM_PEA_TRIPWIRE  "越界侦测"
+    IDS_ONLINE_DEVICE       "在线设备:"
+    IDS_RECORD_STATUS       "录像状态:"
+    IDS_SOFTWARE_VERSION    "软件版本"
+    IDS_SUPPORT_SOFT_ENCRYPT "支持软加密"
+    IDS_DETAIL_SOFTWARE_VERSION "详细软件版本"
+    IDS_DEVICE_NAME         "设备名称"
+    IDS_STREAM_TYPE         "码流类型"
+    IDS_FREAME_RATE         "帧率"
+    IDS_BIT_TYPE            "码率类型"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_QUALITY             "码率上限"
+    IDS_RESOLUTION          "分辨率"
+    IDS_RECORD_TYPE         "录像类型"
+    IDS_DEVICE_LIST         "设备列表"
+    IDS_NO_DEVICE_ONLINE    "无在线设备"
+    IDS_GET_USER            "获取用户"
+    IDS_CLOSE_PERM          "关闭权限控制"
+    IDS_MODIFY_PWD          "允许修改密码"
+    IDS_EMAIL               "邮箱"
+    IDS_PERM                "权限组"
+    IDS_ADD_DEVICE          "添加设备"
+    IDS_OPEN_MSG_SHOW       "开启消息显示"
+    IDS_CLOSE_MSG_SHOW      "关闭消息显示"
+    IDS_PRIVATE_REC         "私有"
+    IDS_AVI_REC_RADIO       "AVI"
+    IDS_STATIC_REC_FORMAT   "录像格式"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_ALARM_OUT_STATUS    "报警输出状态"
+    IDS_OPEN_MESSAGE        "开启消息显示"
+    IDS_FORWARD_AUDIO       "转发音频"
+    IDS_SUB_NVR_VIHICLE_LABEL "订阅车牌事件"
+    IDS_FIREPOINT           "火点检测"
+    IDS_ASD                 "声音异常"
+    IDS_PVD                 "违停"
+    IDS_LOITER              "徘徊检测"
+    IDS_EVENT_INFO          "事件信息："
+    IDS_VSD                 "视频二级结构化"
+    IDS_CDD                 "人群密度检测"
+    IDS_IPD                 "人员入侵侦测"
+    IDS_CPC                 "人数统计"
+    IDS_DEVICE              "设备："
+    IDS_SEX                 "性别"
+    IDS_AGE                 "年龄"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_CREATE_GROUP        "创建目标组"
+    IDS_QUERY_GROUP         "获取目标组"
+    IDS_EDIT_GROUP          "编辑目标组"
+    IDS_DEL_GROUP           "删除目标组"
+    IDS_LIST_TYPE           "类型"
+    IDS_BINOCULARCOUNT      "双目统计"
+    IDS_HEATMAP             "热力图"
+    IDS_THERMAL_PEA         "区域入侵"
+    IDS_THERMAL_AOIENTRY    "热成像区域进入"
+    IDS_THERMAL_AOILEAVE    "热成像区域离开"
+    IDS_DEVICEID            "设备ID"
+    IDS_TAMPER              "防拆"
+    IDS_ACCESS_CONTROL      "门禁"
+    IDS_CALL_TYPE           "呼叫类型"
+    IDS_INDOOR_STATION_TYPE "室内机类型"
+    IDS_DEVICE_LOCATION     "设备位置"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_CALL_TIME           "呼叫时间"
+END
+
+#endif    // 中文(简体) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+/////////////////////////////////////////////////////////////////////////////
+// 中文(简体，中国) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)
+LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED
+#pragma code_page(936)
+
+#ifdef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE 
+BEGIN
+    "resource.h\0"
+END
+
+2 TEXTINCLUDE 
+BEGIN
+    "#include ""afxres.h""\r\n"
+    "\0"
+END
+
+3 TEXTINCLUDE 
+BEGIN
+    "#define _AFX_NO_SPLITTER_RESOURCES\r\n"
+    "#define _AFX_NO_OLE_RESOURCES\r\n"
+    "#define _AFX_NO_TRACKER_RESOURCES\r\n"
+    "#define _AFX_NO_PROPERTY_RESOURCES\r\n"
+    "\r\n"
+    "#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)\r\n"
+    "LANGUAGE 4, 2\r\n"
+    "#pragma code_page(936)\r\n"
+    "#include ""res\\SDKDEMO.rc2""  // 非 Microsoft Visual C++ 编辑的资源\r\n"
+    "#include ""afxres.rc""     // 标准组件\r\n"
+    "#endif\r\n"
+    "\0"
+END
+
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Icon
+//
+
+// Icon with lowest ID value placed first to ensure application icon
+// remains consistent on all systems.
+IDR_MAINFRAME           ICON                    "res\\SDKDEMO.ico"
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog
+//
+
+IDD_SDKDEMO_DIALOG DIALOGEX 0, 0, 916, 580
+STYLE DS_SETFONT | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "SDKDEMO"
+FONT 9, "宋体", 400, 0, 0x0
+BEGIN
+    CONTROL         "",IDC_MAIN_TAB,"SysTabControl32",0x0,122,0,794,579
+    CONTROL         "",IDC_TREE_DEVICE,"SysTreeView32",TVS_SHOWSELALWAYS | WS_BORDER | WS_HSCROLL | WS_TABSTOP,0,0,123,579
+    PUSHBUTTON      "Add Device",IDC_BUTTON_LogTest,814,0,49,12
+    PUSHBUTTON      "Open Log",IDC_LOG,870,0,43,12
+END
+
+IDD_LOGIN_DIALOG DIALOGEX 0, 0, 185, 181
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "login"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "确定",IDOK,32,149,50,14
+    PUSHBUTTON      "取消",IDCANCEL,103,150,50,14
+    CONTROL         "",IDC_IPADDRESS,"SysIPAddress32",WS_TABSTOP,65,88,100,15
+    EDITTEXT        IDC_EDIT_USERNAME,65,20,100,15,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_PASSWORD,65,45,100,15,ES_PASSWORD | ES_AUTOHSCROLL
+    RTEXT           "用户名",IDC_STATIC_USERNAME,20,20,34,8
+    RTEXT           "密码",IDC_STATIC_PASSWORD,20,45,34,8
+    RTEXT           "端口",IDC_STATIC_PORT,20,106,30,8
+    EDITTEXT        IDC_EDIT_PORT,65,106,100,15,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_DOMAIN,65,88,100,15,ES_AUTOHSCROLL | NOT WS_VISIBLE
+    EDITTEXT        IDC_EDIT_DEVICE_SN,67,127,97,14,ES_AUTOHSCROLL
+    RTEXT           "SN",IDC_STATIC_DevSN,20,130,30,8
+    CONTROL         "IP",IDC_RADIO_IP,"Button",BS_AUTORADIOBUTTON | WS_GROUP,36,70,23,10
+    CONTROL         "域名",IDC_RADIO_DOMAIN,"Button",BS_AUTORADIOBUTTON,63,70,40,10
+    CONTROL         "P2P",IDC_RADIO_NAT,"Button",BS_AUTORADIOBUTTON,103,70,28,10
+    CONTROL         "P2P2.0",IDC_RADIO_NAT2,"Button",BS_AUTORADIOBUTTON,131,70,39,10
+END
+
+IDD_LIVE_DIALOG DIALOGEX 0, 0, 755, 520
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_SLIDER_BRIGHTNESS,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,676,71,70,12
+    CONTROL         "",IDC_SLIDER_SATURATION,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,676,88,70,12
+    CONTROL         "",IDC_SLIDER_HUE,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,676,120,70,12
+    CONTROL         "",IDC_SLIDER_CONTRAST,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,676,135,70,12
+    LTEXT           "亮度",IDC_STATIC_BRIGHT,622,71,25,12
+    LTEXT           "饱和度",IDC_STATIC_SATURATION,622,88,39,12
+    LTEXT           "色调",IDC_STATIC_TONE,622,121,34,12
+    LTEXT           "对比度",IDC_STATIC_CONTRAS,622,137,44,12
+    PUSHBUTTON      "默认",IDC_BUTTON_COLOR_DEFAULT,622,102,125,15
+    PUSHBUTTON      "保存",IDC_BUTTON_COLOR_SAVE,622,150,125,15
+    PUSHBUTTON      "开启",IDC_BUTTON_LIVE,622,41,30,12
+    CONTROL         "",IDC_SLIDER_VOLUME,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,676,28,70,12
+    LTEXT           "音量",IDC_STATIC_VOL,622,28,33,12
+    CONTROL         "",IDC_LIVE_AREA,"Static",SS_BLACKRECT | SS_NOTIFY | SS_CENTERIMAGE | NOT WS_VISIBLE,2,10,610,499
+    PUSHBUTTON      "",IDC_BUTTON_PTZ8,676,176,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ3,695,211,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ7,658,176,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ4,658,194,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ5,676,194,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ6,695,194,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ9,695,176,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ2,676,211,15,15,BS_BITMAP | BS_FLAT
+    PUSHBUTTON      "",IDC_BUTTON_PTZ1,658,211,15,15,BS_BITMAP | BS_FLAT
+    CONTROL         "",IDC_SLIDER_PTZ_SPEED,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,672,228,60,15
+    LTEXT           "速度",IDC_STATIC_SPEED,642,228,17,15,SS_CENTERIMAGE
+    CONTROL         "",IDC_LIVE_DIVIDE_1,"Static",SS_BLACKRECT | SS_NOTIFY,755,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_2,"Static",SS_BLACKRECT | SS_NOTIFY,514,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_3,"Static",SS_BLACKRECT | SS_NOTIFY,503,519,2,2
+    CONTROL         "",IDC_LIVE_DIVIDE_4,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_5,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_6,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_7,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_8,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_9,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_10,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_11,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_12,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_13,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_14,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_15,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    CONTROL         "",IDC_LIVE_DIVIDE_16,"Static",SS_BLACKRECT | SS_NOTIFY,494,520,1,1
+    PUSHBUTTON      "-",IDC_BUTTON_NEAR,694,248,15,15
+    PUSHBUTTON      "+",IDC_BUTTON_FAR,711,248,15,15
+    LTEXT           "调焦",IDC_STATIC_FOCUS,642,248,17,15,SS_CENTERIMAGE
+    PUSHBUTTON      "+",IDC_BUTTON_IN,711,265,15,15
+    PUSHBUTTON      "-",IDC_BUTTON_OUT,694,265,15,15
+    LTEXT           "缩放",IDC_STATIC_ZOOM,642,266,17,15,SS_CENTERIMAGE
+    LTEXT           "光圈",IDC_STATIC_APERT,642,283,17,15,SS_CENTERIMAGE
+    LTEXT           "随机扫描",IDC_STATIC_RAND_SCAN,642,320,33,15,SS_CENTERIMAGE
+    PUSHBUTTON      "开启",IDC_BUTTON_IRIS,681,283,45,15
+    PUSHBUTTON      "开启",IDC_BUTTON_AUTO_SCAN,681,321,45,15
+    COMBOBOX        IDC_COMBO_PRESET,681,340,45,50,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "设置",IDC_BUTTON_PRESET_SET,642,358,25,15
+    LTEXT           "预置点",IDC_STATIC_PRESET,642,338,33,15,SS_CENTERIMAGE
+    PUSHBUTTON      "Go",IDC_BUTTON_PRESET_GO,672,358,25,15
+    PUSHBUTTON      "删除",IDC_BUTTON_PRESET_DEL,702,358,25,15
+    GROUPBOX        "云台控制",IDC_STATIC_PTZ,622,167,125,285
+    PUSHBUTTON      "录制",IDC_BUTTON_TRACK_RECORD,672,376,25,15
+    PUSHBUTTON      "开始",IDC_BUTTON_TRACK,702,376,25,15
+    LTEXT           "轨迹",IDC_STATIC_TRACK,642,376,22,15,SS_CENTERIMAGE
+    LTEXT           "巡航线",IDC_STATIC_CURISE,642,395,25,15,SS_CENTERIMAGE
+    PUSHBUTTON      "开始",IDC_BUTTON_CRUISE,702,415,25,15
+    COMBOBOX        IDC_COMBO_CRUISE,672,396,54,49,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "设置",IDC_BUTTON_CRUISE_SETUP,672,415,25,15
+    PUSHBUTTON      "capture",IDC_BUTTON_CAPTURE,658,41,30,12
+    PUSHBUTTON      "Save",IDC_BUTTON_LIVESAVE,696,41,30,12
+    COMBOBOX        IDC_COMBO_StreamType,675,11,36,57,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "手动报警",IDC_BUTTON_Manual_Aram,622,456,50,14
+    PUSHBUTTON      "Start",IDC_BTN_PTZ_3D_CTRL,696,433,31,15
+    LTEXT           "PTZ 3D Ctrl",IDC_STATIC,642,432,38,15,SS_CENTERIMAGE
+    PUSHBUTTON      "Capture JPG",IDC_BUTTON_CAPTURE_JPEG,622,10,46,14
+    PUSHBUTTON      "I",IDC_BTN_MAKEIFRAME,734,41,14,12
+    LTEXT           "自动扫描",IDC_STATIC_AUTO_SCAN,642,301,33,15,SS_CENTERIMAGE
+    PUSHBUTTON      "开启",IDC_BUTTON_AUTO_SCAN2,681,302,45,15
+    LTEXT           "鱼眼模式",IDC_STATIC_FISHEYE,622,483,33,8
+    COMBOBOX        IDC_COMBO_FISHEYEMODE,675,491,50,73,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "开启规则框",IDC_BUTTON_DrawRect,676,456,50,14
+    PUSHBUTTON      "刷新规则框",IDC_BUTTON_RefreshRect,675,473,50,14
+    PUSHBUTTON      "ALL",IDC_BUTTON_ALL_LIVE,621,54,29,14
+END
+
+IDD_SEARCH_DIALOG DIALOGEX 0, 0, 656, 459
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_LIST_RESULT,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,10,30,291,313
+    PUSHBUTTON      "搜索",IDC_BUTTON_SEARCH,335,60,80,14
+    CONTROL         "",IDC_DATETIMEPICKER_DATE,"SysDateTimePick32",DTS_RIGHTALIGN | WS_TABSTOP,335,30,80,14
+    CONTROL         "",IDC_TAB_SEARCHTYPE,"SysTabControl32",TCS_BUTTONS | 0x8,10,10,231,16
+    GROUPBOX        "",IDC_STATIC_HEHE,320,73,110,100,WS_GROUP
+    PUSHBUTTON      "锁定",IDC_BUTTON_LOCK,336,89,80,14
+    PUSHBUTTON      "解锁",IDC_BUTTON_UNLOCK,335,117,80,14
+    PUSHBUTTON      "删除",IDC_BUTTON_DELETE,336,147,80,14
+    PUSHBUTTON      "备份",IDC_BUTTON_BACKUP,335,230,80,14
+    EDITTEXT        IDC_EDIT_BACKUP_PATH,329,210,55,14,ES_AUTOHSCROLL
+    LTEXT           "保存路径：",IDC_STATIC_BACKUP,331,195,80,14
+    GROUPBOX        "",IDC_GROUP_BACKUP,320,185,110,85
+    PUSHBUTTON      "浏览",IDC_BUTTON_BROWSER,389,210,31,14
+    CONTROL         "主码流",IDC_RADIO_MAIN,"Button",BS_AUTORADIOBUTTON,333,251,40,10
+    CONTROL         "子码流",IDC_RADIO_SUB,"Button",BS_AUTORADIOBUTTON | WS_GROUP,380,251,40,10
+    PUSHBUTTON      "备份到设备U盘",IDC_BUTTON_SAVETOUSB,330,273,90,14
+    PUSHBUTTON      "备份到U盘状态进度",IDC_BUTTON_GET_SAVEUSB_PROCESS,330,292,90,14
+    GROUPBOX        "设备硬盘录像天数",IDC_STATIC_DISKRECDATE,10,362,293,57
+    CONTROL         "",IDC_LIST_DISKRECDATE,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,12,371,288,43
+    PUSHBUTTON      "查询设备录像天数",IDC_BUTTON_GETDISK_RECDATE,316,383,80,14
+    GROUPBOX        "文件格式",IDC_STATIC_REC_FORMAT,321,331,110,40
+    CONTROL         "私有格式",IDC_RADIOPrivateRec,"Button",BS_AUTORADIOBUTTON | WS_GROUP,333,347,48,10
+    CONTROL         "AVI",IDC_RADIOAVIRec,"Button",BS_AUTORADIOBUTTON,388,347,27,10
+    COMBOBOX        IDC_CHANNEL,335,10,80,49,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "设备：",IDC_STATIC_DEVICE,305,13,29,8
+    CONTROL         "移动侦测",IDC_RADIO1,"Button",BS_AUTORADIOBUTTON | WS_GROUP,353,80,48,10
+    CONTROL         "传感器报警",IDC_RADIO2,"Button",BS_AUTORADIOBUTTON,353,97,56,10
+    CONTROL         "事件",IDC_RADIO3,"Button",BS_AUTORADIOBUTTON,353,116,32,10
+    CONTROL         "手动录像",IDC_RADIO4,"Button",BS_AUTORADIOBUTTON,353,137,61,10
+    CONTROL         "全部",IDC_RADIO5,"Button",BS_AUTORADIOBUTTON,353,159,51,10
+END
+
+IDD_BACKUP_DIALOG DIALOGEX 0, 0, 186, 95
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Backup"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    PUSHBUTTON      "取消",IDCANCEL,63,62,60,14
+    LTEXT           "1/9",IDC_STATIC_TIP,86,18,20,8
+    CONTROL         "",IDC_PROGRESS,"msctls_progress32",PBS_SMOOTH | WS_BORDER,42,37,100,14
+END
+
+IDD_PLAYBACK_DIALOG DIALOGEX 0, 0, 529, 384
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "PlayBack"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_PLAYBACK_AREA,"Static",SS_BLACKRECT,7,7,254,165
+    PUSHBUTTON      ">",IDC_BUTTON_PLAYBACK,7,362,20,15
+    PUSHBUTTON      "口",IDC_BUTTON_STOP,30,362,20,15
+    PUSHBUTTON      "<<",IDC_BUTTON_REW,54,362,20,15
+    PUSHBUTTON      ">>",IDC_BUTTON_FF,78,362,20,15
+    PUSHBUTTON      "|>",IDC_BUTTON_FRAME,129,362,22,15
+    CONTROL         "",IDC_SLIDER_VOLUME,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,214,362,77,15
+    CTEXT           "音量",IDC_STATIC_VOLUME,153,362,29,15,SS_CENTERIMAGE
+    CONTROL         "",IDC_SLIDER_PLAYPOS,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | WS_TABSTOP,7,341,515,15
+    CTEXT           "速度",IDC_STATIC_SPEED,292,362,20,15,SS_NOTIFY | SS_CENTERIMAGE
+    PUSHBUTTON      "save",IDC_BUTTON_PLAYBACKSAVE,320,362,20,14
+    CONTROL         "",IDC_PLAYBACK_AREA2,"Static",SS_BLACKRECT,264,7,254,165
+    CONTROL         "",IDC_PLAYBACK_AREA3,"Static",SS_BLACKRECT,7,174,254,165
+    CONTROL         "",IDC_PLAYBACK_AREA4,"Static",SS_BLACKRECT,264,174,254,165
+    COMBOBOX        IDC_COMBO_Playback_Channels,418,362,25,56,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "回放路数",IDC_STATIC_PLAYBACK_NUM,352,364,64,8
+    PUSHBUTTON      "<|",IDC_BUTTON3,101,362,22,15
+    COMBOBOX        IDC_COMBO_PLAYSYNC_VOL,185,363,24,82,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+END
+
+IDD_TOOL_DIALOG DIALOGEX 0, 0, 809, 381
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_LIST_LOG,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,15,20,305,210
+    GROUPBOX        "日志查询",IDC_STATIC_LOG_SEARCH,7,7,430,235
+    PUSHBUTTON      "　查询",IDC_BUTTON_SEARCHLOG,330,215,100,15,BS_VCENTER
+    CONTROL         "",IDC_DATETIMEPICKER_START_TIME,"SysDateTimePick32",DTS_RIGHTALIGN | WS_TABSTOP,330,35,100,15
+    CONTROL         "",IDC_DATETIMEPICKER_END_TIME,"SysDateTimePick32",DTS_RIGHTALIGN | WS_TABSTOP,330,85,100,15
+    LTEXT           "开始时间",IDC_STATIC_START_TIME,330,20,33,15
+    LTEXT           "结束时间",IDC_STATIC_END_TIME,329,70,33,15
+    CONTROL         "系统操作",IDC_CHECK_LOG_SYSOP,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,330,120,48,10
+    CONTROL         "配置操作",IDC_CHECK_LOG_CONFOP,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,380,120,48,10
+    CONTROL         "回放",IDC_CHECK_LOG_PLAYBACK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,330,145,32,10
+    CONTROL         "备份",IDC_CHECK_LOG_BACKUP,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,380,145,32,10
+    CONTROL         "数据检索",IDC_CHECK_LOG_SEARCH,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,330,170,48,10
+    CONTROL         "查看信息",IDC_CHECK_LOG_VIEW_INFO,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,380,170,48,10
+    CONTROL         "异常",IDC_CHECK_LOG_ERROR,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,330,195,32,10
+    GROUPBOX        "磁盘",IDC_STATIC_DISK,7,250,215,83
+    PUSHBUTTON      "格式化",IDC_BUTTON_DISK_FORMAT,166,315,50,14
+    GROUPBOX        "系统时间",IDC_STATIC_SYSTEM_TIME,230,250,100,83
+    PUSHBUTTON      "修改",IDC_BUTTON_CHANGESYSTIME,235,283,90,15
+    CONTROL         "",IDC_DATETIMEPICKER_SYSTIME,"SysDateTimePick32",DTS_RIGHTALIGN | WS_TABSTOP,235,265,90,15
+    GROUPBOX        "语音对讲",IDC_STATIC_VOICE,340,250,125,104
+    CONTROL         "",IDC_SLIDER_VOICECOMM_VOLUME,"msctls_trackbar32",TBS_VERT | TBS_BOTH | TBS_TOOLTIPS | WS_TABSTOP,345,290,30,42
+    PUSHBUTTON      "开启",IDC_BUTTON_VOICE_COMM,344,275,30,14
+    PUSHBUTTON      "更改属性",IDC_BUTTON_CHANGE_DISK_PROPERTY,90,315,50,14
+    PUSHBUTTON      "刷新",IDC_BUTTON_DISK_REFRESH,15,315,50,14
+    CONTROL         "",IDC_CUSTOM_DISK_LIST,"MFCGridCtrl",WS_TABSTOP,16,260,200,50
+    GROUPBOX        "消息回调",IDC_STATIC_MESSAGE_CALLBACK,470,250,136,31
+    PUSHBUTTON      "开启",IDC_BUTTON_MSG_CALLBACK,479,261,30,14
+    PUSHBUTTON      "转发",IDC_BUTTON_TALKT_RANS,344,260,48,14
+    PUSHBUTTON      "获取",IDC_BUTTON_GetSYSTIME,235,300,90,15
+    PUSHBUTTON      "Reboot",IDC_BtnReboot,474,289,33,14
+    PUSHBUTTON      "搜索设备",IDC_BUTTON_SEARCH_DEVICE,492,179,50,14
+    LTEXT           "日志路径:",IDC_STATIC_LOG_PATH,459,219,36,8
+    PUSHBUTTON      "日志设置",IDC_BUTTON_SET_LOG,738,216,50,14
+    EDITTEXT        IDC_EDIT_LOGPATH,495,216,91,14,ES_AUTOHSCROLL | ES_READONLY
+    PUSHBUTTON      "浏览",IDC_BUTTON_BROWSE_LOGPATH,592,216,26,14
+    CONTROL         "记录",IDC_CHECK_LOG,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,623,218,32,10
+    LTEXT           "日志级别",IDC_STATIC_LOG_LEVEL,659,218,33,8
+    COMBOBOX        IDC_COMBO_LOG_LEVEL,695,217,35,67,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX        "搜索设备",IDC_STATIC_SEARCH_DEVICE,451,7,344,203
+    CONTROL         "",IDC_LIST_SEARCHDEVICE,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,453,18,339,155
+    PUSHBUTTON      "激活设备",IDC_BUTTON_SEARCH_ACTIVEDEV,692,179,41,14
+    EDITTEXT        IDC_EDIT_ACTIVEPWD,614,179,75,14,ES_AUTOHSCROLL
+    LTEXT           "密码:",IDC_STATIC_PASSWORD,577,181,20,8
+    LTEXT           "提示:密码为9-15位,必须由数字，特殊字符，大小写字母四种组合!",IDC_STATIC_TIPS,505,197,253,8
+    CONTROL         "nvr通道",IDC_CHECK_TALK_TO_CHANNEL,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,410,279,43,10
+    CONTROL         "PTZ Function",IDC_PTZ_CONFIG_BTN,"MfcButton",WS_TABSTOP,620,261,56,14
+    PUSHBUTTON      "开启消息显示",IDC_BUTTON_MSG_DLG,518,261,84,14
+    CONTROL         "Alarm Out Status",IDC_ALARM_OUT_STATUS,"MfcButton",WS_TABSTOP,713,261,69,14
+    CONTROL         "转发音频",IDC_TRANS_VOICE_FILE_BTN,"MfcButton",WS_TABSTOP,398,260,62,14
+    PUSHBUTTON      "Open Door",IDC_BTN_OPENDOOR,529,288,50,14
+    PUSHBUTTON      "NETWORK",IDC_BUTTON_SETNETWORK,738,179,50,14
+    LISTBOX         IDC_LIST_CHANNEl,403,306,53,42,LBS_SORT | LBS_MULTIPLESEL | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "多选",IDC_CHECK_MULTI,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,410,292,32,10
+END
+
+IDD_CONFIG_DIALOG DIALOGEX 0, 0, 829, 400
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    EDITTEXT        IDC_EDIT_EXPORT_PATH,30,275,130,12,ES_AUTOHSCROLL
+    PUSHBUTTON      "浏览",IDC_BUTTON_BROWSE_EXPORT_PATH,170,274,50,14
+    PUSHBUTTON      "导出",IDC_BUTTON_EXPORT,170,300,50,14
+    PUSHBUTTON      "浏览",IDC_BUTTON_BROWSE_IMPORT_PATH,370,274,50,14
+    EDITTEXT        IDC_EDIT_IMPORT_PATH,231,274,130,12,ES_AUTOHSCROLL
+    PUSHBUTTON      "导入",IDC_BUTTON_IMPORT,370,300,50,14
+    PUSHBUTTON      "进入配置",IDC_BUTTON_ENTER_EXIT_CONFIG,328,15,100,15
+    GROUPBOX        "导入/导出配置",IDC_STATIC_IMPORT_EXPORT,15,254,413,66
+    EDITTEXT        IDC_EDIT_CONFIG_PATH,16,15,209,14,ES_AUTOHSCROLL
+    PUSHBUTTON      "浏览",IDC_BUTTON_CONFIG_PATH_BROWSE,235,15,50,14
+    CONTROL         "基本配置",IDC_CHECK_CONFIG_SYSBASIC,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,45,58,10
+    CONTROL         "音频",IDC_CHECK_CONFIG_AUDIO,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,140,70,48,10
+    CONTROL         "通道",IDC_CHECK_CONFIG_CHNN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,200,70,48,10
+    CONTROL         "字符叠加",IDC_CHECK_CONFIG_OSD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,95,48,10
+    CONTROL         "计划编码",IDC_CHECK_CONIFG_ENCODE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,200,95,68,10
+    CONTROL         "报警编码",IDC_CHECK_CONFIG_ENCODE_ALARM,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,80,95,58,10
+    CONTROL         "网络编码",IDC_CHECK_CONFIG_ENCODE_NET,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,140,95,48,10
+    CONTROL         "录像计划",IDC_CHECK_CONFIG_RECORD_PLAN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,120,60,10
+    CONTROL         "移动计划",IDC_CHECK_CONFIG_MOTION_PLAN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,140,120,48,10
+    CONTROL         "传感器计划",IDC_CHECK_CONFIG_SENSOR_PLAN,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,80,120,57,10
+    CONTROL         "网络",IDC_CHECK_CONFIG_NETWORK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,145,48,10
+    CONTROL         "用户",IDC_CHECK_COFNIG_USER,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,195,48,10
+    CONTROL         "传感器",IDC_CHECK_CONFIG_SENSOR,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,170,52,10
+    CONTROL         "移动",IDC_CHECK_CONFIG_MOITON,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,80,170,48,10
+    CONTROL         "视频丢失",IDC_CHECK_CONFIG_VLOSS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,140,170,48,10
+    CONTROL         "云台",IDC_CHECK_CONFIG_PTZ,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,220,48,10
+    PUSHBUTTON      "读取",IDC_BUTTON_CONFIG_GET,328,51,100,15
+    PUSHBUTTON      "保存",IDC_BUTTON_CONFIG_SAVE,328,69,100,15
+    PUSHBUTTON      "默认",IDC_BUTTON_CONFIG_DEFAULT,328,33,100,15
+    CONTROL         "日期时间",IDC_CHECK_CONFIG_DATETIME,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,80,45,48,10
+    CONTROL         "夏令时",IDC_CHECK_CONFIG_DST,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,140,45,48,10
+    CONTROL         "DDNS",IDC_CHECK_CONFIG_NETWORK_DDNS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,80,145,48,10
+    CONTROL         "邮箱",IDC_CHECK_CONFIG_NETWORK_MAIL,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,140,145,48,10
+    CONTROL         "录像",IDC_CHECK_CONFIG_RECORD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,200,120,48,10
+    CONTROL         "现场",IDC_CHECK_CONFIG_LIVE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,200,45,48,10
+    CONTROL         "主输出",IDC_CHECK_CONFIG_MAINMONITOR,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,70,62,10
+    CONTROL         "辅助输出",IDC_CHECK_CONFIG_SPOT,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,80,70,58,10
+    CONTROL         "",IDC_STATIC,"Static",SS_BLACKRECT,284,45,1,190,WS_EX_DLGMODALFRAME
+    PUSHBUTTON      "全选",IDC_BUTTON_SELECT_ALL,328,88,100,15
+    PUSHBUTTON      "反选",IDC_BUTTON_SELECT_REVERSE,328,106,100,15
+    CONTROL         "视频颜色",IDC_CHECK_CONFIG_COLOR,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,80,220,48,10
+    EDITTEXT        IDC_EDIT_DeviceName,294,145,60,13,ES_AUTOHSCROLL
+    PUSHBUTTON      "获取通道名称",IDC_Btn_GetDevice,357,144,70,14
+    PUSHBUTTON      "设置通道名称",IDC_Btn_SetDeviceName,357,162,70,14
+    EDITTEXT        IDC_EDIT_UpgradeFilePath,68,332,157,14,ES_AUTOHSCROLL
+    LTEXT           "设备升级",IDC_STATIC_UPGRADE,17,334,50,8
+    PUSHBUTTON      "浏览",IDC_BUTTON_Upgrade_PATH_BROWSE,249,332,32,14
+    PUSHBUTTON      "升级",IDC_BUTTON_Upgrade,340,332,32,14
+    LTEXT           "0%",IDC_STATIC_PROCESS,227,335,21,8
+    PUSHBUTTON      "获取IPC信息",IDC_Btn_GetDeviceIPCamInfo,357,179,70,14
+    CONTROL         "",IDC_STATIC,"Static",SS_BLACKRECT,433,47,1,190,WS_EX_DLGMODALFRAME
+    LTEXT           "标题头",IDC_STATIC_HEAD,445,30,38,10
+    EDITTEXT        IDC_EDIT_SENDURL,483,28,197,14,ES_AUTOHSCROLL
+    LTEXT           "参数",IDC_STATIC_XML,442,46,38,10
+    EDITTEXT        IDC_EDIT_SENDXML,439,60,356,97,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | WS_VSCROLL
+    LTEXT           "响应",IDC_STATIC_RESPONSE,439,170,38,10
+    EDITTEXT        IDC_EDIT_RECVXML,437,216,357,177,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL
+    PUSHBUTTON      "发送",IDC_BUTTON_SENDXML,686,28,50,14
+    PUSHBUTTON      "透传",IDC_BUTTON_TRANSPARENT,738,28,50,14
+    COMBOBOX        IDC_COMBO_FILETYPE,284,333,48,54,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "获取设备信息",IDC_Btn_GetDeviceInfo,357,195,70,14
+    PUSHBUTTON      "添加用户",IDC_BTN_ADDUSER,17,361,55,14
+    PUSHBUTTON      "编辑用户",IDC_BTN_EDIT_USER,85,361,55,14
+END
+
+IDD_CRUISE_DIALOG DIALOGEX 0, 0, 245, 217
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Cruise"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "确定",IDOK,68,196,50,14
+    PUSHBUTTON      "取消",IDCANCEL,123,196,50,14
+    CONTROL         "自定义1",IDC_CUSTOM_CRUISE,"MFCGridCtrl",WS_TABSTOP,7,7,231,141
+    PUSHBUTTON      "添加",IDC_BUTTON_ADD,42,160,50,14
+    PUSHBUTTON      "删除",IDC_BUTTON_DELETE,97,160,50,14
+    PUSHBUTTON      "清空",IDC_BUTTON_DELETEALL,152,160,50,14
+    CONTROL         "",IDC_STATIC,"Static",SS_ETCHEDFRAME,7,183,231,1,WS_EX_CLIENTEDGE
+END
+
+IDD_FORMAT_DIALOG DIALOGEX 0, 0, 135, 60
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Format"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_PROGRESS_FORMAT,"msctls_progress32",WS_BORDER,27,23,80,14
+END
+
+IDD_MSG_DIALOG DIALOGEX 0, 0, 599, 172
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "消息窗口"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    PUSHBUTTON      "清除",IDC_BUTTON_MSG_CLEAR,111,151,50,14
+    CONTROL         "",IDC_LIST_MSG,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,7,7,585,142
+END
+
+IDD_DEVICE_DIALOG DIALOGEX 0, 0, 237, 167
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "搜索设备"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "刷新",IDOK,17,134,50,14
+    PUSHBUTTON      "退出",IDCANCEL,169,134,50,14
+    LISTBOX         IDC_LIST_DEVICE,23,7,194,118,LBS_SORT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "",IDC_PROGRESS,"msctls_progress32",WS_BORDER,24,32,120,30
+    PUSHBUTTON      "产品子ID",IDC_PRODUCT_SUB_ID,93,134,50,14
+END
+
+IDD_CONNECT_MODE DIALOGEX 0, 0, 207, 180
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Dialog"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "确定",IDOK,89,158,50,14
+    PUSHBUTTON      "取消",IDCANCEL,150,158,50,14
+    CONTROL         "主动登录到设备",IDC_RADIO_LOGIN,"Button",BS_AUTORADIOBUTTON | WS_GROUP,19,19,72,10
+    CONTROL         "设备主动注册到中心",IDC_RADIO_AUTO,"Button",BS_AUTORADIOBUTTON,19,37,142,10
+    GROUPBOX        "连接方式",IDC_STATIC_CONNECT_TYPE,7,7,193,45
+    LTEXT           "注册端口:",IDC_STC_PORT,14,61,36,8
+    EDITTEXT        IDC_EDIT_PORT,61,59,54,14,ES_AUTOHSCROLL
+    COMBOBOX        IDC_COMBO_LANG,13,158,48,47,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_EDIT_USERNAME,50,83,100,15,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_PASSWORD,50,108,100,15,ES_PASSWORD | ES_AUTOHSCROLL
+    RTEXT           "用户名",IDC_STATIC_USERNAME,5,83,34,8
+    RTEXT           "密码",IDC_STATIC_PASSWORD,5,108,34,8
+    EDITTEXT        IDC_EDIT_DeviceIDInput,50,132,100,15,ES_AUTOHSCROLL
+    RTEXT           "设备ID",IDC_STATIC_DeviceIDText,6,132,34,8
+END
+
+IDD_FACE_MATCH_DIALOG DIALOGEX 0, 0, 854, 563
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    PUSHBUTTON      "获取目标组",IDC_GET_GROUPS_BUTTON,339,34,50,14
+    GROUPBOX        "目标组信息",IDC_STATIC_GROUPS,7,8,541,141
+    GROUPBOX        "目标信息",IDC_STATIC_FACE,7,153,540,173
+    CONTROL         "",IDC_LIST_GROUPS,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,7,22,326,76
+    CONTROL         "",IDC_LIST_FACE,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,7,166,326,129
+    PUSHBUTTON      "创建目标组",IDC_ADD_GROUPS_BUTTON,339,52,50,14
+    EDITTEXT        IDC_EDIT_GROUP,411,17,67,14,ES_AUTOHSCROLL
+    LTEXT           "创建/编辑组名：",IDC_STATIC_CREATE_EDIT,339,19,71,8
+    PUSHBUTTON      "编辑目标组",IDC_EDIT_GROUPS_BUTTON,339,70,50,14
+    PUSHBUTTON      "删除目标组",IDC_DEL_GROUPS_BUTTON,339,88,50,14
+    LTEXT           "姓名",IDC_STATIC_NAME,340,171,46,8
+    LTEXT           "出生日期",IDC_STATIC_BIRTHDAY,340,208,46,8
+    LTEXT           "籍贯",IDC_STATIC_PLACE,340,280,46,8
+    LTEXT           "证件号码",IDC_STATIC_CERTIFICATENUM,340,229,46,8
+    LTEXT           "手机号码",IDC_STATIC_MOBILE,340,247,46,8
+    LTEXT           "编号",IDC_STATIC_NUMBER,340,262,46,8
+    EDITTEXT        IDC_EDIT_FACE_NAME,386,170,67,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_FACE_birthday,386,206,67,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_FACE_nativePlace,386,276,67,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_FACE_certificateNum,386,225,67,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_FACE_mobile,386,242,67,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_FACE_number,385,259,67,14,ES_AUTOHSCROLL
+    PUSHBUTTON      "创建目标",IDC_ADD_FACE_BUTTON,335,303,40,14
+    PUSHBUTTON      "编辑目标",IDC_EDIT_FACE_BUTTON,378,303,39,14
+    PUSHBUTTON      "删除目标",IDC_DEL_FACE_BUTTON,420,303,39,14
+    GROUPBOX        "通道人脸抓拍信息",IDC_STATIC_GROUPS2,7,332,506,126
+    CONTROL         "",IDC_LIST_CH_SNAP,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,7,345,326,111
+    PUSHBUTTON      "查询通道抓图",IDC_GET_CH_SNAP_LIST_BUTTON,378,392,75,14
+    COMBOBOX        IDC_CH_COMBO,378,341,75,61,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "以图搜图",IDC_SEARCH_IMG_BY_IMG_BUTTON,378,409,75,14
+    PUSHBUTTON      "获取人脸比对报警",IDC_GET_ALARM_TRIGGER_BUTTON,572,34,79,14
+    PUSHBUTTON      "设置人脸比对报警",IDC_SET_ALARM_TRIGGER_BUTTON,572,16,79,14
+    LTEXT           "Static",IDC_STATIC_text,549,238,298,89
+    PUSHBUTTON      "复制目标",IDC_COPY_FACE_BUTTON,462,303,39,14
+    PUSHBUTTON      "导出",IDC_BTN_EXPORT,284,111,50,14
+    EDITTEXT        IDC_EDIT_EXPORT_PATH,7,112,218,14,ES_AUTOHSCROLL
+    PUSHBUTTON      "浏览",IDC_BTN_EXPORT_BROWSE,229,111,50,14
+    CONTROL         "",IDC_PROGRESS_EXPORT,"msctls_progress32",WS_BORDER,7,128,380,14
+    PUSHBUTTON      "导入",IDC_BTN_IMPORT,338,111,50,14
+    LTEXT           "",IDC_STATIC_TOTAL,391,132,139,8
+    CONTROL         "",IDC_PICTURE,"Static",SS_BLACKFRAME | SS_NOTIFY,459,169,83,117
+    LTEXT           "",IDC_STATIC_PICTURE_PATH,460,258,82,8
+    PUSHBUTTON      "查询人脸抓图",IDC_GET_CH_SNAP_LIST_V2_BUTTON,378,426,75,14
+    PUSHBUTTON      "以图搜图V2",IDC_SEARCH_IMG_BY_IMG_V2_BUTTON,378,442,75,14
+    GROUPBOX        "以图搜图结果",IDC_STATIC_RESULT,7,459,416,85
+    CONTROL         "",IDC_LIST_SEARCH_IMAGE_RESULT,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,7,471,340,66
+    LTEXT           "性别",IDC_STATIC_SEX,340,191,46,8
+    COMBOBOX        IDC_SEX,386,189,67,37,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "",IDC_DATETIM_FACE_START,"SysDateTimePick32",DTS_RIGHTALIGN | DTS_LONGDATEFORMAT | WS_TABSTOP,378,358,75,12
+    CONTROL         "",IDC_DATETIM_FACE_END,"SysDateTimePick32",DTS_RIGHTALIGN | DTS_LONGDATEFORMAT | WS_TABSTOP,378,376,75,12
+    LTEXT           "Start Time:",IDC_STATIC,341,361,36,8
+    LTEXT           "End Time:",IDC_STATIC,345,377,32,8
+    COMBOBOX        IDC_LIST_TYPE,386,259,67,56,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "类型",IDC_STATIC_LIST_TYPE,340,262,46,8
+    CONTROL         "",IDC_DATETIM_FACE_START2,"SysDateTimePick32",DTS_RIGHTALIGN | DTS_UPDOWN | WS_TABSTOP | 0x8,458,358,50,12
+    CONTROL         "",IDC_DATETIM_FACE_END2,"SysDateTimePick32",DTS_RIGHTALIGN | DTS_UPDOWN | WS_TABSTOP | 0x8,458,376,50,12
+END
+
+IDD_SMART_DIALOG DIALOGEX 0, 0, 780, 302
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "查询抓拍图片",IDC_GET_CH_SNAP_LIST_V3_BUTTON,384,118,70,14
+    PUSHBUTTON      "查看图片",IDC_BTN_VIEW_IMG,458,74,60,14
+    CONTROL         "所有",IDC_RADIO_BY_ALL,"Button",BS_AUTORADIOBUTTON | WS_GROUP,384,43,55,10
+    CONTROL         "白名单",IDC_RADIO_BY_ALLOWLIST,"Button",BS_AUTORADIOBUTTON,384,58,55,10
+    CONTROL         "陌生人",IDC_RADIO_BY_STRAGER,"Button",BS_AUTORADIOBUTTON,384,73,55,10
+    CONTROL         "黑名单",IDC_RADIO_BY_BLOCKLIST,"Button",BS_AUTORADIOBUTTON,384,88,55,10
+    CONTROL         "抓拍图片",IDC_RADIO_SNAP,"Button",BS_AUTORADIOBUTTON | WS_GROUP,460,42,63,10
+    CONTROL         "原始图片",IDC_RADIO_ORIGINAL,"Button",BS_AUTORADIOBUTTON,460,57,63,10
+    GROUPBOX        "Image List",IDC_STATIC_IMAGE_LIST,14,14,717,131
+    CONTROL         "",IDC_LIST_IMAGE,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,21,25,341,98
+    CONTROL         "",IDC_PICTURE_SNAP,"Static",SS_BLACKFRAME,531,34,89,88
+    GROUPBOX        "Static",IDC_STATIC_IMG_BY_IMG_RESULT,14,153,717,121
+    CONTROL         "",IDC_LIST_SEARCH_IMAGE_RESULT,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,25,165,341,98
+    CONTROL         "来自目标库",IDC_RADIO_IMG_FROM_ALBUM,"Button",BS_AUTORADIOBUTTON | WS_GROUP,381,169,70,10
+    CONTROL         "来自抓拍",IDC_RADIO_IMG_FROM_SNAP,"Button",BS_AUTORADIOBUTTON,381,184,69,10
+    CONTROL         "来自整个目标库",IDC_RADIO_IMG_FROM_GROUP,"Button",BS_AUTORADIOBUTTON,381,199,72,10
+    CONTROL         "自选图片",IDC_RADIO_IMG_FROM_EXTERNAL,"Button",BS_AUTORADIOBUTTON,381,214,67,10
+    PUSHBUTTON      "以图搜图",IDC_SEARCH_IMG_BY_IMG_V3_BUTTON,379,229,70,14
+END
+
+IDD_TEMPERATURE_DIALOG DIALOGEX 0, 0, 749, 563
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "temperature",IDC_STATIC_GROUPS,7,1,475,106
+    CONTROL         "启用",IDC_CHECK_enable,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,26,23,32,10
+    COMBOBOX        IDC_COMBO_unit,104,42,80,76,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "温度单位",IDC_STATIC_TEMP_UNIT,21,46,46,8
+    EDITTEXT        IDC_EDIT_high_temperature,101,64,67,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_low_temperature,101,83,67,14,ES_AUTOHSCROLL
+    LTEXT           "（0.0-99.0）℃",IDC_STATIC_high,185,70,71,8
+    LTEXT           "（0.0-99.0）℃",IDC_STATIC_low,186,89,71,8
+    LTEXT           "持续时间",IDC_STATIC_ALARM_TIME,281,46,50,8
+    COMBOBOX        IDC_COMBO_alarmtime,343,42,80,76,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "声音报警",IDC_CHECK_voice,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,280,63,72,10
+    CONTROL         "sd卡抓图",IDC_CHECK_capture,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,280,77,62,10
+    CONTROL         "sd卡录像",IDC_CHECK_recode,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,280,91,57,10
+    PUSHBUTTON      "获取",IDC_BUTTON_get_temperature,313,17,60,14
+    PUSHBUTTON      "设置",IDC_BUTTON_set_temperature,398,17,55,14
+    GROUPBOX        "mask",IDC_STATIC_GROUPS3,7,115,475,106
+    CONTROL         "启用",IDC_CHECK_mask_enable,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,132,32,10
+    LTEXT           "持续时间",IDC_STATIC_ALARM_TIME1,18,158,50,8
+    COMBOBOX        IDC_COMBO_mask_alarmtime,80,153,80,76,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "声音报警",IDC_CHECK_mask_voice,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,16,174,72,10
+    CONTROL         "sd卡抓图",IDC_CHECK_mask_capture,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,16,189,62,10
+    CONTROL         "sd卡录像",IDC_CHECK_mask_recode,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,16,203,57,10
+    PUSHBUTTON      "获取",IDC_BUTTON_get_mask,303,124,60,14
+    PUSHBUTTON      "设置",IDC_BUTTON_set_mask,393,123,55,14
+    EDITTEXT        IDC_EDIT_msg,487,8,234,67,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL
+    CONTROL         "高温异常报警",IDC_CHECK_high_temperature,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,22,69,64,10
+    CONTROL         "低温异常报警",IDC_CHECK_low_temperature,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,21,88,64,10
+    EDITTEXT        IDC_EDIT_msg_vfd,487,82,234,67,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL
+    GROUPBOX        "热成像",IDC_STATIC_GROUPS4,7,227,475,38
+    CONTROL         "启用",IDC_CHECK_thermal_enable,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,16,242,32,10
+    PUSHBUTTON      "获取",IDC_BUTTON_get_thermal,285,238,60,14
+    PUSHBUTTON      "设置",IDC_BUTTON_set_thermal,389,238,55,14
+    GROUPBOX        "过线统计",IDC_STATIC_GROUPS5,7,273,475,52
+    CONTROL         "启用",IDC_CHECK_passline_enable,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,23,290,32,10
+    PUSHBUTTON      "获取",IDC_BUTTON_get_passline,283,286,60,14
+    PUSHBUTTON      "设置",IDC_BUTTON_set_passline,385,286,55,14
+    EDITTEXT        IDC_EDIT_msg_passline,487,252,234,67,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL
+    PUSHBUTTON      "重置",IDC_BUTTON_passline_reset,50,308,60,14
+    PUSHBUTTON      "获取过线数据",IDC_BUTTON_get_passline_count,117,307,96,14
+END
+
+IDD_FACE_MATCH_ALARM_DISPLAY_DIALOG DIALOGEX 0, 0, 765, 405
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_SNAP_PICTURE,"Static",SS_BLACKFRAME,23,50,81,103
+    CONTROL         "",IDC_TARGET_PICUTRE,"Static",SS_BLACKFRAME,187,51,81,103
+    CONTROL         "",IDC_SOURCE_PICUTRE,"Static",SS_BLACKFRAME,21,197,249,117
+    LTEXT           "时间:",IDC_STATIC_TIME1,280,216,20,8
+    LTEXT           "相似度:",IDC_STATIC_SIMILARITY1,280,235,28,8
+    LTEXT           "姓名:",IDC_STATIC_NAME1,280,256,20,8
+    LTEXT           "证据号码:",IDC_STATIC_CAERTNUM,280,278,36,8
+    LTEXT           "背景图",IDC_STATIC_BACK,140,181,25,8
+    LTEXT           "抓拍图",IDC_STATIC_SNAP,73,35,25,8
+    LTEXT           "目标图",IDC_STATIC_TARGET,226,36,25,8
+    LTEXT           "",IDC_STATIC_TIME,463,352,110,8
+    LTEXT           "",IDC_STATIC_SIMILARITY,344,236,110,8
+    LTEXT           "",IDC_STATIC_NAME,344,257,110,8
+    LTEXT           "",IDC_STATIC_CREDENTIAL,344,277,110,8
+    GROUPBOX        "NVR智能事件订阅",IDC_STATIC_INTELLIGENT_NVR,429,324,248,73
+    LTEXT           "通道:",IDC_STATIC_INTELLIGENT_NVR_CHANNEL,446,341,25,8
+    COMBOBOX        IDC_COMBO_NVREVENTCOMBO,475,339,121,113,CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "订阅过线事件",IDC_BUTTON_SUBSCRIBE_NVRPASSLINE,"MfcButton",WS_TABSTOP,445,363,100,14
+    CONTROL         "订阅车牌事件",IDC_SUBSCRIB_NVR_VIHICLE,"MfcButton",WS_TABSTOP,564,364,98,14
+    GROUPBOX        "IPC智能报警订阅",IDC_STATIC_INTELLIGENT_IPC,430,279,248,43
+    CONTROL         "订阅",IDC_BUTTON_SUBSCRIB_IPC,"MfcButton",WS_TABSTOP,615,297,50,14
+    COMBOBOX        IDC_COMBO_SMART_TYPE,511,297,94,60,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "事件信息：",IDC_STATIC_SMART_EVENT_MSG,60,16,41,8
+    LTEXT           "",IDC_STATIC_SMART_EVENT_VALUE,108,16,250,8
+    COMBOBOX        IDC_COMBO_HOLD_TIME,506,80,100,53,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Alarm Holding Time",IDC_STATIC_HOLD_TIME,439,82,61,8
+    LTEXT           "Detect Target",IDC_STATIC_DETECT_TARGET,436,147,46,8
+    CONTROL         "Person",IDC_CHECK_PERSON,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,439,163,38,10
+    CONTROL         "Motor Vehicle",IDC_CHECK_CAR,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,439,189,59,10
+    CONTROL         "Motorcycle/Bicycle",IDC_CHECK_NONE_MOTOR,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,439,217,75,10
+    CONTROL         "",IDC_SLIDER_PERSON,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,550,160,70,15
+    CONTROL         "",IDC_SLIDER_CAR,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,550,187,70,15
+    CONTROL         "",IDC_SLIDER_BIKE,"msctls_trackbar32",TBS_BOTH | TBS_NOTICKS | TBS_TOOLTIPS | WS_TABSTOP,550,215,70,15
+    LTEXT           "Event Type",IDC_STATIC_EVENT_TYPE,439,61,38,8
+    COMBOBOX        IDC_COMBO_CFG_EVENT,505,58,100,53,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Sensitivity",IDC_STATIC_SEN_PERSON,512,162,34,8
+    LTEXT           "Sensitivity",IDC_STATIC_SEN_CAR,512,190,34,8
+    LTEXT           "Sensitivity",IDC_STATIC_SEN_MOTOR,512,218,34,8
+    CONTROL         "Enable",IDC_CHECK_EVENT_ENABLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,439,43,37,10
+    CONTROL         "Apply",IDC_MFCBUTTON_APPLY,"MfcButton",WS_TABSTOP,680,234,50,14
+    EDITTEXT        IDC_EDIT_TIME_THRESHOLD,506,103,100,12,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Time Threshold(s)",IDC_STATIC_TIME_THRESHOLD,439,104,58,8
+    LTEXT           "Staying Threshold(s)",IDC_STATIC_THRESHOLD_PERSON,625,162,67,8
+    LTEXT           "Staying Threshold(s)",IDC_STATIC_THRESHOLD_CAR,625,188,67,8
+    LTEXT           "Staying Threshold(s)",IDC_STATIC_THRESHOLD_MOTOR,625,216,67,8
+    EDITTEXT        IDC_EDIT_TIME_THRESHOLD_PERSON,697,160,34,12,ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_EDIT_TIME_THRESHOLD_CAR,697,186,34,12,ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_EDIT_TIME_THRESHOLD_MOTOR,697,214,34,12,ES_AUTOHSCROLL | ES_NUMBER
+    GROUPBOX        "Config",IDC_STATIC_CFG,429,30,311,224
+    COMBOBOX        IDC_COMBO_IPC_CHANNEL,442,297,61,84,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+END
+
+IDD_OTHERS_DIALOG DIALOGEX 0, 0, 736, 269
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "水印设置",IDC_STATIC_WATERMARK,9,6,199,136
+    PUSHBUTTON      "应用",IDC_BUTTON_WATERMASKSETTING,129,102,50,14
+    COMBOBOX        IDC_COMBO_WATERSETCHL,91,31,88,112,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "通道:",IDC_STATIC,58,33,20,8
+    LTEXT           "水印开关:",IDC_STATIC,42,55,36,8
+    LTEXT           "水印信息:",IDC_STATIC,43,76,36,8
+    COMBOBOX        IDC_COMBO_WATERMASKON,91,54,88,112,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_EDIT_WATERMASK_INFO,91,75,88,14,ES_AUTOHSCROLL
+END
+
+IDD_NVR_CHL_DIALOG DIALOGEX 0, 0, 623, 347
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_LIST_CHANNEl,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,14,29,587,136
+    PUSHBUTTON      "刷新",IDC_REFRESH_BUTTON,63,12,50,14
+    LTEXT           "在线设备：",IDC_STATIC_ONLINE_DEVICE,14,15,49,8
+    CONTROL         "",IDC_LIST_RECORD_STATUS,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,14,194,587,136
+    PUSHBUTTON      "刷新",IDC_REFRESH_RECORD_STATUS,63,177,50,14
+    LTEXT           "录像状态：",IDC_STATIC_STATUS,14,180,49,8
+END
+
+IDD_EDIT_USER_DIALOG DIALOGEX 0, 0, 537, 218
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Edit User"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_LIST_USER,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,7,7,325,187
+    PUSHBUTTON      "获取用户",IDC_BTN_REFRESH_USER,339,19,41,14
+    PUSHBUTTON      "编辑用户",IDC_BTN_EDIT_USER,398,19,41,14
+    LTEXT           "用户名：",IDC_STATIC_USERNAME,341,45,51,8
+    EDITTEXT        IDC_EDIT_USERNAME,403,43,113,14,ES_AUTOHSCROLL
+    LTEXT           "密码：",IDC_STATIC_PASSWORD,341,71,55,8
+    LTEXT           "邮箱：",IDC_STATIC_EMAIL,341,135,55,8
+    EDITTEXT        IDC_EDIT_EMAIL,403,132,113,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_PASSWORD,403,68,113,14,ES_PASSWORD | ES_AUTOHSCROLL
+    COMBOBOX        IDC_PERMISSION_GROUP,403,157,48,64,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "",IDC_CHECK_PERMISSION_CONTROL,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,403,93,16,10
+    LTEXT           "关闭权限控制：",IDC_STATIC_CLOSE_PERM,341,94,57,8
+    LTEXT           "权限组：",IDC_STATIC_PERM,341,159,57,8
+    CONTROL         "",IDC_CHECK_MODIFY_PASSWORD,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,403,113,16,10
+    LTEXT           "允许修改密码：",IDC_STATIC_MODIFY_PWD,341,114,57,8
+    PUSHBUTTON      "Delete User",IDC_BTN_DEL_USER,448,19,50,14
+END
+
+IDD_PTZCONFIG_DIALOG DIALOGEX 0, 0, 337, 191
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "PTZ Function"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_TAB_PTZ,"SysTabControl32",0x0,7,10,149,174
+    CONTROL         "",IDC_LIST_PTZ,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,7,30,146,154
+    GROUPBOX        "Static",IDC_GROUP_CRUISE_POINT,169,26,161,158
+    CONTROL         "",IDC_LIST_CRUISE_POINT,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,171,36,159,148
+    COMBOBOX        IDC_PTZ_CHANNEL,188,10,56,46,CBS_DROPDOWN | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Channel:",IDC_STATIC_PTZ_CHANNEL,152,12,30,8
+END
+
+IDD_HTML_DIALOG DIALOGEX 0, 0, 669, 324
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+CAPTION "Dialog"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    LTEXT           "Static",IDC_STATIC_HTML,7,7,655,310
+END
+
+IDD_DIALOG_NETWORKCONFIG DIALOGEX 0, 0, 309, 176
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "NETWORK CONFIG"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "确定",IDOK,198,154,50,14
+    PUSHBUTTON      "取消",IDCANCEL,252,154,50,14
+    LTEXT           "IP Address",IDC_STATIC_NETWORK_IP,34,20,43,16
+    EDITTEXT        IDC_EDIT_NETWORK_IP,111,20,119,14,ES_AUTOHSCROLL
+    LTEXT           "Netmask",IDC_STATIC_NETWORK_NETMASK,34,48,28,8
+    EDITTEXT        IDC_EDIT_NERWORK_NETMASK,113,48,116,14,ES_AUTOHSCROLL
+    LTEXT           "Gateway",IDC_STATIC_NETWORK_GATEWAY,34,71,30,8
+    EDITTEXT        IDC_EDIT_NETWORK_GATEWAY,113,71,117,14,ES_AUTOHSCROLL
+    LTEXT           "DNS1",IDC_STATIC_NETWORK_DNS1,34,98,18,8
+    EDITTEXT        IDC_EDIT_NETWORK_DNS1,113,98,116,14,ES_AUTOHSCROLL
+    LTEXT           "DNS2",IDC_STATIC_NETWORK_DNS2,34,130,18,8
+    EDITTEXT        IDC_EDIT_NETWORK_DNS2,113,130,116,14,ES_AUTOHSCROLL
+END
+
+IDD_ACCESS_CONTROL_DIALOG DIALOGEX 0, 0, 711, 325
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_SYSMENU
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_LIST_CALL_LOG,"SysListView32",LVS_REPORT | LVS_ALIGNLEFT | WS_TABSTOP,15,74,436,138
+    CONTROL         "",IDC_DATETIMEPICKER_START,"SysDateTimePick32",DTS_RIGHTALIGN | DTS_LONGDATEFORMAT | WS_TABSTOP,54,38,100,15
+    CONTROL         "",IDC_DATETIMEPICKER_END,"SysDateTimePick32",DTS_RIGHTALIGN | DTS_LONGDATEFORMAT | WS_TABSTOP,202,38,100,15
+    PUSHBUTTON      "Search",IDC_BUTTON_SEARCH,306,38,50,14
+    PUSHBUTTON      "Open Door",IDC_BUTTON_OPEN_DOOR,107,15,50,14
+    EDITTEXT        IDC_EDIT_LOCK,46,15,40,14,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Lock ID:",IDC_STATIC,15,17,27,8
+    LTEXT           "Start Time",IDC_STATIC_START,14,41,34,8
+    LTEXT           "End Time",IDC_STATIC_END,166,41,30,8
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Version
+//
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,1
+ PRODUCTVERSION 1,0,0,1
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x4L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080403a8"
+        BEGIN
+            VALUE "CompanyName", "TODO: <公司名>"
+            VALUE "FileDescription", "TODO: <文件说明>"
+            VALUE "FileVersion", "1.0.0.1"
+            VALUE "InternalName", "SDKDEMO.exe"
+            VALUE "LegalCopyright", "TODO: (C) <公司名>。保留所有权利。"
+            VALUE "OriginalFilename", "SDKDEMO.exe"
+            VALUE "ProductName", "TODO: <产品名>"
+            VALUE "ProductVersion", "1.0.0.1"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 936
+    END
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// DESIGNINFO
+//
+
+#ifdef APSTUDIO_INVOKED
+GUIDELINES DESIGNINFO
+BEGIN
+    IDD_SDKDEMO_DIALOG, DIALOG
+    BEGIN
+        BOTTOMMARGIN, 579
+    END
+
+    IDD_LOGIN_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 178
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 174
+    END
+
+    IDD_LIVE_DIALOG, DIALOG
+    BEGIN
+        RIGHTMARGIN, 675
+        TOPMARGIN, 10
+    END
+
+    IDD_SEARCH_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 649
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 452
+    END
+
+    IDD_BACKUP_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 179
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 88
+    END
+
+    IDD_PLAYBACK_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 522
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 377
+    END
+
+    IDD_TOOL_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 802
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 374
+    END
+
+    IDD_CONFIG_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 825
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 393
+    END
+
+    IDD_CRUISE_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 238
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 210
+    END
+
+    IDD_FORMAT_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 128
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 53
+    END
+
+    IDD_MSG_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 592
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 165
+    END
+
+    IDD_DEVICE_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 230
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 160
+    END
+
+    IDD_CONNECT_MODE, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 200
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 173
+    END
+
+    IDD_FACE_MATCH_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 847
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 556
+    END
+
+    IDD_SMART_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 773
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 295
+    END
+
+    IDD_TEMPERATURE_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 742
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 556
+    END
+
+    IDD_FACE_MATCH_ALARM_DISPLAY_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 758
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 398
+    END
+
+    IDD_OTHERS_DIALOG, DIALOG
+    BEGIN
+    END
+
+    IDD_NVR_CHL_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 616
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 340
+    END
+
+    IDD_EDIT_USER_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 530
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 211
+    END
+
+    IDD_PTZCONFIG_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 330
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 184
+    END
+
+    IDD_HTML_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 662
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 317
+    END
+
+    IDD_DIALOG_NETWORKCONFIG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 302
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 168
+    END
+
+    IDD_ACCESS_CONTROL_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 704
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 318
+    END
+END
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Menu
+//
+
+IDR_MENU_POPUP MENU
+BEGIN
+    POPUP "live"
+    BEGIN
+        MENUITEM "开启声音",                        ID_LIVE_AUDIO
+        MENUITEM "抓图",                          ID_LIVE_CAPTURE
+    END
+    POPUP "playbackSpeed"
+    BEGIN
+        MENUITEM "1/32x",                       ID_PLAYBACKSPEED_1_32x
+        MENUITEM "1/16x",                       ID_PLAYBACKSPEED_1_16x
+        MENUITEM "1/8x",                        ID_PLAYBACKSPEED_1_8x
+        MENUITEM "1/4x",                        ID_PLAYBACKSPEED_1_4x
+        MENUITEM "1/2x",                        ID_PLAYBACKSPEED_1_2x
+        MENUITEM "1x",                          ID_PLAYBACKSPEED_1X
+        MENUITEM "2x",                          ID_PLAYBACKSPEED_2X
+        MENUITEM "4x",                          ID_PLAYBACKSPEED_4X
+        MENUITEM "8x",                          ID_PLAYBACKSPEED_8X
+        MENUITEM "16x",                         ID_PLAYBACKSPEED_16X
+        MENUITEM "32x",                         ID_PLAYBACKSPEED_32X
+    END
+    POPUP "treeRefresh"
+    BEGIN
+        MENUITEM "Rfresh",                      ID_DEVICETREE_REFRESH
+    END
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Bitmap
+//
+
+IDB_BITMAP_PTZ5         BITMAP                  "res\\bitmap1.bmp"
+
+IDB_BITMAP_PTZ6         BITMAP                  "res\\bitmap_p.bmp"
+
+IDB_BITMAP_PTZ7         BITMAP                  "res\\bmp00001.bmp"
+
+IDB_BITMAP_PTZ8         BITMAP                  "res\\bmp00002.bmp"
+
+IDB_BITMAP_PTZ9         BITMAP                  "res\\bmp00003.bmp"
+
+IDB_BITMAP_PTZ4         BITMAP                  "res\\bmp00004.bmp"
+
+IDB_BITMAP_PTZ1         BITMAP                  "res\\bmp00005.bmp"
+
+IDB_BITMAP_PTZ2         BITMAP                  "res\\bmp00006.bmp"
+
+IDB_BITMAP_PTZ3         BITMAP                  "res\\bmp00007.bmp"
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// AFX_DIALOG_LAYOUT
+//
+
+IDD_SDKDEMO_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0,
+    0, 0, 100, 100,
+    0, 0, 0, 100,
+    100, 0, 0, 0,
+    100, 0, 0, 0
+END
+
+IDD_NVR_CHL_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_SEARCH_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_EDIT_USER_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_CONFIG_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_LIVE_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    0, 0, 100, 100,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0,
+    100, 0, 0, 0
+END
+
+IDD_FACE_MATCH_ALARM_DISPLAY_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_TOOL_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_PTZCONFIG_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_CONNECT_MODE AFX_DIALOG_LAYOUT
+BEGIN
+    0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 100, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0
+END
+
+IDD_LOGIN_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_FACE_MATCH_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_SMART_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_TEMPERATURE_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_PLAYBACK_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_MSG_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_HTML_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_DIALOG_NETWORKCONFIG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_ACCESS_CONTROL_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog Info
+//
+
+IDD_FACE_MATCH_ALARM_DISPLAY_DIALOG DLGINIT
+BEGIN
+    IDC_BUTTON_SUBSCRIBE_NVRPASSLINE, 0x37c, 369, 0
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x535f, 0x7974, 0x656c, 0x343e, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7453, 0x6c79, 0x3e65, 
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x415f, 0x7475, 0x736f, 0x7a69, 
+0x3e65, 0x4146, 0x534c, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 
+0x415f, 0x7475, 0x736f, 0x7a69, 0x3e65, 0x4d3c, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x4d2f, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x7546, 0x6c6c, 0x6554, 0x7478, 0x6f54, 0x6c6f, 
+0x543e, 0x5552, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x465f, 
+0x6c75, 0x546c, 0x7865, 0x5474, 0x6f6f, 0x3e6c, 0x4d3c, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x435f, 0x7275, 0x6f73, 0x5472, 0x7079, 0x3e65, 0x3131, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7543, 0x7372, 0x726f, 
+0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x5465, 0x7079, 0x3e65, 0x3c38, 0x4d2f, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x495f, 0x616d, 0x6567, 0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x546e, 0x706f, 0x463e, 
+0x4c41, 0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x4f65, 0x546e, 0x706f, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 
+0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x526e, 0x6769, 0x7468, 0x463e, 0x4c41, 
+0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 
+0x4f65, 0x526e, 0x6769, 0x7468, "\076" 
+    IDC_SUBSCRIB_NVR_VIHICLE, 0x37c, 369, 0
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x535f, 0x7974, 0x656c, 0x343e, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7453, 0x6c79, 0x3e65, 
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x415f, 0x7475, 0x736f, 0x7a69, 
+0x3e65, 0x4146, 0x534c, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 
+0x415f, 0x7475, 0x736f, 0x7a69, 0x3e65, 0x4d3c, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x4d2f, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x7546, 0x6c6c, 0x6554, 0x7478, 0x6f54, 0x6c6f, 
+0x543e, 0x5552, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x465f, 
+0x6c75, 0x546c, 0x7865, 0x5474, 0x6f6f, 0x3e6c, 0x4d3c, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x435f, 0x7275, 0x6f73, 0x5472, 0x7079, 0x3e65, 0x3131, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7543, 0x7372, 0x726f, 
+0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x5465, 0x7079, 0x3e65, 0x3c38, 0x4d2f, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x495f, 0x616d, 0x6567, 0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x546e, 0x706f, 0x463e, 
+0x4c41, 0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x4f65, 0x546e, 0x706f, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 
+0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x526e, 0x6769, 0x7468, 0x463e, 0x4c41, 
+0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 
+0x4f65, 0x526e, 0x6769, 0x7468, "\076" 
+    IDC_BUTTON_SUBSCRIB_IPC, 0x37c, 369, 0
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x535f, 0x7974, 0x656c, 0x343e, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7453, 0x6c79, 0x3e65, 
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x415f, 0x7475, 0x736f, 0x7a69, 
+0x3e65, 0x4146, 0x534c, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 
+0x415f, 0x7475, 0x736f, 0x7a69, 0x3e65, 0x4d3c, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x4d2f, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x7546, 0x6c6c, 0x6554, 0x7478, 0x6f54, 0x6c6f, 
+0x543e, 0x5552, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x465f, 
+0x6c75, 0x546c, 0x7865, 0x5474, 0x6f6f, 0x3e6c, 0x4d3c, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x435f, 0x7275, 0x6f73, 0x5472, 0x7079, 0x3e65, 0x3131, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7543, 0x7372, 0x726f, 
+0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x5465, 0x7079, 0x3e65, 0x3c38, 0x4d2f, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x495f, 0x616d, 0x6567, 0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x546e, 0x706f, 0x463e, 
+0x4c41, 0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x4f65, 0x546e, 0x706f, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 
+0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x526e, 0x6769, 0x7468, 0x463e, 0x4c41, 
+0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 
+0x4f65, 0x526e, 0x6769, 0x7468, "\076" 
+    IDC_MFCBUTTON_APPLY, 0x37c, 369, 0
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x535f, 0x7974, 0x656c, 0x343e, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7453, 0x6c79, 0x3e65, 
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x415f, 0x7475, 0x736f, 0x7a69, 
+0x3e65, 0x4146, 0x534c, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 
+0x415f, 0x7475, 0x736f, 0x7a69, 0x3e65, 0x4d3c, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x4d2f, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x7546, 0x6c6c, 0x6554, 0x7478, 0x6f54, 0x6c6f, 
+0x543e, 0x5552, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x465f, 
+0x6c75, 0x546c, 0x7865, 0x5474, 0x6f6f, 0x3e6c, 0x4d3c, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x435f, 0x7275, 0x6f73, 0x5472, 0x7079, 0x3e65, 0x3131, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7543, 0x7372, 0x726f, 
+0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x5465, 0x7079, 0x3e65, 0x3c38, 0x4d2f, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x495f, 0x616d, 0x6567, 0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x546e, 0x706f, 0x463e, 
+0x4c41, 0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x4f65, 0x546e, 0x706f, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 
+0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x526e, 0x6769, 0x7468, 0x463e, 0x4c41, 
+0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 
+0x4f65, 0x526e, 0x6769, 0x7468, "\076" 
+    0
+END
+
+IDD_TOOL_DIALOG DLGINIT
+BEGIN
+    IDC_PTZ_CONFIG_BTN, 0x37c, 369, 0
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x535f, 0x7974, 0x656c, 0x343e, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7453, 0x6c79, 0x3e65, 
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x415f, 0x7475, 0x736f, 0x7a69, 
+0x3e65, 0x4146, 0x534c, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 
+0x415f, 0x7475, 0x736f, 0x7a69, 0x3e65, 0x4d3c, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x4d2f, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x7546, 0x6c6c, 0x6554, 0x7478, 0x6f54, 0x6c6f, 
+0x543e, 0x5552, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x465f, 
+0x6c75, 0x546c, 0x7865, 0x5474, 0x6f6f, 0x3e6c, 0x4d3c, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x435f, 0x7275, 0x6f73, 0x5472, 0x7079, 0x3e65, 0x3131, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7543, 0x7372, 0x726f, 
+0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x5465, 0x7079, 0x3e65, 0x3c38, 0x4d2f, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x495f, 0x616d, 0x6567, 0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x546e, 0x706f, 0x463e, 
+0x4c41, 0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x4f65, 0x546e, 0x706f, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 
+0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x526e, 0x6769, 0x7468, 0x463e, 0x4c41, 
+0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 
+0x4f65, 0x526e, 0x6769, 0x7468, "\076" 
+    IDC_ALARM_OUT_STATUS, 0x37c, 369, 0
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x535f, 0x7974, 0x656c, 0x343e, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7453, 0x6c79, 0x3e65, 
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x415f, 0x7475, 0x736f, 0x7a69, 
+0x3e65, 0x4146, 0x534c, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 
+0x415f, 0x7475, 0x736f, 0x7a69, 0x3e65, 0x4d3c, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x4d2f, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x7546, 0x6c6c, 0x6554, 0x7478, 0x6f54, 0x6c6f, 
+0x543e, 0x5552, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x465f, 
+0x6c75, 0x546c, 0x7865, 0x5474, 0x6f6f, 0x3e6c, 0x4d3c, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x435f, 0x7275, 0x6f73, 0x5472, 0x7079, 0x3e65, 0x3131, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7543, 0x7372, 0x726f, 
+0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x5465, 0x7079, 0x3e65, 0x3c38, 0x4d2f, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x495f, 0x616d, 0x6567, 0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x546e, 0x706f, 0x463e, 
+0x4c41, 0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x4f65, 0x546e, 0x706f, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 
+0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x526e, 0x6769, 0x7468, 0x463e, 0x4c41, 
+0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 
+0x4f65, 0x526e, 0x6769, 0x7468, "\076" 
+    IDC_TRANS_VOICE_FILE_BTN, 0x37c, 369, 0
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x535f, 0x7974, 0x656c, 0x343e, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7453, 0x6c79, 0x3e65, 
+0x4d3c, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x415f, 0x7475, 0x736f, 0x7a69, 
+0x3e65, 0x4146, 0x534c, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 
+0x415f, 0x7475, 0x736f, 0x7a69, 0x3e65, 0x4d3c, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x4d2f, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x545f, 0x6f6f, 0x746c, 0x7069, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x7546, 0x6c6c, 0x6554, 0x7478, 0x6f54, 0x6c6f, 
+0x543e, 0x5552, 0x3c45, 0x4d2f, 0x4346, 0x7542, 0x7474, 0x6e6f, 0x465f, 
+0x6c75, 0x546c, 0x7865, 0x5474, 0x6f6f, 0x3e6c, 0x4d3c, 0x4346, 0x7542, 
+0x7474, 0x6e6f, 0x435f, 0x7275, 0x6f73, 0x5472, 0x7079, 0x3e65, 0x3131, 
+0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x7543, 0x7372, 0x726f, 
+0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x5465, 0x7079, 0x3e65, 0x3c38, 0x4d2f, 0x4346, 0x7542, 0x7474, 
+0x6e6f, 0x495f, 0x616d, 0x6567, 0x7954, 0x6570, 0x3c3e, 0x464d, 0x4243, 
+0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x546e, 0x706f, 0x463e, 
+0x4c41, 0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 
+0x6761, 0x4f65, 0x546e, 0x706f, 0x3c3e, 0x464d, 0x4243, 0x7475, 0x6f74, 
+0x5f6e, 0x6d49, 0x6761, 0x4f65, 0x526e, 0x6769, 0x7468, 0x463e, 0x4c41, 
+0x4553, 0x2f3c, 0x464d, 0x4243, 0x7475, 0x6f74, 0x5f6e, 0x6d49, 0x6761, 
+0x4f65, 0x526e, 0x6769, 0x7468, "\076" 
+    0
+END
+
+#endif    // 中文(简体，中国) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+/////////////////////////////////////////////////////////////////////////////
+// 英语(美国) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// String Table
+//
+
+STRINGTABLE
+BEGIN
+    IDS_CONNECT_TYPE        "Connect Type"
+    IDS_REGISTER_TO_CONTROL_CENTER "Register to Control Center"
+    IDS_REGISTER            "Register"
+    IDS_CONFIREM            "Confirm"
+    IDS_CANCEL              "Cancel"
+    IDS_LOGIN               "Login"
+    IDS_USERNAME            "Username"
+    IDS_PASSWORD            "Password"
+    IDS_DOMAIN              "Domain"
+    IDS_PORT                "Port"
+    IDS_DEVICE_SN           "Device SN"
+    IDS_LIVE                "Live"
+    IDS_SEARCH_BACKUP       "Search/Backup"
+    IDS_CONFIG              "Config"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_TOOL                "Tool"
+    IDS_FACE_MATCH          "Face Match"
+    IDS_SMART               "Smart"
+    IDS_FR_TEMPERATURE_PASSLINE "Fr Temperature/Passline"
+    IDS_FACE_MATCH_ALARM_PICTURE "Face Match Alarm Picture"
+    IDS_LOG_ON              "Log On"
+    IDS_LOG_OFF             "Log Off"
+    IDS_CAPTURE_JPG         "Capture JPG"
+    200                     "Start"
+    IDS_STOP                "Stop"
+    IDS_CAPTURE             "Capture"
+    IDS_BRIGHT              "Bright"
+    IDS_SAVE                "Save"
+    IDS_SATURATION          "Saturation"
+    IDS_DEFAULT             "Default"
+    IDS_TONE                "Tone"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_CONTRAS             "Contras"
+    IDS_PTZ                 "PTZ"
+    IDS_SPEED               "Speed"
+    IDS_FOCUS               "Focus"
+    IDS_ZOOM                "Zoom"
+    IDS_APERT               "Apert"
+    IDS_AUTO_SCAN           "Auto Scan"
+    IDS_RANDOM_SCAN         "Random Scan"
+    IDS_PRESET              "Preset"
+    IDS_SET                 "Set"
+    IDS_GO                  "Go"
+    IDS_DEL                 "Del"
+    IDS_TRACK               "Track"
+    IDS_CURISE              "Curise"
+    IDS_MANUAL_ALARM        "ManualAlarm"
+    IDS_SHOW_RECT           "Face Detect"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_REFRESH_RULE        "Rule Box"
+    IDS_FISH_EYE            "FishEye"
+    IDS_FILE                "File"
+    IDS_EVENT               "Event"
+    IDS_TIME                "Time"
+    IDS_DATE                "Date"
+    IDS_PICTURE             "Picture"
+    IDS_CHANNEL             "Channel"
+    IDS_SEARCH              "Search"
+    IDS_LOCK                "Lock"
+    IDS_UNLOCK              "UnLock"
+    IDS_DELETE              "Delete"
+    IDS_SAVE_PATH           "Save Path"
+    IDS_MAIN                "Main"
+    IDS_SUB                 "Sub"
+    IDS_SAVE_TO_USB         "Save To USB"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_GET_SAVE_TO_USB_PROCESS "Get Save To USB Process"
+    IDS_GET_RECORD_DAYS     "Get Record Days"
+    IDS_DISK                "Disk"
+    IDS_YES                 "Yes"
+    IDS_NO                  "No"
+    IDS_SIZE                "Size[GB]"
+    IDS_RECORDING_DAYS      "Recording Days"
+    IDS_MOTION              "Motion"
+    IDS_SENSOR              "Sensor"
+    IDS_NORMAL              "Normal"
+    IDS_ALL                 "All"
+    IDS_START_TIME          "Start Time"
+    IDS_STOP_TIME           "Stop Time"
+    IDS_SELECT              "Select"
+    IDS_STATUS              "Status"
+    IDS_YEAR                "Year"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_MONTH               "Month"
+    IDS_DAY                 "Day"
+    IDS_SNAPSHOT_MODE       "SnapShot Mode"
+    IDS_BASIC               "Basic"
+    IDS_DATE_TIME           "Date&Time"
+    IDS_DST                 "DST"
+    IDS_MAIN_CAMER          "Main Camer"
+    IDS_SPOT_CAMER          "Spot Camer"
+    IDS_AUDIO               "Audio"
+    IDS_OSD                 "OSD"
+    IDS_ALARM_ENCODE        "Alarm Encode"
+    IDS_NET_ENCODE          "Net Encode"
+    IDS_SCHEDULE_ENCODE     "Shcedule Encode"
+    IDS_RECORD_PLAR         "Record Plar"
+    IDS_SENSOR_PLAN         "Sensor Plan"
+    IDS_MOTION_PLAN         "Motion Plan"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_RECORD              "Record"
+    IDS_NETWORK             "Network"
+    IDS_MAIL                "Mail"
+    IDS_VIDEO_LOSS          "Video Loss"
+    IDS_VIDEO_COLOR         "Video Color"
+    IDS_IMPORT_EXPORT       "Import/Export"
+    IDS_IMPORT              "Import"
+    IDS_EXPORT              "Export"
+    IDS_BROWSE              "Browse"
+    IDS_DEVICE_UPGRADE      "Device Upgrade"
+    IDS_UPGRADE             "Upgrade"
+    IDS_UPGRADE_IPC         "Upgrade IPC"
+    IDS_USER_MANAGE         "User Manage"
+    IDS_EDIT_USER           "Edit User"
+    IDS_URL_HEAD            "URL Head"
+    IDS_XML                 "XML"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_RESPONSE            "Response"
+    IDS_SEND                "Send"
+    IDS_TRANSPARENT         "Transparent"
+    IDS_ENTER_CONFIG        "Enter Config"
+    IDS_GET_CONFIG          "Get Config"
+    IDS_SAVE_CONFIG         "Save Config"
+    IDS_INVERT              "Invert"
+    IDS_GET_CHANNEL_NAME    "Get Channel Name"
+    IDS_SET_CHANNE_NAME     "Set Channel Name"
+    IDS_GET_IPC_INFO        "Get IPC Info"
+    IDS_EXIT_CONFIG         "Exit Config"
+    IDS_SEARCH_LOG          "Search Log"
+    IDS_TYPE                "Type"
+    IDS_IP_ADDRESS          "IP Address"
+    IDS_SEARCH_DEVICE       "Search Device"
+    IDS_ACTIVE_PASSWORD     "Active Password"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_LEVEL               "Level"
+    IDS_MODIFY              "Modify"
+    IDS_LOGIN_DEVICE        "Login Device"
+    IDS_NVR_CHANNEL         "NVR Channel"
+    IDS_Reboot              "Reboot"
+    IDS_PTZ_FUNCTION        "PTZ Function"
+    IDS_VOICE               "Voice"
+    IDS_SYSTEM_TIME         "System Time"
+    IDS_FACE_INFO_GROUPS    "Face Info Groups"
+    IDS_QUERY               "Query"
+    IDS_CREATE              "Create"
+    IDS_EDIT                "Edit"
+    IDS_FACE_INFO           "Face Info"
+    IDS_QUERY_FACEMATCH_ALARM "Query FaceMatch Alarm"
+    IDS_EDIT_FACEMATCH_ALARM "Smart Event"
+    IDS_NAME                "Name"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_BIRTHDAY            "Birthday"
+    IDS_NATIVE_PLACE        "Native Place"
+    IDS_CERTIFICATENUM      "CertificateNum"
+    IDS_MOBILE              "Mobile"
+    IDS_NUMBER              "Number"
+    IDS_COPY                "Copy"
+    IDS_CH_SNAP_FACE_IMAGE  "CH Snap Face Image"
+    IDS_QUERY_CH_SNAP_LIST  "Query CH Snap List"
+    IDS_SEARCH_IMG_BY_IMG   "Search Img By Img"
+    IDS_QUERY_CH_SNAP_LIST_V2 "Query CH Snap List V2"
+    IDS_SEARCH_IMG_BY_IMG_V2 "Search Img By Img V2"
+    IDS_SEARCH_IMAGE_BY_IMAGE_RESULT "Search Image By Image Result"
+    IDS_ALLOW_LIST          "Allow List"
+    IDS_STRANGER            "Stranger"
+    IDS_BLOCK_LIST          "Block List"
+    IDS_SEARCH_SNAP         "Search Snap"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_SNAP                "Snap"
+    IDS_ORIGINAL_IMAGE      "Original Image"
+    IDS_VIEW_IMAGE          "View Image"
+    IDS_FROM_ALLBUM         "From Album"
+    IDS_FROM_SNAP           "From Snap"
+    IDS_FROM_GROUP          "From Group"
+    IDS_FROM_EXTERNAL       "From External"
+    IDS_INTRUSION           "Intrusion"
+    IDS_TRIPWIRE            "TripWire"
+    IDS_MALE                "Male"
+    IDS_FEMALE              "Famale"
+    IDS_CRA                 "Car"
+    IDS_MOTOCYCLE           "Motocycle"
+    IDS_FACE                "Face"
+    IDS_FIGURE              "Figure"
+    IDS_VEHICLE             "Vehicle"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_ENABLE              "Enable"
+    IDS_TEMPERATURE         "Temperature"
+    IDS_HIGH_TEMPERATUR     "High Temperature"
+    IDS_LOW_TEMPERATUR      "Low Temperature"
+    IDS_ALARM_TIME          "Alarm Time"
+    IDS_SNAPSHOT            "Snapshot"
+    IDS_MASK                "Mask"
+    IDS_ALARM_AUDIO         "Alarm Audio"
+    IDS_RESET               "Reset"
+    IDS_GET_COUNT           "Get Count"
+    IDS_SNAP_PICTURE        "Snap Picture"
+    IDS_TARGET_PICTURE      "Target Picture"
+    IDS_SOURCE_PICTURE      "Source Picture"
+    IDS_SIMILARITY          "Similarity"
+    IDS_CREDENTIAL          "Credential"
+    IDS_SUBSCRIBE_INTELLIGENT_ALRAM_FOR_IPC 
+                            "Subscribe Intelligent Alarm For IPC"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_AVD                 "AVD"
+    IDS_VFD                 "VFD"
+    IDS_OSC                 "OSC"
+    IDS_PEA                 "PEA"
+    IDS_VIHICLE             "VIHICLE"
+    IDS_AOIENTRY            "AOIENTRY"
+    IDS_AOILEAVE            "AOILEAVE"
+    IDS_PASSLINE            "PassLine"
+    IDS_TRAFFIC             "Traffic"
+    IDS_OPEN                "Open"
+    IDS_BACKUP              "Backup"
+    IDS_USER                "User"
+    IDS_GET_DEVICE_INFO     "Get Device Info"
+    IDS_SYSTEM_OP           "System"
+    IDS_CONFIG_OP           "Config"
+    IDS_PLAY_BACK           "Playback"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_LOG_SEARCH          "Search"
+    IDS_VIEW_INFO           "View Info"
+    IDS_ERROR               "Error"
+    IDS_REFRESH             "Refresh"
+    IDS_APPLY               "Apply"
+    IDS_FORMAT              "Format"
+    IDS_GET                 "Get"
+    IDS_TRANSPORT           "Transport"
+    IDS_ACTIVE_DEVICE       "Activate Device"
+    IDS_LOG_PATH            "Log Path"
+    IDS_LOG_LEVEL           "Log Level"
+    IDS_SET_LOG             "Set Log"
+    IDS_MESSAGE_CALLBACK    "Message"
+    IDS_TIPS                "Tip: Password is 9-15 digits, must be a combination of numbers, special characters, upper and lower case letters!"
+    IDS_CLOSE               "Close"
+    IDS_TOTAL_SPACE         "Total Space[GB]"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_LEFT_SPACE          "Left Space[GB]"
+    IDS_ATTRIBUTE           "Attribute"
+    IDS_ACTIVE_STATUS       "Activate Status"
+    IDS_DEVICE_TYPE         "Device Type"
+    IDS_PRODUCT_TYPE        "Product Type"
+    IDS_MAC_ADDRESS         "MAC Address"
+    IDS_PASSWORD_LEVEL      "Password Level"
+    IDS_FACE_MATCH_TIPS     "Double-click the target group option to get the corresponding target \n\nand select the group.\nDouble-click the target option to get  the corresponding picture and select the target.\nDouble click the Channel Face Capture option to get the corresponding picture and select Capture."
+    IDS_CREATE_EDIT_GOUP_NAME "Group Name:"
+    IDS_IMG_LIST            "Image List"
+    IDS_FR_THERMAL          "Fr Thermal"
+    IDS_SUBSCRIBE_INTELLIGENT "Subscribe Intelligent Alarm For Nvr"
+    IDS_VFD_MATCH           "FACE MATCH"
+    IDS_SUBSCRIBE           "Subscribe"
+    IDS_LIVE_FAILED         "Live Failed!"
+    IDS_ERROR_CODE          "Error Code"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_SNAP_FAILED         "Snap Failed"
+    IDS_START_AUDIO_FAILED  "Start Audio Failed!"
+    IDS_START_AUDIO         "Start Audio"
+    IDS_CLOSE_AUDIO         "Close Audio"
+    IDS_SUCCESS             "Success"
+    IDS_FAILED              "Failed"
+    IDS_BACKUP_FAILED       "Backup Failed"
+    IDS_PATH_EMPTY          "Path Can Not Be Empty!"
+    IDS_SELECT_PATH         "Please Select Path"
+    IDS_ENTER_CONFIG_FAILED "Can Not Enter Config!"
+    IDS_EDIT_SYSTEM_CONFIG  "Modifying the basic system configuration requires a reboot of the device, and other changes will not take effect, sure?"
+    IDS_FULL_16             "A maximum of 16 selections are allowed!"
+    IDS_LOGIN_FAILED        "Login Failed!"
+    IDS_OPEN_LOG            "Open Log"
+    IDS_ADD                 "Add"
+    IDS_DELETE_ALL          "Delete All"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_OK                  "Ok"
+    IDS_SELECT_PIC_PATH     "Please select the image path"
+    IDS_VOLUME              "Volume"
+    IDS_PLAYBACK_NUM        "Number of playback channels"
+    IDS_FIND_NO_FILE        "No files found!"
+    IDS_NO_SELECT_FILE      "Not a single file was selected!"
+    IDS_LOCKED              "Locked"
+    IDS_MANUAL_RECORD       "Manual Record"
+    IDS_SCHEDULE_RECORD     "Schedule Record"
+    IDS_MOTION_RECORD       "Motion Record"
+    IDS_SENSOR_RECORD       "Sensor Record"
+    IDS_FIND_DISK_FAILED    "Failed to find hard disk!"
+    IDS_FIND_NO_LOG         "Find No Log"
+    IDS_CHNAGE_LANG_MSG     "Changing the language requires a restart of the application, do you perform this action?"
+    IDS_CLOSE_LOG           "Close Log"
+    IDS_EXIT_MSG            "Quit?"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_DEVICE_OFFLINE      "Device Offline!"
+    IDS_DISK_NO             "Disk No."
+    IDS_SHELTER             "Shelter"
+    IDS_DISK_FULL           "Disk Full"
+    IDS_NONE_RECORD         "None Record"
+    IDS_BEHIVOR_RECORD      "Behavior Record"
+    IDS_ALARM_PEA_TRIPWIRE  "Pea Tripwire"
+    IDS_ONLINE_DEVICE       "Online Device:"
+    IDS_RECORD_STATUS       "Record Status:"
+    IDS_SOFTWARE_VERSION    "Software Version"
+    IDS_SUPPORT_SOFT_ENCRYPT "Support Soft Encrypt"
+    IDS_DETAIL_SOFTWARE_VERSION "Detail SoftWare Version"
+    IDS_DEVICE_NAME         "Device Name"
+    IDS_STREAM_TYPE         "Stream Type"
+    IDS_FREAME_RATE         "Frame Rate"
+    IDS_BIT_TYPE            "Bit Type"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_QUALITY             "Quality"
+    IDS_RESOLUTION          "Resolution"
+    IDS_RECORD_TYPE         "Record Type"
+    IDS_DEVICE_LIST         "Device List"
+    IDS_NO_DEVICE_ONLINE    "No online devices"
+    IDS_GET_USER            "Get Users"
+    IDS_CLOSE_PERM          "Close Permission Control"
+    IDS_MODIFY_PWD          "Allow Modify Password"
+    IDS_EMAIL               "Email"
+    IDS_PERM                "Permission Group"
+    IDS_ADD_DEVICE          "Add Device"
+    IDS_OPEN_MSG_SHOW       "Open Message Show"
+    IDS_CLOSE_MSG_SHOW      "Close Message Show"
+    IDS_PRIVATE_REC         "Private"
+    IDS_AVI_REC_RADIO       "AVI "
+    IDS_STATIC_REC_FORMAT   "Record Format"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_ALARM_OUT_STATUS    "Alarm Out Status"
+    IDS_OPEN_MESSAGE        "Open Message Show"
+    IDS_FORWARD_AUDIO       "Forward Audio"
+    IDS_SUB_NVR_VIHICLE_LABEL "Vehicle"
+    IDS_FIREPOINT           "FirePoint"
+    IDS_ASD                 "Audio Exception"
+    IDS_PVD                 "Illegal Parking"
+    IDS_LOITER              "Loitering"
+    IDS_EVENT_INFO          "Event Info:"
+    IDS_VSD                 "Video Metadata"
+    IDS_CDD                 "Crowd Density Detection"
+    IDS_IPD                 "Person Intrusion Detection"
+    IDS_CPC                 "Headcount"
+    IDS_DEVICE              "Device:"
+    IDS_SEX                 "Sex"
+    IDS_AGE                 "Age"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_CREATE_GROUP        "Create Group"
+    IDS_QUERY_GROUP         "Query Group"
+    IDS_EDIT_GROUP          "Edit Group"
+    IDS_DEL_GROUP           "Delete Group"
+    IDS_LIST_TYPE           "List Type"
+    IDS_BINOCULARCOUNT      "Binocularcount"
+    IDS_HEATMAP             "HeatMap"
+    IDS_THERMAL_PEA         "Thermal PEA"
+    IDS_THERMAL_AOIENTRY    "Thermal AOIENTRY"
+    IDS_THERMAL_AOILEAVE    "Thermal AOILEAVE"
+    IDS_DEVICEID            "Device ID"
+    IDS_TAMPER              "Tamper"
+    IDS_ACCESS_CONTROL      "Access Control"
+    IDS_CALL_TYPE           "Call Type"
+    IDS_INDOOR_STATION_TYPE "Indoor Station Type"
+    IDS_DEVICE_LOCATION     "Device Location"
+END
+
+STRINGTABLE
+BEGIN
+    IDS_CALL_TIME           "Call Time"
+END
+
+#endif    // 英语(美国) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+
+#ifndef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 3 resource.
+//
+#define _AFX_NO_SPLITTER_RESOURCES
+#define _AFX_NO_OLE_RESOURCES
+#define _AFX_NO_TRACKER_RESOURCES
+#define _AFX_NO_PROPERTY_RESOURCES
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)
+LANGUAGE 4, 2
+#pragma code_page(936)
+#include "res\SDKDEMO.rc2"  // 非 Microsoft Visual C++ 编辑的资源
+#include "afxres.rc"     // 标准组件
+#endif
+
+/////////////////////////////////////////////////////////////////////////////
+#endif    // not APSTUDIO_INVOKED
+

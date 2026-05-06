@@ -1,0 +1,551 @@
+<UserControl x:Class="Vms.Desktop.Views.LiveView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Vms.Desktop.ViewModels"
+             xmlns:local="clr-namespace:Vms.Desktop.Views"
+             mc:Ignorable="d"
+             Background="{StaticResource BgDarkBrush}">
+    <UserControl.Resources>
+        <Style x:Key="TabRadioButtonStyle" TargetType="RadioButton">
+            <Setter Property="Background" Value="#1A1E2B"/>
+            <Setter Property="Foreground" Value="#A0AEC0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="TabBorder" 
+                                Background="{TemplateBinding Background}" 
+                                BorderBrush="#2D3345" 
+                                BorderThickness="0,0,0,2"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="{StaticResource CardBgBrush}"/>
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="#2A5BD7"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background" Value="#1E2235"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PtzButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1C2130"/>
+            <Setter Property="Foreground" Value="#A0AEC0"/>
+            <Setter Property="BorderBrush" Value="#2D3345"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#2A5BD7"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="#60A5FA"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#1A44B0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition>
+                <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                        <Setter Property="Width" Value="280"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLeftSidebarVisible}" Value="False">
+                                <Setter Property="Width" Value="0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ColumnDefinition.Style>
+            </ColumnDefinition>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition>
+                <ColumnDefinition.Style>
+                    <Style TargetType="ColumnDefinition">
+                        <Setter Property="Width" Value="260"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRightSidebarVisible}" Value="False">
+                                <Setter Property="Width" Value="0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ColumnDefinition.Style>
+            </ColumnDefinition>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="{StaticResource SidebarBgBrush}" Margin="0,1,1,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Background="{StaticResource BgDarkBrush}" Padding="15,12" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <TextBlock Text="DEVICES" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center"/>
+                </Border>
+
+                <Grid Grid.Row="1">
+                    <TreeView x:Name="DevicesTreeView" Background="Transparent" BorderThickness="0" Margin="5" ItemsSource="{Binding Devices}"
+                              MouseDoubleClick="DevicesTreeView_MouseDoubleClick">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMultiChannel}" Value="False">
+                                        <!-- Hide toggle for single channel cameras -->
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="TreeViewItem">
+                                                    <StackPanel>
+                                                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                                            <ContentPresenter x:Name="PART_Header" ContentSource="Header" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                                        </Border>
+                                                        <ItemsPresenter x:Name="ItemsHost"/>
+                                                    </StackPanel>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.Resources>
+                            <HierarchicalDataTemplate DataType="{x:Type vm:DeviceNodeViewModel}" ItemsSource="{Binding Channels}">
+                                <HierarchicalDataTemplate.ItemContainerStyle>
+                                     <Style TargetType="TreeViewItem">
+                                         <Setter Property="IsExpanded" Value="True"/>
+                                         <Style.Triggers>
+                                         </Style.Triggers>
+                                     </Style>
+                                </HierarchicalDataTemplate.ItemContainerStyle>
+                                <StackPanel Orientation="Horizontal" Margin="2" PreviewMouseMove="ChannelNode_MouseMove">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,8,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="#FF4D4D"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                        <Setter Property="Fill" Value="#4ADE80"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="{Binding Name}" Foreground="White" FontSize="13" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                            <DataTemplate DataType="{x:Type vm:ChannelNodeViewModel}">
+                                <StackPanel Orientation="Horizontal" Margin="20,2,0,2" PreviewMouseMove="ChannelNode_MouseMove">
+                                    <TextBlock Text="[C]" FontSize="11" Margin="0,0,8,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#FF4D4D"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                        <Setter Property="Foreground" Value="#4ADE80"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Name}" FontSize="12">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#A0AEC0"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </TreeView.Resources>
+                    </TreeView>
+                </Grid>
+
+                <Border Grid.Row="2" Background="{StaticResource BgDarkBrush}" Padding="10" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+                    <UniformGrid Columns="2">
+                        <Button Content="RELOAD" Command="{Binding LoadRealDevicesCommand}"
+                                Background="#1C2130" Foreground="#A0AEC0" Height="32" FontSize="11" FontWeight="SemiBold"
+                                BorderBrush="{StaticResource BorderBrush}" Margin="0,0,2,0"/>
+                        <Button Content="SYNC" Command="{Binding SyncDevicesCommand}"
+                                Background="#1A2540" Foreground="#60A5FA" Height="32" FontSize="11" FontWeight="SemiBold"
+                                BorderBrush="#2A5BD7" Margin="2,0,0,0"/>
+                    </UniformGrid>
+                </Border>
+
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" Background="#0F172A">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Simplified Top Header Bar (Grid Selection Only) -->
+            <Border Background="{StaticResource CardBgBrush}" Margin="10,10,10,0" CornerRadius="4" Padding="10">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <!-- Grid Selection Right Aligned -->
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <ToggleButton x:Name="GridMenuBtn" Margin="4,0" Height="30" Padding="10,0" Background="#1C2130" Foreground="White" BorderThickness="1" BorderBrush="#2D3345">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z" Fill="White" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
+                                <TextBlock Text="Grid Layout"/>
+                            </StackPanel>
+                        </ToggleButton>
+                        <Popup IsOpen="{Binding IsChecked, ElementName=GridMenuBtn}" StaysOpen="False" PlacementTarget="{Binding ElementName=GridMenuBtn}" Placement="Bottom" VerticalOffset="5" HorizontalOffset="-50">
+                            <Border Padding="12" Background="{StaticResource BgDarkBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                                <StackPanel>
+                                    <TextBlock Text="GRID LAYOUT" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
+                                    <UniformGrid Columns="3" Rows="3">
+                                        <Button Content="1x1" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="1x1" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
+                                        <Button Content="2x2" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="2x2" Background="#1A2540" Foreground="#60A5FA" BorderBrush="#2A5BD7" Click="GridMenuBtn_Close"/>
+                                        <Button Content="3x3" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="3x3" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
+                                        <Button Content="4x4" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="4x4" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
+                                        <Button Content="6x6" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="6x6" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
+                                        <Button Content="8x8" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="8x8" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
+                                        
+                                        <Button Grid.Row="2" Grid.ColumnSpan="3" Content="🖥 Global Fullscreen" Height="30" Margin="2,6,2,2" FontSize="11" 
+                                                Command="{Binding ToggleMonitorFullscreenCommand}" Background="#1A2A50" BorderBrush="#2A5BD7" Foreground="#60A5FA" Click="GridMenuBtn_Close"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding LiveTiles}">
+                <ItemsControl.Style>
+                    <Style TargetType="ItemsControl">
+                        <Setter Property="Margin" Value="10"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
+                                <Setter Property="Margin" Value="0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ItemsControl.Style>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="{Binding Rows}" Columns="{Binding Columns}"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <local:LiveTileControl/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Sidebar Left Toggle Button -->
+            <Button Grid.Row="1" Command="{Binding ToggleLeftSidebarCommand}"
+                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                    Width="16" Height="48" Background="#1C2130" BorderBrush="#2D3345" BorderThickness="0,1,1,1" 
+                    Foreground="White" Cursor="Hand" Margin="0,0,0,0" ToolTip="Toggle Camera List">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Content" Value="&lt;"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLeftSidebarVisible}" Value="False">
+                                <Setter Property="Content" Value="&gt;"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            
+            <!-- Sidebar Right Toggle Button -->
+            <Button Grid.Row="1" Command="{Binding ToggleRightSidebarCommand}"
+                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Width="16" Height="48" Background="#1C2130" BorderBrush="#2D3345" BorderThickness="1,1,0,1" 
+                    Foreground="White" Cursor="Hand" Margin="0,0,0,0" ToolTip="Toggle Camera Controls">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Content" Value="&gt;"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRightSidebarVisible}" Value="False">
+                                <Setter Property="Content" Value="&lt;"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </Grid>
+
+        <!-- Right Sidebar for Camera Controls -->
+        <Border Grid.Column="2" Background="{StaticResource SidebarBgBrush}" Margin="1,1,0,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Border Background="{StaticResource BgDarkBrush}" Padding="10">
+                    <StackPanel>
+                        <TextBlock Text="CAMERA CONTROLS" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
+                        
+                        <!-- PTZ Pad -->
+                        <Grid x:Name="PtzBoard" HorizontalAlignment="Center" Margin="0,15,0,10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- R0: Diagonals + UP -->
+                            <Button Grid.Row="0" Grid.Column="0" Tag="PTZ_UP_LEFT" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M7,7 L13,7 L7,13 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
+                            </Button>
+                            <Button Grid.Row="0" Grid.Column="1" Tag="UP" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M12,8L18,14H6L12,8Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
+                            </Button>
+                            <Button Grid.Row="0" Grid.Column="2" Tag="PTZ_UP_RIGHT" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M17,7 L17,13 L11,7 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
+                            </Button>
+
+                            <!-- R1: LEFT + CENTER + RIGHT -->
+                            <Button Grid.Row="1" Grid.Column="0" Tag="LEFT" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M10,12L16,6V18L10,12Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
+                            </Button>
+                            <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource PtzButtonStyle}" Background="#1E2235" IsEnabled="False">
+                                <Ellipse Width="10" Height="10" Fill="#2A5BD7"/>
+                            </Button>
+                            <Button Grid.Row="1" Grid.Column="2" Tag="RIGHT" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M14,12L8,18V6L14,12Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
+                            </Button>
+
+                            <!-- R2: Diagonals + DOWN -->
+                            <Button Grid.Row="2" Grid.Column="0" Tag="PTZ_DOWN_LEFT" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M7,17 L7,11 L13,17 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
+                            </Button>
+                            <Button Grid.Row="2" Grid.Column="1" Tag="DOWN" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M12,16L6,10H18L12,16Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
+                            </Button>
+                            <Button Grid.Row="2" Grid.Column="2" Tag="PTZ_DOWN_RIGHT" Style="{StaticResource PtzButtonStyle}" 
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M17,17 L11,17 L17,11 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
+                            </Button>
+                        </Grid>
+
+                        <!-- PTZ Speed Controller -->
+                        <Border Margin="10,5,10,15" Padding="12,10" Background="#1A1E2B" CornerRadius="8" BorderBrush="#2D3345" BorderThickness="1">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="PTZ SPEED" FontSize="10" FontWeight="Bold" Foreground="#60A5FA"/>
+                                    <TextBlock Text="{Binding PtzSpeed}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Slider Value="{Binding PtzSpeed}" Minimum="1" Maximum="8" SmallChange="1" LargeChange="1" TickFrequency="1" Cursor="Hand">
+                                    <Slider.Style>
+                                        <Style TargetType="Slider">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Slider">
+                                                        <Grid>
+                                                            <Border Height="4" Background="#2D3345" CornerRadius="2" VerticalAlignment="Center" Margin="5,0"/>
+                                                            <Track x:Name="PART_Track">
+                                                                <Track.Thumb>
+                                                                    <Thumb Width="14" Height="14">
+                                                                        <Thumb.Template>
+                                                                            <ControlTemplate TargetType="Thumb">
+                                                                                <Ellipse Fill="#A0AEC0" Stroke="#2D3345" StrokeThickness="1"/>
+                                                                            </ControlTemplate>
+                                                                        </Thumb.Template>
+                                                                    </Thumb>
+                                                                </Track.Thumb>
+                                                            </Track>
+                                                        </Grid>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </Slider.Style>
+                                </Slider>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="ZOOM / FOCUS" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" HorizontalAlignment="Center"/>
+                        
+                        <!-- Zoom Operations -->
+                        <UniformGrid Columns="2" Margin="5,0">
+                            <Button Content="+ Zoom" PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up" Tag="ZOOM_IN" Height="30" Margin="2" Style="{StaticResource PtzButtonStyle}" Width="Auto" FontSize="11"/>
+                            <Button Content="- Zoom" PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up" Tag="ZOOM_OUT" Height="30" Margin="2" Style="{StaticResource PtzButtonStyle}" Width="Auto" FontSize="11"/>
+                            <Button Content="+ Focus" PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up" Tag="FOCUS_FAR" Height="30" Margin="2" Style="{StaticResource PtzButtonStyle}" Width="Auto" FontSize="11"/>
+                            <Button Content="- Focus" PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up" Tag="FOCUS_NEAR" Height="30" Margin="2" Style="{StaticResource PtzButtonStyle}" Width="Auto" FontSize="11"/>
+                        </UniformGrid>
+
+                        <Separator Background="#2D3345" Margin="10,12,10,12"/>
+
+                        <!-- Preset Controls -->
+                        <TextBlock Text="PRESETS" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8" HorizontalAlignment="Center"/>
+                        <Grid Margin="10,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding PtzPresets}" 
+                                      Text="{Binding SelectedPreset, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEditable="True"
+                                      Height="30" Margin="2"/>
+                            <Button Grid.Column="1" Content="Go" Command="{Binding GotoPresetCommand}" 
+                                    Width="36" Height="30" Margin="1" Style="{StaticResource PtzButtonStyle}" FontSize="10"/>
+                            <Button Grid.Column="2" Content="Set" Command="{Binding SetPresetCommand}" 
+                                    Width="36" Height="30" Margin="1" Style="{StaticResource PtzButtonStyle}" FontSize="10"/>
+                            <Button Grid.Column="3" Command="{Binding ClearPresetCommand}" 
+                                    Width="36" Height="30" Margin="1" Style="{StaticResource PtzButtonStyle}" Foreground="#EC4899">
+                                <Path Data="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z" 
+                                      Fill="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" 
+                                      Stretch="Uniform" Margin="7"/>
+                            </Button>
+                        </Grid>
+
+                        <Separator Background="#2D3345" Margin="0,15,0,10"/>
+
+                        <!-- Additional Tile Controls -->
+                        <TextBlock Text="STREAM QUALITY" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,3" HorizontalAlignment="Center"/>
+                        <Button Command="{Binding ToggleStreamTypeCommand}" Margin="15,0,15,12" Height="26">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PtzButtonStyle}">
+                                    <Setter Property="Width" Value="Auto"/>
+                                    <Setter Property="Height" Value="24"/>
+                                    <Setter Property="FontSize" Value="10"/>
+                                    <Setter Property="Content" Value="SD"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedTile.CurrentStreamType}" Value="Main">
+                                            <Setter Property="Content" Value="HD"/>
+                                            <Setter Property="Background" Value="#2A5BD7"/>
+                                            <Setter Property="BorderBrush" Value="White"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SelectedTile.CurrentStreamType}" Value="Sub">
+                                            <Setter Property="Content" Value="SD"/>
+                                            <Setter Property="Background" Value="#1C2130"/>
+                                            <Setter Property="FontWeight" Value="Normal"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <TextBlock Text="TILE ACTIONS" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" HorizontalAlignment="Center"/>
+                        <UniformGrid Columns="3">
+                            <Button x:Name="TalkBtn" PreviewMouseLeftButtonDown="TalkBtn_PreviewMouseDown" Width="38" Height="38" ToolTip="Talk (Two-Way Audio)">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PtzButtonStyle}">
+                                        <Setter Property="Background" Value="Red"/> <!-- Strong visible color for debug -->
+                                        <Setter Property="Content">
+                                            <Setter.Value>
+                                                <Path Data="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z M19 10v1a7 7 0 0 1-14 0v-1 M12 18v4 M8 22h8" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTile.IsMicActive}" Value="True">
+                                                <Setter Property="Background" Value="#34D399"/> <!-- Green when ACTIVE -->
+                                                <Setter Property="BorderBrush" Value="White"/>
+                                                <Setter Property="Content">
+                                                    <Setter.Value>
+                                                        <Grid>
+                                                            <Path Data="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z M19 10v1a7 7 0 0 1-14 0v-1 M12 18v4 M8 22h8" Stroke="White" StrokeThickness="2" Width="14" Height="14" Stretch="Uniform"/>
+                                                        </Grid>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Command="{Binding ToggleMuteCommand}" Width="32" Height="32" ToolTip="Mute/Unmute Audio">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PtzButtonStyle}">
+                                        <Setter Property="Content">
+                                            <Setter.Value>
+                                                <Path Data="M11 5L6 9H2v6h4l5 4V5z M19.07 4.93a10 10 0 0 1 0 14.14 M15.54 8.46a5 5 0 0 1 0 7.07" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTile.IsMuted}" Value="True">
+                                                <Setter Property="Content">
+                                                    <Setter.Value>
+                                                        <Path Data="M23 9l-6 6 M17 9l6 6 M11 5L6 9H2v6h4l5 4V5z" Stroke="#FF6B6B" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Command="{Binding TakeSnapshotCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Snapshot">
+                                <Path Data="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                            </Button>
+                            <Button Command="{Binding GoToPlaybackCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Playback">
+                                <Path Data="M12 8v4l3 3 M12 2a10 10 0 1 0 10 10 10 10 0 0 0-10-10" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                            </Button>
+                            <Button Command="{Binding ToggleTileFullscreenCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Maximize Tile">
+                                <Path Data="M8 3H5a2 2 0 0 0-2 2v3 M21 8V5a2 2 0 0 0-2-2h-3 M3 16v3a2 2 0 0 0 2 2h3 M16 21h3a2 2 0 0 0 2-2v-3" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                            </Button>
+                            <Button Command="{Binding StopSelectedTileCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Stop Tile">
+                                <Rectangle Width="10" Height="10" Fill="#FF6B6B" RadiusX="1" RadiusY="1"/>
+                            </Button>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

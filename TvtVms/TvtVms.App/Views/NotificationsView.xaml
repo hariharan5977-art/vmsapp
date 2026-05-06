@@ -1,0 +1,115 @@
+<UserControl x:Class="TvtVms.App.Views.NotificationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+
+    <DockPanel>
+        <!-- Header -->
+        <Border DockPanel.Dock="Top" Padding="12,10"
+                BorderBrush="#2A2A40" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <TextBlock Text="Events" Foreground="#CCC"
+                           FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Content="Clear"
+                        Style="{StaticResource GhostBtn}"
+                        Command="{Binding ClearAllCommand}"
+                        HorizontalAlignment="Right"/>
+                <!-- Unread badge -->
+                <Border Background="#4A9EFF" CornerRadius="8"
+                        Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding Events.Count, Converter={StaticResource IntToVis}}">
+                    <TextBlock Text="{Binding Events.Count}"
+                               Foreground="White" FontSize="10" FontWeight="Bold"/>
+                </Border>
+            </DockPanel>
+        </Border>
+
+        <!-- Event list -->
+        <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Events}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,1" Padding="10,8"
+                                Background="#0D0D20" Cursor="Hand"
+                                x:Name="EventCard">
+                            <Border.InputBindings>
+                                <MouseBinding MouseAction="LeftClick"
+                                              Command="{Binding DataContext.ClickEventCommand,
+                                                  RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                              CommandParameter="{Binding}"/>
+                            </Border.InputBindings>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="28"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Icon -->
+                                <Border Grid.Column="0" Width="22" Height="22"
+                                        Background="#331A2A4A" CornerRadius="4"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="🔴" FontSize="11"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+
+                                <!-- Info -->
+                                <StackPanel Grid.Column="1" Margin="8,0">
+                                    <TextBlock Foreground="#DDD" FontSize="11" FontWeight="SemiBold">
+                                        <Run Text="{Binding TypeLabel}"/>
+                                        <Run Text=" — "/>
+                                        <Run Text="{Binding Channel}"/>
+                                    </TextBlock>
+                                    <TextBlock Foreground="#668" FontSize="10" Margin="0,1">
+                                        <Run Text="{Binding Date}"/>
+                                        <Run Text=" "/>
+                                        <Run Text="{Binding Time}"/>
+                                    </TextBlock>
+                                </StackPanel>
+
+                                <!-- Play icon (shows on hover) -->
+                                <TextBlock Grid.Column="2" Text="▶"
+                                           Foreground="#4A9EFF" FontSize="11"
+                                           VerticalAlignment="Center" Opacity="0"
+                                           x:Name="PlayArrow"/>
+                            </Grid>
+
+                            <!-- Hover effects -->
+                            <Border.Triggers>
+                                <EventTrigger RoutedEvent="MouseEnter">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation
+                                                Storyboard.TargetName="EventCard"
+                                                Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                To="#111428" Duration="0:0:0.1"/>
+                                            <DoubleAnimation
+                                                Storyboard.TargetName="PlayArrow"
+                                                Storyboard.TargetProperty="Opacity"
+                                                To="1" Duration="0:0:0.1"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                                <EventTrigger RoutedEvent="MouseLeave">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <ColorAnimation
+                                                Storyboard.TargetName="EventCard"
+                                                Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
+                                                To="#0D0D20" Duration="0:0:0.2"/>
+                                            <DoubleAnimation
+                                                Storyboard.TargetName="PlayArrow"
+                                                Storyboard.TargetProperty="Opacity"
+                                                To="0" Duration="0:0:0.2"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Border.Triggers>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

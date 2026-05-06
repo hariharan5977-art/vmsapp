@@ -1,0 +1,36 @@
+<UserControl x:Class="Vms.Desktop.Views.Controls.StaticLogo"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:converters="clr-namespace:Vms.Desktop.Converters"
+             mc:Ignorable="d" 
+             d:DesignHeight="120" d:DesignWidth="300"
+             SnapsToDevicePixels="True">
+    
+    <Viewbox Stretch="Uniform">
+        <Grid Width="600" Height="260" Background="Transparent">
+            <Grid.Resources>
+                <converters:TransparentLogoConverter x:Key="TransparentLogoConverter" />
+            </Grid.Resources>
+
+            <!-- The Transparent Processed Logo Image (COLOR and N) -->
+            <Image Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0">
+                <Image.Source>
+                    <Binding Converter="{StaticResource TransparentLogoConverter}">
+                        <Binding.Source>C:\Users\LOOKMAN\.gemini\antigravity\brain\bbae04a7-a590-42dd-bd4b-8b87ef479fcc\media__1777277705022.jpg</Binding.Source>
+                    </Binding>
+                </Image.Source>
+            </Image>
+
+            <!-- Static Toggle Part Overlaid on the Erased Spot -->
+            <Border BorderBrush="#DE462D" BorderThickness="5" Background="White" 
+                    CornerRadius="22" Width="230" Height="86" 
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="225,0,0,15">
+                <!-- Green Knob (ON/Right for static) with space up and down -->
+                <Border Width="86" Height="62" Background="#1D994B" CornerRadius="12" 
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            </Border>
+        </Grid>
+    </Viewbox>
+</UserControl>

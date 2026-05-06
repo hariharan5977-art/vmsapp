@@ -1,0 +1,30 @@
+<!-- TvtVms.Core.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Platforms>x64</Platforms>
+    <RootNamespace>TvtVms.Core</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Native TVT SDK managed wrapper — your existing DLL -->
+  <ItemGroup>
+    <Reference Include="DevSdkByCS">
+      <HintPath>..\DevSdkByCS.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Audio capture + resampling for TalkService -->
+    <PackageReference Include="NAudio"                Version="2.*"/>
+    <PackageReference Include="NAudio.Wasapi"         Version="2.*"/>
+
+    <!-- Logging abstraction -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.*"/>
+  </ItemGroup>
+
+</Project>

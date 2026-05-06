@@ -1,0 +1,20 @@
+﻿Vms.Desktop
+
+
+winexe
+C#
+.cs
+d:\project - Copy\VmsDesktopSolution\Vms.Desktop\obj\Release\net9.0-windows\
+Vms.Desktop
+none
+false
+TRACE;RELEASE;NET;NET9_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS7_0_OR_GREATER
+d:\project - Copy\VmsDesktopSolution\Vms.Desktop\Entry\App.xaml
+19-1277274388
+
+42-1921707349
+243782152324
+MainWindow.xaml;Resources\Icons.xaml;Resources\Theme.xaml;Views\AlarmsView.xaml;Views\DashboardView.xaml;Views\DevicesView.xaml;Views\Dialogs\AddDeviceDialog.xaml;Views\Dialogs\AddUserDialog.xaml;Views\Dialogs\DeviceConfigDialog.xaml;Views\Dialogs\LanSearchDialog.xaml;Views\LiveTileControl.xaml;Views\LiveView.xaml;Views\LoginView.xaml;Views\NativeVideoRendererHost.xaml;Views\PlaybackTileControl.xaml;Views\PlaybackView.xaml;Views\PopoutWindow.xaml;Views\TestView.xaml;Views\UserManagementView.xaml;
+
+False
+

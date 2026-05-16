@@ -17,32 +17,8 @@
                 </Style>
             </Border.Style>
             <Grid Background="Black">
-                <StackPanel Name="ConnectingPanel" VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Visible"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsStreaming}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Text="READY" Foreground="#1E293B" FontSize="20" FontWeight="Black" Opacity="0.4"/>
-                    <TextBlock Text="READY" Foreground="White" FontSize="22" FontWeight="Black" Margin="0,-28,0,0">
-                         <TextBlock.Effect>
-                             <BlurEffect Radius="1.5"/>
-                         </TextBlock.Effect>
-                    </TextBlock>
-                </StackPanel>
-                
                 <wf:WindowsFormsHost x:Name="VideoHost"/>
             </Grid>
-        </Border>
-        
-        <!-- Overlay with channel name -->
-        <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10" Padding="6,2" Background="#80000000" CornerRadius="4">
-            <TextBlock Text="{Binding Title}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
         </Border>
     </Grid>
 </UserControl>

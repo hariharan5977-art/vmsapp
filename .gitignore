@@ -20,12 +20,29 @@ dist-ssr
 *.suo
 *.ntvs*
 *.njsproj
-*.sln
+*.sln.DotSettings.user
 *.sw?
 .env
 
 # TVT Custom Logs
 vms_*.log
 SdkLogs/
-*.txt
 desktop_deserialize_error.txt
+
+# Build Artifacts
+[Bb]in/
+[Oo]bj/
+BuildArtifacts/
+Build/
+publish/
+
+# WiX / Installer
+*.wixobj
+*.wixpdb
+*.msi
+
+# Visual Studio
+.vs/
+*.user
+*.userosscache
+*.sln.docstates

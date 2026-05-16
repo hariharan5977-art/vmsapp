@@ -84,7 +84,7 @@ namespace TvtBridge.Services
                     }
                     else 
                     {
-                        // AGGRESSIVE ID MATCHING for specific users
+                        // AGGRESSIVE ID MATCHING strictly for the specific user alone
                         var ids = new List<BsonValue> { targetId };
                         if (targetId.Length == 24 && System.Text.RegularExpressions.Regex.IsMatch(targetId, "^[0-9a-fA-F]+$"))
                         {
@@ -92,7 +92,13 @@ namespace TvtBridge.Services
                         }
                         
                         var idFilter = Builders<BsonDocument>.Filter.In("_id", ids);
-                        userDocs = userCollection.Find(idFilter).ToList();
+                        var fallbackUser = targetId == AdminUserId ? "admin" : $"user_{targetId}";
+                        var fullFilter = Builders<BsonDocument>.Filter.Or(idFilter, Builders<BsonDocument>.Filter.Eq("username", fallbackUser));
+                        if (targetId == AdminUserId)
+                        {
+                            fullFilter = Builders<BsonDocument>.Filter.Or(fullFilter, Builders<BsonDocument>.Filter.Eq("username", "admin"));
+                        }
+                        userDocs = userCollection.Find(fullFilter).ToList();
                     }
 
                     _logger.LogInformation($"[Mongo] DB Response: Successfully retrieved {userDocs.Count} records from 'users' collection.");
@@ -183,6 +189,27 @@ namespace TvtBridge.Services
                     _logger.LogInformation($"[Mongo] No devices found for ownerId={targetId}. Returning empty list (no cross-user fallback).");
                 }
 
+                // Strip default channel lists from runtime objects so the UI does not render dummy channels
+                foreach (var dev in result)
+                {
+                    if (dev.ChannelsList != null && dev.ChannelsList.Count > 0)
+                    {
+                        if (dev.ChannelsList.All(c => string.IsNullOrEmpty(c.Name) || 
+                            c.Name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) || 
+                            c.Name.StartsWith("CH", StringComparison.OrdinalIgnoreCase) || 
+                            c.Name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            dev.ChannelsList = new List<TvtBridge.Models.ChannelInfo>();
+                        }
+                    }
+                }
+
+                // Trigger async DB migration to permanently purge duplicates and stored default channel lists
+                _ = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    try { await RunMigrationAsync(); } catch { }
+                });
+
                 return result;
             }
             catch (Exception ex)
@@ -253,7 +280,7 @@ namespace TvtBridge.Services
 
         public void UpdateStatus(string id, string status)
         {
-            if (_devices == null) return;
+            if (_devices == null || string.IsNullOrEmpty(id)) return;
             try
             {
                 // Update embedded arrays in users collection (Cameras and NVRs are stored here)
@@ -268,15 +295,14 @@ namespace TvtBridge.Services
                         .Set("cameras.$[elem].Online", isOnlineJson)
                         .Set("cameras.$[elem].lastChecked", DateTime.UtcNow);
 
-                    var stringId = id;
-                    var objectId = id.Length == 24 ? (object)ObjectId.Parse(id) : null;
+                    var arrayMatchCriteria = new List<BsonDocument>();
+                    arrayMatchCriteria.Add(new BsonDocument("elem._id", BsonValue.Create(id)));
+                    if (id.Length == 24 && ObjectId.TryParse(id, out var oid))
+                    {
+                        arrayMatchCriteria.Add(new BsonDocument("elem._id", BsonValue.Create(oid)));
+                    }
 
-                    var elemFilter = objectId != null
-                        ? new BsonDocument("$or", new BsonArray {
-                            new BsonDocument("elem._id", BsonValue.Create(stringId)),
-                            new BsonDocument("elem._id", BsonValue.Create(objectId))
-                          })
-                        : new BsonDocument("elem._id", BsonValue.Create(stringId));
+                    var elemFilter = new BsonDocument("$or", new BsonArray(arrayMatchCriteria));
 
                     var options = new UpdateOptions
                     {
@@ -284,16 +310,15 @@ namespace TvtBridge.Services
                     };
 
                     // 1. Target exactly the users that HAVE this device in their 'cameras' array
-                    var camFilter = objectId != null
-                        ? Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("cameras", 
-                            Builders<BsonValue>.Filter.Or(
-                                Builders<BsonValue>.Filter.Eq("_id", stringId),
-                                Builders<BsonValue>.Filter.Eq("_id", objectId)
-                            ))
-                        : Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("cameras", 
-                            Builders<BsonValue>.Filter.Eq("_id", stringId));
+                    var camFilterObj = new List<FilterDefinition<BsonDocument>>();
+                    camFilterObj.Add(Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("cameras", Builders<BsonValue>.Filter.Eq("_id", id)));
+                    if (id.Length == 24 && ObjectId.TryParse(id, out var oid2))
+                    {
+                        camFilterObj.Add(Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("cameras", Builders<BsonValue>.Filter.Eq("_id", oid2)));
+                    }
+                    var camFilter = Builders<BsonDocument>.Filter.Or(camFilterObj);
 
-                    usersCol.UpdateMany(camFilter, update, options);
+                    var resC = usersCol.UpdateMany(camFilter, update, options);
 
                     // 2. Target exactly the users that HAVE this device in their 'nvrDvr' array
                     var updateNvr = Builders<BsonDocument>.Update
@@ -301,16 +326,17 @@ namespace TvtBridge.Services
                         .Set("nvrDvr.$[elem].isOnline", isOnlineJson)
                         .Set("nvrDvr.$[elem].Online", isOnlineJson);
 
-                    var nvrFilter = objectId != null
-                        ? Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("nvrDvr", 
-                            Builders<BsonValue>.Filter.Or(
-                                Builders<BsonValue>.Filter.Eq("_id", stringId),
-                                Builders<BsonValue>.Filter.Eq("_id", objectId)
-                            ))
-                        : Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("nvrDvr", 
-                            Builders<BsonValue>.Filter.Eq("_id", stringId));
+                    var nvrFilterObj = new List<FilterDefinition<BsonDocument>>();
+                    nvrFilterObj.Add(Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("nvrDvr", Builders<BsonValue>.Filter.Eq("_id", id)));
+                    if (id.Length == 24 && ObjectId.TryParse(id, out var oid3))
+                    {
+                        nvrFilterObj.Add(Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("nvrDvr", Builders<BsonValue>.Filter.Eq("_id", oid3)));
+                    }
+                    var nvrFilter = Builders<BsonDocument>.Filter.Or(nvrFilterObj);
 
-                    usersCol.UpdateMany(nvrFilter, updateNvr, options);
+                    var resN = usersCol.UpdateMany(nvrFilter, updateNvr, options);
+
+                    _logger.LogInformation($"[Mongo] UpdateStatus({id} -> {status}) completed. Cameras Modified: {resC.ModifiedCount}, NVRs Modified: {resN.ModifiedCount}");
                 }
             }
             catch (Exception ex)
@@ -505,13 +531,21 @@ namespace TvtBridge.Services
                                     return 0;
                                 }
 
-                                c.Id = GetC("id", "Id");
                                 c.DeviceId = GetC("deviceId", "DeviceId");
-                                c.Name = GetC("name", "Name");
+                                if (string.IsNullOrEmpty(c.DeviceId)) c.DeviceId = dev.Id;
+
                                 c.ChannelIndex = GetCI("channelId", "ChannelId", "channelIndex", "ChannelIndex");
                                 c.ChannelId = c.ChannelIndex; // CRITICAL: This ensures JSON channelId is correctly populated for the Desktop app
-                                bool online = false;
+
+                                c.Id = GetC("id", "Id");
+                                if (string.IsNullOrEmpty(c.Id)) c.Id = $"{c.DeviceId}_{c.ChannelIndex}";
+
+                                c.Name = GetC("name", "Name");
+                                bool online = true; // default to true if missing
                                 if (cDoc.Contains("isOnline")) online = cDoc["isOnline"].ToBoolean();
+                                else if (cDoc.Contains("IsOnline")) online = cDoc["IsOnline"].ToBoolean();
+                                else if (cDoc.Contains("Online")) online = cDoc["Online"].ToBoolean();
+                                else if (cDoc.Contains("online")) online = cDoc["online"].ToBoolean();
                                 c.IsOnline = online;
                                 c.Online = online;
                                 dev.ChannelsList.Add(c);
@@ -533,25 +567,6 @@ namespace TvtBridge.Services
 
                 _logger.LogDebug($"[MongoMap] Finalizing mapping for {dev.Name}. Type={dev.Type}, Channels={dev.Channels}, ListCount={dev.ChannelsList?.Count ?? 0}");
 
-                // Final safety: if it's a multi-channel device and we have NO list, generate one
-                // This ensures the treeview in Desktop app shows the expansion arrow (+)
-                if ((dev.ChannelsList == null || dev.ChannelsList.Count == 0) && dev.Channels > 0)
-                {
-                    dev.ChannelsList = new List<TvtBridge.Models.ChannelInfo>();
-                    for (int i = 0; i < dev.Channels; i++)
-                    {
-                        dev.ChannelsList.Add(new TvtBridge.Models.ChannelInfo
-                        {
-                            ChannelId = i,
-                            ChannelIndex = i,
-                            Name = $"Channel {i + 1}",
-                            DeviceId = dev.Id,
-                            IsOnline = true,
-                            Online = true
-                        });
-                    }
-                    _logger.LogInformation($"[MongoMap] Generated {dev.ChannelsList.Count} dummy channels for NVR {dev.Name}");
-                }
             }
             catch (Exception ex)
             {
@@ -622,17 +637,62 @@ namespace TvtBridge.Services
                     var usersCol = _devices.Database.GetCollection<BsonDocument>("users");
                     var targetId = (device.OwnerId?.Trim()) ?? AdminUserId;
                     var userFilter = Builders<BsonDocument>.Filter.Eq("_id", targetId);
-                    if (targetId.Length == 24) userFilter = Builders<BsonDocument>.Filter.Or(userFilter, Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(targetId)));
+                    if (targetId.Length == 24 && System.Text.RegularExpressions.Regex.IsMatch(targetId, "^[0-9a-fA-F]+$"))
+                    {
+                        try { userFilter = Builders<BsonDocument>.Filter.Or(userFilter, Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(targetId))); } catch { }
+                    }
+                    if (targetId == AdminUserId)
+                    {
+                        userFilter = Builders<BsonDocument>.Filter.Or(userFilter, Builders<BsonDocument>.Filter.Eq("username", "admin"));
+                    }
 
+                    if (device.Channels > 1 && (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc"))
+                    {
+                        device.Type = "nvr";
+                    }
                     var arrayName = (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc") ? "cameras" : "nvrDvr";
 
                     var devDoc = device.ToBsonDocument();
-                    if (device.Id.Length == 24) devDoc["_id"] = ObjectId.Parse(device.Id);
+                    if (device.Id.Length == 24 && System.Text.RegularExpressions.Regex.IsMatch(device.Id, "^[0-9a-fA-F]+$"))
+                    {
+                        try { devDoc["_id"] = ObjectId.Parse(device.Id); } catch { }
+                    }
 
                     // Push to array
                     var update = Builders<BsonDocument>.Update.Push(arrayName, devDoc);
                     var res = usersCol.UpdateOne(userFilter, update);
                     _logger.LogInformation($"[Mongo] Added to users.{arrayName}: {device.Name}. Matched={res.MatchedCount}");
+
+                    // CRITICAL PERSISTENCE GUARANTEE: If the user document was not found (MatchedCount == 0),
+                    // explicitly create the user document with the device array so the device is never lost on reload!
+                    if (res.MatchedCount == 0)
+                    {
+                        try
+                        {
+                            // Try one more fallback by matching the username directly if it's known or derived
+                            var fallbackUser = targetId == AdminUserId ? "admin" : $"user_{targetId}";
+                            var fallbackFilter = Builders<BsonDocument>.Filter.Eq("username", fallbackUser);
+                            res = usersCol.UpdateOne(fallbackFilter, update);
+
+                            if (res.MatchedCount == 0)
+                            {
+                                var newUserDoc = new BsonDocument
+                                {
+                                    { "_id", (targetId.Length == 24 && System.Text.RegularExpressions.Regex.IsMatch(targetId, "^[0-9a-fA-F]+$")) ? (BsonValue)ObjectId.Parse(targetId) : (BsonValue)targetId },
+                                    { "username", fallbackUser },
+                                    { "role", "Admin" },
+                                    { "createdAt", DateTime.UtcNow },
+                                    { arrayName, new BsonArray { devDoc } }
+                                };
+                                usersCol.InsertOne(newUserDoc);
+                                _logger.LogInformation($"[Mongo] Explicitly created missing user document for OwnerId={targetId} and persisted device successfully.");
+                            }
+                        }
+                        catch (Exception exInner)
+                        {
+                            _logger.LogWarning($"[Mongo] Fallback user creation logic encountered an issue: {exInner.Message}");
+                        }
+                    }
                 }
                 catch (Exception ex) { _logger.LogWarning($"[Mongo] Add to user array failed: {ex.Message}"); }
 
@@ -730,8 +790,8 @@ namespace TvtBridge.Services
                     }
 
                     // 2. Secondary Fallback: Only use fuzzy matching if ID match fails (for legacy migration)
-                    // But for P2P devices (IP contains 'p2p'), we MUST avoid IP-only matching.
-                    if (!device.IpAddress.Contains("p2p", StringComparison.OrdinalIgnoreCase))
+                    // But for P2P devices (IP contains 'p2p' or is empty), we MUST avoid IP-only matching.
+                    if (!string.IsNullOrEmpty(device.IpAddress) && !device.IpAddress.Contains("p2p", StringComparison.OrdinalIgnoreCase))
                     {
                         var ipRegex = new BsonRegularExpression("^" + System.Text.RegularExpressions.Regex.Escape(device.IpAddress) + "(:.*)?$", "i");
                         arrayMatchCriteria.Add(new BsonDocument("elem.ipAddress", ipRegex));
@@ -875,6 +935,47 @@ namespace TvtBridge.Services
                     bool modified = false;
                     var userId = userDoc["_id"].ToString();
 
+                    // Automatic Array Misplacement Cleanup: Move any NVRs stored in 'cameras' array over to 'nvrDvr' array
+                    if (userDoc.Contains("cameras") && userDoc["cameras"].IsBsonArray)
+                    {
+                        var camsArray = userDoc["cameras"].AsBsonArray;
+                        var actualCams = new BsonArray();
+                        var nvrTargetArray = userDoc.Contains("nvrDvr") && userDoc["nvrDvr"].IsBsonArray 
+                            ? userDoc["nvrDvr"].AsBsonArray 
+                            : new BsonArray();
+
+                        bool movedAny = false;
+                        foreach (var item in camsArray)
+                        {
+                            if (item.IsBsonDocument)
+                            {
+                                var doc = item.AsBsonDocument;
+                                var t = doc.GetValue("deviceType", doc.GetValue("type", "")).ToString()?.ToLower();
+                                int cCount = 0;
+                                if (doc.Contains("channelCount")) cCount = doc["channelCount"].ToInt32();
+                                else if (doc.Contains("channels")) cCount = doc["channels"].ToInt32();
+                                
+                                if (t == "nvr" || t == "dvr" || cCount > 1)
+                                {
+                                    doc["deviceType"] = "nvr";
+                                    doc["type"] = "nvr";
+                                    nvrTargetArray.Add(doc);
+                                    movedAny = true;
+                                    modified = true;
+                                    continue;
+                                }
+                            }
+                            actualCams.Add(item);
+                        }
+
+                        if (movedAny)
+                        {
+                            userDoc["cameras"] = actualCams;
+                            userDoc["nvrDvr"] = nvrTargetArray;
+                            _logger.LogInformation($"[Migration] Automatically moved misplaced NVR devices from 'cameras' to 'nvrDvr' array for user {userId}");
+                        }
+                    }
+
                     // Process both arrays
                     foreach (var arrayName in new[] { "cameras", "nvrDvr" })
                     {
@@ -947,6 +1048,8 @@ namespace TvtBridge.Services
                                     clean.Remove("deviceName");
                                     clean.Remove("szSN");
                                     clean.Remove("serialNumber");
+
+                                    // PRESERVE channel lists and counts: DO NOT strip valid channels just because they use default SDK names like 'Camera 01'
 
                                     newArray.Add(clean);
                                 }

@@ -1,18 +1,51 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 
 namespace Vms.Desktop;
 
 public partial class MainWindow : Window
 {
+    // ── DWM Rounded Corners (Windows 11) ───────────────────────────────────────
+    // Rounds the OS-level window frame via the graphics compositor.
+    // This has zero effect on WPF layout, WindowsFormsHost, or any video pipeline.
+    private enum DwmWindowCornerPreference
+    {
+        DWMWCP_DEFAULT    = 0,
+        DWMWCP_DONOTROUND = 1,
+        DWMWCP_ROUND      = 2,
+        DWMWCP_ROUNDSMALL = 3
+    }
+
+    [DllImport("dwmapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern long DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+
+    private void ApplyRoundedCorners(bool rounded)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            int pref = (int)(rounded ? DwmWindowCornerPreference.DWMWCP_ROUND
+                                     : DwmWindowCornerPreference.DWMWCP_DONOTROUND);
+            DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
+        }
+        catch { /* DWM not available on Windows 10 or earlier — silently skip */ }
+    }
+    // ──────────────────────────────────────────────────────────────────────────
+
     public MainWindow()
     {
         InitializeComponent();
         DataContext = new ViewModels.SuperVmsMainViewModel();
+        this.SourceInitialized += (s, e) => ApplyRoundedCorners(true);
         this.PreviewKeyDown += MainWindow_PreviewKeyDown;
         this.StateChanged += MainWindow_StateChanged;
     }
@@ -21,8 +54,11 @@ public partial class MainWindow : Window
     {
         if (this.WindowState == WindowState.Maximized)
         {
+            // Maximized windows should have square corners (OS convention)
+            ApplyRoundedCorners(false);
+
             // Fix WPF WindowStyle=None maximizing behind/under the taskbar
-            var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            var handle = new WindowInteropHelper(this).Handle;
             var screen = System.Windows.Forms.Screen.FromHandle(handle);
             if (screen != null)
             {
@@ -36,6 +72,9 @@ public partial class MainWindow : Window
         }
         else
         {
+            // Restore rounded corners when window returns to normal state
+            ApplyRoundedCorners(true);
+
             this.MaxHeight = double.PositiveInfinity;
             this.MaxWidth = double.PositiveInfinity;
         }

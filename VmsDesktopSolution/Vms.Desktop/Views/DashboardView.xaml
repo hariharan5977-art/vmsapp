@@ -34,7 +34,7 @@
                 <StackPanel>
                     <Grid Margin="0,0,0,12">
                         <Border Width="40" Height="40" Background="#202563EB" CornerRadius="10" HorizontalAlignment="Left">
-                            <TextBlock Text="📹" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Text="📹" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="📈" Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                     </Grid>
@@ -53,7 +53,7 @@
             <Border Margin="0,0,16,0" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <Border Width="40" Height="40" Background="#2010B981" CornerRadius="10" HorizontalAlignment="Left" Margin="0,0,0,12">
-                        <TextBlock Text="📷" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="📷" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{Binding TotalCameras}" Foreground="White" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
                     <TextBlock Text="IP Cameras" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
@@ -65,7 +65,7 @@
             <Border Margin="0,0,16,0" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <Border Width="40" Height="40" Background="#20F59E0B" CornerRadius="10" HorizontalAlignment="Left" Margin="0,0,0,12">
-                        <TextBlock Text="🗄️" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="🗄️" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{Binding TotalNvrs}" Foreground="White" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
                     <TextBlock Text="NVR Devices" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
@@ -77,7 +77,7 @@
             <Border Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <Border Width="40" Height="40" Background="#20EF4444" CornerRadius="10" HorizontalAlignment="Left" Margin="0,0,0,12">
-                        <TextBlock Text="🔔" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="🔔" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{Binding TodayEvents}" Foreground="White" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
                     <TextBlock Text="Notifications" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
@@ -97,13 +97,8 @@
             <Border Grid.Column="0" Margin="0,0,16,0" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Storage Health" Foreground="White" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
-                    <StackPanel>
-                        <Grid Margin="0,0,0,12">
-                            <TextBlock Text="Total Usage" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
-                            <TextBlock Text="{Binding StorageUsage}" Foreground="White" FontSize="13" HorizontalAlignment="Right" FontFamily="Consolas"/>
-                        </Grid>
-                        <ProgressBar Style="{StaticResource ProgressBarStyle}" Value="{Binding StoragePercentage}" Maximum="100" Height="14" Foreground="{Binding StorageColor}" Margin="0,0,0,24" />
-
+                    
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <TextBlock Text="System Status" Foreground="White" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12"/>
                         <ItemsControl>
                             <StackPanel>
@@ -122,6 +117,22 @@
                             </StackPanel>
                         </ItemsControl>
                     </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding NvrStorages}" Margin="0,0,0,4">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,14">
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding NvrName}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{Binding StorageUsage}" Foreground="White" FontSize="12" HorizontalAlignment="Right" FontFamily="Consolas"/>
+                                        </Grid>
+                                        <ProgressBar Style="{StaticResource ProgressBarStyle}" Value="{Binding StoragePercentage}" Maximum="100" Height="10" Foreground="{Binding StorageColor}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
 
@@ -146,7 +157,7 @@
                                             </Grid.ColumnDefinitions>
                                             
                                             <Border Width="36" Height="36" Background="#10FFFFFF" CornerRadius="8" Margin="0,0,12,0">
-                                                <TextBlock Text="⚠️" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="⚠️" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             
                                             <StackPanel Grid.Column="1">

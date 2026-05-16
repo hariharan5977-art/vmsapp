@@ -46,13 +46,11 @@ namespace TvtBridge.Services
 
         public async Task<int> EnsureSessionAsync(string deviceId)
         {
-            int handle = GetSessionHandle(deviceId);
-            if (handle > 0) return handle;
-
             var device = _deviceManager.GetById(deviceId);
             if (device == null) return -1;
 
-            var result = await LoginAsync(device);
+            // Use LoginAsync with forceFresh=false to benefit from the built-in health check and reuse logic
+            var result = await LoginAsync(device, false);
             return result.Success ? result.Handle : -1;
         }
 
@@ -62,8 +60,19 @@ namespace TvtBridge.Services
 
             if (!forceFresh && _activeSessions.TryGetValue(device.Id, out var session))
             {
-                _logger.LogInformation($"[SESSION] Reusing existing session for {device.Name} (Handle={session.Handle})");
-                return (true, session.Handle, "Success (Cached)", null);
+                // PROACTIVE CHECK: Verify if the cached handle is still alive
+                var deviceInfoTest = new NET_SDK_DEVICEINFO();
+                if (DevSdkHelper.NET_SDK_GetDeviceInfo(session.Handle, ref deviceInfoTest))
+                {
+                    _logger.LogInformation($"[SESSION] Reusing existing ALIVE session for {device.Name} (Handle={session.Handle})");
+                    return (true, session.Handle, "Success (Cached)", null);
+                }
+                else
+                {
+                    _logger.LogWarning($"[SESSION] Cached handle {session.Handle} for {device.Name} is STALE. Removing and performing fresh login.");
+                    _activeSessions.TryRemove(device.Id, out _);
+                    // Continue to full login...
+                }
             }
 
             await _loginLock.WaitAsync();

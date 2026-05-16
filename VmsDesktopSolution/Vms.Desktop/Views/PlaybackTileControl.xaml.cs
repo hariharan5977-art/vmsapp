@@ -6,6 +6,7 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Forms;
 using System.Drawing;
 using Vms.Desktop.ViewModels;
@@ -18,7 +19,6 @@ namespace Vms.Desktop.Views
         private Panel _videoPanel;
         private PictureBox _pb;
 
-        private double _currentScale = 1.0;
         private double _zoomFactor = 1.15;
         private bool _isWinFormsDragging = false;
         private System.Drawing.Point _dragStartScreenPos;
@@ -28,8 +28,8 @@ namespace Vms.Desktop.Views
         {
             InitializeComponent();
             
-            _videoPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.Black };
-            _pb = new PictureBox { Dock = DockStyle.None, BackColor = Color.Black };
+            _videoPanel = new Panel { Dock = DockStyle.Fill, BackColor = System.Drawing.Color.Black };
+            _pb = new PictureBox { Dock = DockStyle.None, BackColor = System.Drawing.Color.Black };
             
             _videoPanel.Controls.Add(_pb);
             VideoHost.Child = _videoPanel;
@@ -42,12 +42,21 @@ namespace Vms.Desktop.Views
             _pb.MouseMove += (s, e) => this.Dispatcher.Invoke(() => HandleWinFormsMouseMove(e));
             _pb.MouseUp += (s, e) => this.Dispatcher.Invoke(() => HandleWinFormsMouseUp(e));
 
+            // Ensure the WinForms control captures mouse wheel events by explicitly taking focus when hovered.
+            // This fixes the fullscreen bug where the WPF window intercepts the scroll wheel.
+            this.MouseEnter += (s, e) => _pb.Focus();
+
             // Keep _pb sized to match panel whenever the tile resizes
             _videoPanel.Resize += (s, e) =>
             {
-                // Must run on WinForms thread (already on it from Resize), no Dispatcher needed
                 UpdateSurfaceBoundsForScale();
             };
+
+            // Enable Double Buffering via Reflection to eliminate tearing
+            typeof(System.Windows.Forms.Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                ?.SetValue(_videoPanel, true, null);
+            typeof(System.Windows.Forms.PictureBox).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                ?.SetValue(_pb, true, null);
 
             // Ensure _pb is sized correctly on first layout
             this.Loaded += (s, e) =>
@@ -62,18 +71,56 @@ namespace Vms.Desktop.Views
             DataContextChanged += OnDataContextChanged;
         }
 
+        private void ApplyVmZoomToSurface(PlaybackTileViewModel vm)
+        {
+            if (_videoPanel.Width <= 0 || _videoPanel.Height <= 0) return;
+            if (vm.ZoomScale <= 1.0)
+            {
+                _pb.Dock = DockStyle.Fill;
+                return;
+            }
+            _pb.Dock = DockStyle.None;
+            _pb.Width  = (int)(_videoPanel.Width  * vm.ZoomScale);
+            _pb.Height = (int)(_videoPanel.Height * vm.ZoomScale);
+            _pb.Location = new System.Drawing.Point(
+                Math.Min(0, Math.Max(_videoPanel.Width  - _pb.Width,  vm.ZoomOffsetX)),
+                Math.Min(0, Math.Max(_videoPanel.Height - _pb.Height, vm.ZoomOffsetY)));
+        }
+
         private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
+            if (e.OldValue is PlaybackTileViewModel oldVm)
+                oldVm.PropertyChanged -= TileVm_PropertyChanged;
+
             if (e.NewValue is PlaybackTileViewModel vm)
             {
-                // Reset zoom state for a fresh session
-                _currentScale = 1.0;
-                if (_videoPanel.Width > 0)
-                {
-                    _pb.Size = _videoPanel.Size;
-                    _pb.Location = new System.Drawing.Point(0, 0);
-                }
+                vm.PropertyChanged += TileVm_PropertyChanged;
                 vm.PlaybackHwnd = _pb.Handle;
+
+                // Restore this tile's own zoom from its ViewModel
+                this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(vm)),
+                    System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+        }
+
+        private void TileVm_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(PlaybackTileViewModel.ZoomScale))
+            {
+                if (DataContext is PlaybackTileViewModel tileVm)
+                {
+                    this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(tileVm)),
+                        System.Windows.Threading.DispatcherPriority.Render);
+                }
+            }
+            else if (e.PropertyName == nameof(PlaybackTileViewModel.ActiveChannel))
+            {
+                if (DataContext is PlaybackTileViewModel tileVm)
+                {
+                    tileVm.ResetZoom();
+                    this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(tileVm)),
+                        System.Windows.Threading.DispatcherPriority.Loaded);
+                }
             }
         }
 
@@ -100,84 +147,77 @@ namespace Vms.Desktop.Views
 
             SelectTile();
 
-            // Visual Digital Zoom via WinForms scaling
-            double oldScale = _currentScale;
-            if (delta > 0) _currentScale *= _zoomFactor;
-            else _currentScale /= _zoomFactor;
+            // --- Digital zoom: read/write zoom state from the ViewModel ---
+            double oldScale = tileVm.ZoomScale;
+            double newScale = oldScale;
+            if (delta > 0) newScale *= _zoomFactor;
+            else           newScale /= _zoomFactor;
+            newScale = Math.Max(1.0, Math.Min(newScale, 10.0));
 
-            _currentScale = Math.Max(1.0, Math.Min(_currentScale, 10.0));
+            // Assign exactly once to avoid triggering PropertyChanged multiple times
+            tileVm.ZoomScale = newScale;
 
-            if (_currentScale == 1.0)
+            if (tileVm.ZoomScale == 1.0)
             {
-                _pb.Size = _videoPanel.Size;
-                _pb.Location = new System.Drawing.Point(0, 0);
+                tileVm.ZoomOffsetX = 0;
+                tileVm.ZoomOffsetY = 0;
+                _pb.Dock = DockStyle.Fill;
                 return;
             }
 
-            if (oldScale != _currentScale)
+            if (oldScale != tileVm.ZoomScale)
             {
                 double panelX = _pb.Left + location.X;
-                double panelY = _pb.Top + location.Y;
+                double panelY = _pb.Top  + location.Y;
 
                 double relX = (double)location.X / _pb.Width;
                 double relY = (double)location.Y / _pb.Height;
 
-                _pb.Width = (int)(_videoPanel.Width * _currentScale);
-                _pb.Height = (int)(_videoPanel.Height * _currentScale);
+                _pb.Dock = DockStyle.None;
+                _pb.Width  = (int)(_videoPanel.Width  * tileVm.ZoomScale);
+                _pb.Height = (int)(_videoPanel.Height * tileVm.ZoomScale);
 
-                double newSurfX = _pb.Width * relX;
-                double newSurfY = _pb.Height * relY;
+                int newLeft = (int)(panelX - _pb.Width  * relX);
+                int newTop  = (int)(panelY - _pb.Height * relY);
 
-                int newLeft = (int)(panelX - newSurfX);
-                int newTop = (int)(panelY - newSurfY);
+                // Constrain and save back to VM
+                newLeft = Math.Min(0, Math.Max(_videoPanel.Width  - _pb.Width,  newLeft));
+                newTop  = Math.Min(0, Math.Max(_videoPanel.Height - _pb.Height, newTop));
+                tileVm.ZoomOffsetX = newLeft;
+                tileVm.ZoomOffsetY = newTop;
 
-                SetSurfaceLocationConstrained(newLeft, newTop);
+                _pb.Location = new System.Drawing.Point(newLeft, newTop);
             }
         }
 
         private void SetSurfaceLocationConstrained(int left, int top)
         {
-            if (_currentScale <= 1.0)
+            if (DataContext is not PlaybackTileViewModel tileVm || tileVm.ZoomScale <= 1.0)
             {
                 _pb.Location = new System.Drawing.Point(0, 0);
                 return;
             }
 
-            int minLeft = _videoPanel.Width - _pb.Width;
-            int minTop = _videoPanel.Height - _pb.Height;
+            left = Math.Min(0, Math.Max(_videoPanel.Width  - _pb.Width,  left));
+            top  = Math.Min(0, Math.Max(_videoPanel.Height - _pb.Height, top));
 
-            left = Math.Min(0, Math.Max(minLeft, left));
-            top = Math.Min(0, Math.Max(minTop, top));
-
+            tileVm.ZoomOffsetX = left;
+            tileVm.ZoomOffsetY = top;
             _pb.Location = new System.Drawing.Point(left, top);
         }
 
         private void UpdateSurfaceBoundsForScale()
         {
-            // Guard: panel not yet laid out
-            if (_videoPanel.Width <= 0 || _videoPanel.Height <= 0) return;
-
-            if (_currentScale <= 1.0)
-            {
-                _pb.Size = _videoPanel.Size;
-                _pb.Location = new System.Drawing.Point(0, 0);
-                return;
-            }
-
-            _pb.Width = (int)(_videoPanel.Width * _currentScale);
-            _pb.Height = (int)(_videoPanel.Height * _currentScale);
-
-            int newLeft = (int)(_videoPanel.Width / 2.0 - _pb.Width / 2.0);
-            int newTop = (int)(_videoPanel.Height / 2.0 - _pb.Height / 2.0);
-            
-            SetSurfaceLocationConstrained(newLeft, newTop);
+            if (DataContext is not PlaybackTileViewModel tileVm) return;
+            ApplyVmZoomToSurface(tileVm);
         }
 
         private void HandleWinFormsMouseDown(System.Windows.Forms.MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left) SelectTile();
 
-            if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && _currentScale > 1.0))
+            var zoomScale = (DataContext is PlaybackTileViewModel vm) ? vm.ZoomScale : 1.0;
+            if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && zoomScale > 1.0))
             {
                 _isWinFormsDragging = true;
                 _dragStartScreenPos = Control.MousePosition;
@@ -188,7 +228,8 @@ namespace Vms.Desktop.Views
 
         private void HandleWinFormsMouseMove(System.Windows.Forms.MouseEventArgs e)
         {
-            if (_isWinFormsDragging && _currentScale > 1.0)
+            var zoomScale = (DataContext is PlaybackTileViewModel tvmMove) ? tvmMove.ZoomScale : 1.0;
+            if (_isWinFormsDragging && zoomScale > 1.0)
             {
                 System.Drawing.Point currentScreenPos = Control.MousePosition;
                 int deltaX = currentScreenPos.X - _dragStartScreenPos.X;

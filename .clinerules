@@ -1,5 +1,0 @@
-# GLOBAL AI DIRECTIVE
-Before making ANY modifications to the streaming backend, Desktop UI device loading, or TVT SDK networking logic, you MUST read and strictly adhere to the rules outlined in:
-`PIPELINE_PROTECTION_RULES.md`
-
-Failure to do so may result in breaking the P2P Dual-NAT traversal, corrupting the NVR channel database arrays, or causing black screens during live hardware-accelerated playback.

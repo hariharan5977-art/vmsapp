@@ -11,7 +11,7 @@ namespace TvtBridge.Services
 {
     public interface INatDeviceService
     {
-        Task<NatAddResult> AddDeviceBySerialAsync(string serialNumber, string username, string password, string verificationCode);
+        Task<NatAddResult> AddDeviceBySerialAsync(string serialNumber, string username, string password, string verificationCode, string? ownerId = null);
     }
 
     public class NatDeviceService : INatDeviceService
@@ -33,12 +33,12 @@ namespace TvtBridge.Services
             _deviceService = deviceService;
         }
 
-        public async Task<NatAddResult> AddDeviceBySerialAsync(string serialNumber, string username, string password, string verificationCode)
+        public async Task<NatAddResult> AddDeviceBySerialAsync(string serialNumber, string username, string password, string verificationCode, string? ownerId = null)
         {
             // Sanitize Serial Number
             serialNumber = serialNumber.ToUpper().Trim();
 
-            _logger.LogInformation($"[NAT-ADD] Starting add workflow for SN: {serialNumber}");
+            _logger.LogInformation($"[NAT-ADD] Starting add workflow for SN: {serialNumber}, OwnerId: {ownerId ?? "Default"}");
 
             if (string.IsNullOrWhiteSpace(serialNumber))
             {
@@ -54,7 +54,8 @@ namespace TvtBridge.Services
                 Password = password,
                 ConnectionMode = "p2p", // Rule 11: Set ConnectionMode to p2p
                 IpAddress = "", // Rule 11: Keep IP blank
-                Port = 6036 // Default SDK port
+                Port = 6036, // Default SDK port
+                OwnerId = ownerId
             };
 
             // 1. Try SDK Login
@@ -74,8 +75,8 @@ namespace TvtBridge.Services
                 var sdkInfo = loginResult.DeviceInfo ?? new NET_SDK_DEVICEINFO();
 
                 // 2. Extract Device Metadata
-                string deviceType = sdkInfo.deviceType == 1 ? "nvr" : "camera";
                 int channels = (int)sdkInfo.localVideoInputNum > 0 ? (int)sdkInfo.localVideoInputNum : ((int)sdkInfo.videoInputNum > 0 ? (int)sdkInfo.videoInputNum : 32);
+                string deviceType = (sdkInfo.deviceType == 1 || channels > 1) ? "nvr" : "camera";
                 string model = sdkInfo.szSN != null ? Encoding.UTF8.GetString(sdkInfo.szSN).TrimEnd('\0').Trim() : "Unknown";
 
                 // 3. Probe Channels (Get real names)

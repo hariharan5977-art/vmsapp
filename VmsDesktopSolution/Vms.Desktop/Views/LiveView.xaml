@@ -50,16 +50,18 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                        <Border x:Name="border" CornerRadius="18" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="#2A5BD7"/>
                                 <Setter TargetName="border" Property="BorderBrush" Value="#60A5FA"/>
+                                <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="#1A44B0"/>
+                                <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -68,7 +70,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid Background="#0F172A">
         <Grid.ColumnDefinitions>
             <ColumnDefinition>
                 <ColumnDefinition.Style>
@@ -76,7 +78,7 @@
                         <Setter Property="Width" Value="280"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsLeftSidebarVisible}" Value="False">
-                                <Setter Property="Width" Value="0"/>
+                                <Setter Property="Width" Value="24"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -89,7 +91,7 @@
                         <Setter Property="Width" Value="260"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsRightSidebarVisible}" Value="False">
-                                <Setter Property="Width" Value="0"/>
+                                <Setter Property="Width" Value="24"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -97,7 +99,19 @@
             </ColumnDefinition>
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="{StaticResource SidebarBgBrush}" Margin="0,1,1,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+        <Grid Grid.Column="0">
+            <!-- Main Left Sidebar Content -->
+            <Border Background="{StaticResource SidebarBgBrush}" Margin="0,1,1,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLeftSidebarVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -108,80 +122,250 @@
                 </Grid.RowDefinitions>
 
                 <Border Background="{StaticResource BgDarkBrush}" Padding="15,12" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
-                    <TextBlock Text="DEVICES" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <Grid>
+                        <TextBlock Text="DEVICES" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <!-- Hide Left Sidebar Arrow Button -->
+                        <Button Command="{Binding ToggleLeftSidebarCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" ToolTip="Hide Camera List">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="Transparent" Padding="5,2">
+                                        <TextBlock x:Name="ArrowText" Text="◀" Foreground="#A0AEC0" FontSize="14" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ArrowText" Property="Foreground" Value="White"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
                 </Border>
 
                 <Grid Grid.Row="1">
+                    <Grid.Resources>
+                        <Style x:Key="RoundedTreeViewItemStyle" TargetType="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="Padding" Value="4,2"/>
+                            <Setter Property="Margin" Value="0,1"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="TreeViewItem">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            
+                                            <Border x:Name="Bd" Background="{TemplateBinding Background}" 
+                                                    BorderBrush="{TemplateBinding BorderBrush}" 
+                                                    BorderThickness="{TemplateBinding BorderThickness}" 
+                                                    CornerRadius="6"
+                                                    Padding="{TemplateBinding Padding}" 
+                                                    SnapsToDevicePixels="True">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="16"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    
+                                                    <!-- Expander ToggleButton -->
+                                                    <ToggleButton x:Name="Expander" 
+                                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" 
+                                                                  ClickMode="Press"
+                                                                  Background="Transparent"
+                                                                  BorderThickness="0"
+                                                                  Width="16" Height="16"
+                                                                  VerticalAlignment="Center">
+                                                        <ToggleButton.Template>
+                                                            <ControlTemplate TargetType="ToggleButton">
+                                                                <Border Background="Transparent">
+                                                                    <Path x:Name="Arrow" Stretch="Uniform" Fill="#718096" Data="M0,0 L4,4 L0,8 Z" Width="5" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                                        <Path.RenderTransform>
+                                                                            <RotateTransform Angle="0"/>
+                                                                        </Path.RenderTransform>
+                                                                    </Path>
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsChecked" Value="True">
+                                                                        <Setter TargetName="Arrow" Property="RenderTransform">
+                                                                            <Setter.Value>
+                                                                                <RotateTransform Angle="45"/>
+                                                                            </Setter.Value>
+                                                                        </Setter>
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="Arrow" Property="Fill" Value="#E2E8F0"/>
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </ToggleButton.Template>
+                                                    </ToggleButton>
+                                                    
+                                                    <ContentPresenter x:Name="PART_Header" Grid.Column="1" ContentSource="Header" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                                </Grid>
+                                            </Border>
+                                            
+                                            <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Margin="18,0,0,0"/>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="HasItems" Value="False">
+                                                <Setter TargetName="Expander" Property="Visibility" Value="Collapsed"/>
+                                            </Trigger>
+                                            <Trigger Property="IsExpanded" Value="False">
+                                                <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="#2563EB"/>
+                                            </Trigger>
+                                            <MultiTrigger>
+                                                <MultiTrigger.Conditions>
+                                                    <Condition Property="IsSelected" Value="True"/>
+                                                    <Condition Property="IsSelectionActive" Value="False"/>
+                                                </MultiTrigger.Conditions>
+                                                <Setter TargetName="Bd" Property="Background" Value="#1E3A8A"/>
+                                            </MultiTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="#1E293B"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMultiChannel}" Value="False">
+                                    <!-- Hide toggle for single channel cameras -->
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="TreeViewItem">
+                                                <StackPanel>
+                                                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                                        <ContentPresenter x:Name="PART_Header" ContentSource="Header" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                                    </Border>
+                                                    <ItemsPresenter x:Name="ItemsHost"/>
+                                                </StackPanel>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#2563EB"/>
+                                                    </Trigger>
+                                                    <MultiTrigger>
+                                                        <MultiTrigger.Conditions>
+                                                            <Condition Property="IsSelected" Value="True"/>
+                                                            <Condition Property="IsSelectionActive" Value="False"/>
+                                                        </MultiTrigger.Conditions>
+                                                        <Setter TargetName="Bd" Property="Background" Value="#1E3A8A"/>
+                                                    </MultiTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bd" Property="Background" Value="#1E293B"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Resources>
                     <TreeView x:Name="DevicesTreeView" Background="Transparent" BorderThickness="0" Margin="5" ItemsSource="{Binding Devices}"
-                              MouseDoubleClick="DevicesTreeView_MouseDoubleClick">
-                        <TreeView.ItemContainerStyle>
-                            <Style TargetType="TreeViewItem">
-                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsMultiChannel}" Value="False">
-                                        <!-- Hide toggle for single channel cameras -->
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="TreeViewItem">
-                                                    <StackPanel>
-                                                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-                                                            <ContentPresenter x:Name="PART_Header" ContentSource="Header" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
-                                                        </Border>
-                                                        <ItemsPresenter x:Name="ItemsHost"/>
-                                                    </StackPanel>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TreeView.ItemContainerStyle>
+                              MouseDoubleClick="DevicesTreeView_MouseDoubleClick"
+                              ItemContainerStyle="{StaticResource RoundedTreeViewItemStyle}">
                         <TreeView.Resources>
                             <HierarchicalDataTemplate DataType="{x:Type vm:DeviceNodeViewModel}" ItemsSource="{Binding Channels}">
                                 <HierarchicalDataTemplate.ItemContainerStyle>
-                                     <Style TargetType="TreeViewItem">
+                                     <Style TargetType="TreeViewItem" BasedOn="{StaticResource RoundedTreeViewItemStyle}">
                                          <Setter Property="IsExpanded" Value="True"/>
-                                         <Style.Triggers>
-                                         </Style.Triggers>
                                      </Style>
                                 </HierarchicalDataTemplate.ItemContainerStyle>
-                                <StackPanel Orientation="Horizontal" Margin="2" PreviewMouseMove="ChannelNode_MouseMove">
-                                    <Ellipse Width="8" Height="8" Margin="0,0,8,0">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Setter Property="Fill" Value="#FF4D4D"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                                                        <Setter Property="Fill" Value="#4ADE80"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
-                                    <TextBlock Text="{Binding Name}" Foreground="White" FontSize="13" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </HierarchicalDataTemplate>
-                            <DataTemplate DataType="{x:Type vm:ChannelNodeViewModel}">
-                                <StackPanel Orientation="Horizontal" Margin="20,2,0,2" PreviewMouseMove="ChannelNode_MouseMove">
-                                    <TextBlock Text="[C]" FontSize="11" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" Margin="2" PreviewMouseMove="ChannelNode_MouseMove" Height="24">
+                                    <Grid Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Path Stretch="Uniform" Data="M 4,6 A 2,2 0 0,0 2,8 V 12 A 2,2 0 0,0 4,14 H 11 A 2,2 0 0,0 13,12 V 8 A 2,2 0 0,0 11,6 Z M 14,8.5 L 18,5.5 A 0.5,0.5 0 0,1 19,6 V 14 A 0.5,0.5 0 0,1 18,14.5 L 14,11.5 Z">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Fill" Value="#4A5568"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                            <Setter Property="Fill" Value="#3B82F6"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
+                                                            <Setter Property="Fill" Value="#F59E0B"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                        <Path Stretch="Uniform" Data="M5,8 L9,10 L5,12 Z" Fill="#FEF3C7" Width="4" Height="4" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Center">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#FF4D4D"/>
+                                                <Setter Property="Foreground" Value="#718096"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                                                        <Setter Property="Foreground" Value="#4ADE80"/>
+                                                        <Setter Property="Foreground" Value="#E2E8F0"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
+                                                        <Setter Property="Foreground" Value="#F59E0B"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding Name}" FontSize="12">
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                            <DataTemplate DataType="{x:Type vm:ChannelNodeViewModel}">
+                                <StackPanel Orientation="Horizontal" Margin="2,0" PreviewMouseMove="ChannelNode_MouseMove" Height="24">
+                                    <Grid Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Path Stretch="Uniform" Data="M 4,6 A 2,2 0 0,0 2,8 V 12 A 2,2 0 0,0 4,14 H 11 A 2,2 0 0,0 13,12 V 8 A 2,2 0 0,0 11,6 Z M 14,8.5 L 18,5.5 A 0.5,0.5 0 0,1 19,6 V 14 A 0.5,0.5 0 0,1 18,14.5 L 14,11.5 Z">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Fill" Value="#4A5568"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                            <Setter Property="Fill" Value="#3B82F6"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
+                                                            <Setter Property="Fill" Value="#F59E0B"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                        <Path Stretch="Uniform" Data="M5,8 L9,10 L5,12 Z" Fill="#FEF3C7" Width="4" Height="4" HorizontalAlignment="Left" Margin="4,0,0,0" VerticalAlignment="Center">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="12">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#A0AEC0"/>
+                                                <Setter Property="Foreground" Value="#718096"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsOnline}" Value="True">
                                                         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
+                                                        <Setter Property="Foreground" Value="#F59E0B"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -205,7 +389,38 @@
                 </Border>
 
             </Grid>
-        </Border>
+            </Border>
+
+            <!-- Sidebar Left Extend Arrow (Visible only when hidden) -->
+            <Button Command="{Binding ToggleLeftSidebarCommand}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Cursor="Hand" ToolTip="Extend Camera List">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="Transparent" Padding="4,20">
+                                        <TextBlock x:Name="ExtArrowLeft" Text="▶" Foreground="#A0AEC0" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ExtArrowLeft" Property="Foreground" Value="White"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLeftSidebarVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </Grid>
 
         <Grid Grid.Column="1" Background="#0F172A">
             <Grid.RowDefinitions>
@@ -228,14 +443,31 @@
                 <Grid>
                     <!-- Grid Selection Right Aligned -->
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                        <ToggleButton x:Name="GridMenuBtn" Margin="4,0" Height="30" Padding="10,0" Background="#1C2130" Foreground="White" BorderThickness="1" BorderBrush="#2D3345">
+                        <ToggleButton x:Name="GridMenuBtn" Margin="4,0" Height="30" Padding="12,0" Background="#1C2130" Foreground="White">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="#2D3345" BorderThickness="1" CornerRadius="15">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Border" Property="Background" Value="#2A334D"/>
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource PrimaryBlueBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Border" Property="Background" Value="{StaticResource PrimaryBlueBrush}"/>
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource PrimaryBlueBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z" Fill="White" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
-                                <TextBlock Text="Grid Layout"/>
+                                <TextBlock Text="Grid Layout" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
                             </StackPanel>
                         </ToggleButton>
                         <Popup IsOpen="{Binding IsChecked, ElementName=GridMenuBtn}" StaysOpen="False" PlacementTarget="{Binding ElementName=GridMenuBtn}" Placement="Bottom" VerticalOffset="5" HorizontalOffset="-50">
-                            <Border Padding="12" Background="{StaticResource BgDarkBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="4">
+                            <Border Padding="12" Background="{StaticResource BgDarkBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10">
                                 <StackPanel>
                                     <TextBlock Text="GRID LAYOUT" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
                                     <UniformGrid Columns="3" Rows="3">
@@ -278,107 +510,111 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <!-- Sidebar Left Toggle Button -->
-            <Button Grid.Row="1" Command="{Binding ToggleLeftSidebarCommand}"
-                    HorizontalAlignment="Left" VerticalAlignment="Center"
-                    Width="16" Height="48" Background="#1C2130" BorderBrush="#2D3345" BorderThickness="0,1,1,1" 
-                    Foreground="White" Cursor="Hand" Margin="0,0,0,0" ToolTip="Toggle Camera List">
-                <Button.Style>
-                    <Style TargetType="Button">
-                        <Setter Property="Content" Value="&lt;"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsLeftSidebarVisible}" Value="False">
-                                <Setter Property="Content" Value="&gt;"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Button.Style>
-            </Button>
-            
-            <!-- Sidebar Right Toggle Button -->
-            <Button Grid.Row="1" Command="{Binding ToggleRightSidebarCommand}"
-                    HorizontalAlignment="Right" VerticalAlignment="Center"
-                    Width="16" Height="48" Background="#1C2130" BorderBrush="#2D3345" BorderThickness="1,1,0,1" 
-                    Foreground="White" Cursor="Hand" Margin="0,0,0,0" ToolTip="Toggle Camera Controls">
-                <Button.Style>
-                    <Style TargetType="Button">
-                        <Setter Property="Content" Value="&gt;"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsRightSidebarVisible}" Value="False">
-                                <Setter Property="Content" Value="&lt;"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsSidebarVisible}" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Button.Style>
-            </Button>
         </Grid>
 
         <!-- Right Sidebar for Camera Controls -->
-        <Border Grid.Column="2" Background="{StaticResource SidebarBgBrush}" Margin="1,1,0,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+        <Grid Grid.Column="2">
+            <Border Background="{StaticResource SidebarBgBrush}" Margin="1,1,0,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRightSidebarVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <Border Background="{StaticResource BgDarkBrush}" Padding="10">
                     <StackPanel>
-                        <TextBlock Text="CAMERA CONTROLS" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,10">
+                            <TextBlock Text="CAMERA CONTROLS" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <!-- Hide Right Sidebar Arrow Button -->
+                            <Button Command="{Binding ToggleRightSidebarCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" ToolTip="Hide Camera Controls">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="Transparent" Padding="5,2">
+                                            <TextBlock x:Name="ArrowTextRight" Text="▶" Foreground="#A0AEC0" FontSize="14" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ArrowTextRight" Property="Foreground" Value="White"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </Grid>
                         
-                        <!-- PTZ Pad -->
-                        <Grid x:Name="PtzBoard" HorizontalAlignment="Center" Margin="0,15,0,10">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
+                        <!-- Compact Circular PTZ Wheel -->
+                        <Grid x:Name="PtzBoard" Width="140" Height="140" HorizontalAlignment="Center" Margin="0,10,0,10">
+                            <!-- Background Circle -->
+                            <Ellipse Fill="#1A1E2B" Stroke="#2D3345" StrokeThickness="1"/>
+                            
+                            <!-- Outer Ring for Diagonals -->
+                            <Ellipse Margin="8" Fill="#1E2235" Opacity="0.5"/>
 
-                            <!-- R0: Diagonals + UP -->
-                            <Button Grid.Row="0" Grid.Column="0" Tag="PTZ_UP_LEFT" Style="{StaticResource PtzButtonStyle}" 
+                            <!-- Directional Buttons -->
+                            <!-- UP -->
+                            <Button Tag="UP" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" VerticalAlignment="Top" Margin="0,4,0,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M7,7 L13,7 L7,13 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
-                            </Button>
-                            <Button Grid.Row="0" Grid.Column="1" Tag="UP" Style="{StaticResource PtzButtonStyle}" 
-                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M12,8L18,14H6L12,8Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
-                            </Button>
-                            <Button Grid.Row="0" Grid.Column="2" Tag="PTZ_UP_RIGHT" Style="{StaticResource PtzButtonStyle}" 
-                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M17,7 L17,13 L11,7 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
+                                <Path Data="M 0,8 L 8,0 L 16,8" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
-                            <!-- R1: LEFT + CENTER + RIGHT -->
-                            <Button Grid.Row="1" Grid.Column="0" Tag="LEFT" Style="{StaticResource PtzButtonStyle}" 
+                            <!-- DOWN -->
+                            <Button Tag="DOWN" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" VerticalAlignment="Bottom" Margin="0,0,0,4"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M10,12L16,6V18L10,12Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
-                            </Button>
-                            <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource PtzButtonStyle}" Background="#1E2235" IsEnabled="False">
-                                <Ellipse Width="10" Height="10" Fill="#2A5BD7"/>
-                            </Button>
-                            <Button Grid.Row="1" Grid.Column="2" Tag="RIGHT" Style="{StaticResource PtzButtonStyle}" 
-                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M14,12L8,18V6L14,12Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
+                                <Path Data="M 0,0 L 8,8 L 16,0" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
-                            <!-- R2: Diagonals + DOWN -->
-                            <Button Grid.Row="2" Grid.Column="0" Tag="PTZ_DOWN_LEFT" Style="{StaticResource PtzButtonStyle}" 
+                            <!-- LEFT -->
+                            <Button Tag="LEFT" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" HorizontalAlignment="Left" Margin="4,0,0,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M7,17 L7,11 L13,17 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
+                                <Path Data="M 8,0 L 0,8 L 8,16" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
-                            <Button Grid.Row="2" Grid.Column="1" Tag="DOWN" Style="{StaticResource PtzButtonStyle}" 
+
+                            <!-- RIGHT -->
+                            <Button Tag="RIGHT" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" HorizontalAlignment="Right" Margin="0,0,4,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M12,16L6,10H18L12,16Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"/>
+                                <Path Data="M 0,0 L 8,8 L 0,16" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
-                            <Button Grid.Row="2" Grid.Column="2" Tag="PTZ_DOWN_RIGHT" Style="{StaticResource PtzButtonStyle}" 
+
+                            <!-- Diagonals -->
+                            <!-- UP-LEFT -->
+                            <Button Tag="PTZ_UP_LEFT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,24,0,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M17,17 L11,17 L17,11 Z" Fill="#A0AEC0" Stroke="#A0AEC0" StrokeThickness="2.5" StrokeLineJoin="Round" Stretch="Uniform"/>
+                                <Path Data="M 0,0 L 8,0 M 0,0 L 0,8" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+
+                            <!-- UP-RIGHT -->
+                            <Button Tag="PTZ_UP_RIGHT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,24,24,0"
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M 0,0 L 8,0 M 8,0 L 8,8" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+
+                            <!-- DOWN-LEFT -->
+                            <Button Tag="PTZ_DOWN_LEFT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,24"
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M 0,8 L 8,8 M 0,8 L 0,0" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+
+                            <!-- DOWN-RIGHT -->
+                            <Button Tag="PTZ_DOWN_RIGHT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24"
+                                    PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
+                                <Path Data="M 0,8 L 8,8 M 8,8 L 8,0" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
+
+                            <!-- Center HOME Button -->
+                            <Button Width="46" Height="46" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#2A5BD7" BorderBrush="White" BorderThickness="1">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Grid>
+                                            <Ellipse Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="{TemplateBinding BorderThickness}"/>
+                                            <Path Data="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z" Fill="White" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Button.Template>
                             </Button>
                         </Grid>
 
@@ -546,6 +782,37 @@
                     </StackPanel>
                 </Border>
             </ScrollViewer>
-        </Border>
+            </Border>
+
+            <!-- Sidebar Right Extend Arrow (Visible only when hidden) -->
+            <Button Command="{Binding ToggleRightSidebarCommand}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Cursor="Hand" ToolTip="Extend Camera Controls">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="Transparent" Padding="4,20">
+                                        <TextBlock x:Name="ExtArrowRight" Text="◀" Foreground="#A0AEC0" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ExtArrowRight" Property="Foreground" Value="White"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRightSidebarVisible}" Value="False">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </Grid>
     </Grid>
 </UserControl>

@@ -82,7 +82,7 @@ namespace Vms.Desktop.ViewModels
         private bool _isSeekingInternal = false;
 
         public ObservableCollection<DeviceNodeViewModel> Devices { get; }
-        private readonly IPlaybackService _playbackService;
+        private IPlaybackService _playbackService => ServiceLocator.PlaybackService;
         private CancellationTokenSource _searchCts = new();
         private CancellationTokenSource _availableDatesCts = new();
 
@@ -100,7 +100,6 @@ namespace Vms.Desktop.ViewModels
         {
             Debug.WriteLine($"[PlaybackVM] Constructor called. Device count: {devices?.Count ?? 0}");
             Devices = devices ?? new();
-            _playbackService = ServiceLocator.PlaybackService;
             
             // Initialization has been moved to a delayed task to ensure UI is ready
             System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() => {
@@ -123,6 +122,9 @@ namespace Vms.Desktop.ViewModels
 
         private void UpdateLayoutInternal(int r, int c)
         {
+            // Reset zoom on existing tiles when changing grid layout
+            foreach (var tile in PlaybackTiles) tile.ResetZoom();
+
             Rows = r;
             Columns = c;
             int totalNeeded = r * c;
@@ -163,6 +165,7 @@ namespace Vms.Desktop.ViewModels
                     }
                 }
             }
+            UpdatePlayingStates();
         }
 
         public void PlayChannel(ChannelNodeViewModel? channel)
@@ -238,8 +241,8 @@ namespace Vms.Desktop.ViewModels
 
             // Broad search logic to avoid NVR boundary issues
             DateTime targetDate = SelectedDate.Date;
-            DateTime searchStart = targetDate.AddDays(-1);
-            DateTime searchEnd = targetDate.AddDays(2).AddSeconds(-1);
+            DateTime searchStart = targetDate;
+            DateTime searchEnd = targetDate.AddDays(1).AddSeconds(-1);
 
             var device = SelectedChannel.ParentDevice;
             var chIndex = SelectedChannel.ChannelIndex;
@@ -280,9 +283,8 @@ namespace Vms.Desktop.ViewModels
                     DateTime s = f.StartTime;
                     DateTime e = f.EndTime;
 
-                    // If the date part is significantly different from target, it's likely a relative timestamp or corrupted date part.
-                    // We preserve the TIME part and apply the Target DATE.
-                    if (s.Date != targetDate.Date)
+                    // Only force date replacement if the returned year is clearly invalid
+                    if (s.Year < 2000)
                     {
                         s = targetDate.Date.Add(s.TimeOfDay);
                         // If stop time is on the same day as start time in the raw result, keep it on same day.
@@ -447,12 +449,11 @@ namespace Vms.Desktop.ViewModels
 
                     if (!string.IsNullOrEmpty(handle))
                     {
-                        System.Windows.Application.Current.Dispatcher.Invoke(() => IsPlaying = true);
-                        
-                        // If this tile is selected, unmute it immediately
-                        bool isSelected = tile == SelectedTile;
-                        tile.IsMuted = !isSelected;
-                        _playbackService.SetAudio(handle, isSelected, 100);
+                        System.Windows.Application.Current.Dispatcher.Invoke(() => { IsPlaying = true; UpdatePlayingStates(); });
+
+                        // Always start muted — user must explicitly unmute via the button
+                        tile.IsMuted = true;
+                        _playbackService.SetAudio(handle, false, 100);
                     }
                 });
             }
@@ -466,6 +467,7 @@ namespace Vms.Desktop.ViewModels
         private void Stop()
         {
             IsPlaying = false;
+            Segments.Clear();
             foreach (var tile in PlaybackTiles)
             {
                 if (!string.IsNullOrEmpty(tile.PlaybackHandle))
@@ -474,6 +476,7 @@ namespace Vms.Desktop.ViewModels
                     tile.PlaybackHandle = null;
                 }
             }
+            UpdatePlayingStates();
         }
 
         [RelayCommand]
@@ -540,21 +543,11 @@ namespace Vms.Desktop.ViewModels
             {
                 newValue.IsSelected = true;
 
-                // Solo audio: always unmute selected tile, mute all others
-                System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                {
-                    foreach (var tile in PlaybackTiles)
-                    {
-                        bool isSelected = tile == newValue;
-                        tile.IsMuted = !isSelected;
-
-                        if (!string.IsNullOrEmpty(tile.PlaybackHandle))
-                        {
-                            var handle = tile.PlaybackHandle;
-                            Task.Run(() => _playbackService.SetAudio(handle, isSelected, 100));
-                        }
-                    }
-                });
+                // Do NOT auto-unmute on tile selection — audio is muted by default.
+                // User must click the mute button explicitly to hear audio.
+                // Just update IsSelected state for visual feedback.
+                foreach (var tile in PlaybackTiles)
+                    tile.IsSelected = tile == newValue;
 
                 // Sync the global selected channel if the tile has one
                 if (newValue.ActiveChannel != null && newValue.ActiveChannel != SelectedChannel)
@@ -571,13 +564,18 @@ namespace Vms.Desktop.ViewModels
         {
             if (SelectedTile == null || string.IsNullOrEmpty(SelectedTile.PlaybackHandle)) return;
 
-            // Toggle this tile's mute state only
+            // Capture handle before Task.Run — SelectedTile could change by the time the task runs
+            var capturedHandle = SelectedTile.PlaybackHandle;
             SelectedTile.IsMuted = !SelectedTile.IsMuted;
             bool enable = !SelectedTile.IsMuted;
 
             Task.Run(() =>
             {
-                _playbackService.SetAudio(SelectedTile.PlaybackHandle, enable, 100);
+                if (string.IsNullOrEmpty(capturedHandle)) return;
+                // SetAudio internally calls NET_SDK_CloseSound() before STARTAUDIO when enabling,
+                // which atomically releases any live handle's exclusive audio hold.
+                // No post-hoc MuteAllLiveSessions() needed — bleed is prevented at the source.
+                _playbackService.SetAudio(capturedHandle, enable, 100);
             });
         }
 
@@ -632,6 +630,14 @@ namespace Vms.Desktop.ViewModels
         private void ToggleFullscreen()
         {
             RequestFullscreenToggle?.Invoke();
+            // Reset zoom when entering or exiting fullscreen to prevent mismatched zoom state
+            foreach (var tile in PlaybackTiles) tile.ResetZoom();
+        }
+
+        [RelayCommand]
+        private void ToggleSidebar()
+        {
+            IsSidebarVisible = !IsSidebarVisible;
         }
 
         [RelayCommand]
@@ -678,8 +684,28 @@ namespace Vms.Desktop.ViewModels
                     }
                 }, null);
             }
-            catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { }
             catch (Exception ex) { Debug.WriteLine($"[FetchDates] Error: {ex.Message}"); }
+        }
+
+        public void UpdatePlayingStates()
+        {
+            var activeTiles = PlaybackTiles.Where(t => t.ActiveChannel != null && !string.IsNullOrEmpty(t.PlaybackHandle)).ToList();
+            var activeDeviceIds = activeTiles.Select(t => t.ActiveChannel!.DeviceId).ToHashSet();
+            var activeChannelIds = activeTiles.Select(t => t.ActiveChannel!.Id).ToHashSet();
+
+            var dispatcher = global::System.Windows.Application.Current?.Dispatcher;
+            dispatcher?.Invoke(() =>
+            {
+                foreach (var dev in Devices)
+                {
+                    dev.IsPlaybackPlaying = activeDeviceIds.Contains(dev.Id);
+                    foreach (var ch in dev.Channels)
+                    {
+                        ch.IsPlaybackPlaying = activeChannelIds.Contains(ch.Id) || (activeDeviceIds.Contains(dev.Id) && dev.Type?.ToLower() == "camera");
+                    }
+                }
+            });
         }
     }
 
@@ -709,5 +735,24 @@ namespace Vms.Desktop.ViewModels
 
         [ObservableProperty]
         private Vms.Core.Models.StreamType _currentStreamType = Vms.Core.Models.StreamType.Main;
+
+        // --- Per-tile digital zoom state ---
+        // Owned by the ViewModel so it persists correctly when WPF reuses the same
+        // control instance for different tiles during layout changes.
+        [ObservableProperty]
+        private double _zoomScale = 1.0;
+
+        [ObservableProperty]
+        private int _zoomOffsetX = 0;
+
+        [ObservableProperty]
+        private int _zoomOffsetY = 0;
+
+        public void ResetZoom()
+        {
+            ZoomOffsetX = 0;
+            ZoomOffsetY = 0;
+            ZoomScale = 1.0;
+        }
     }
 }

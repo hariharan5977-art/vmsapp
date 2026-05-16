@@ -55,23 +55,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding TotalProgress, StringFormat={}{0}%}" Foreground="White" FontSize="20" FontWeight="Bold" Margin="20,-5,0,0" VerticalAlignment="Top"/>
             </Grid>
 
-            <!-- Init Checklist Items -->
-            <ItemsControl ItemsSource="{Binding InitSteps}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border BorderBrush="#111827" BorderThickness="0,0,0,1" Padding="0,10">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Ellipse Style="{StaticResource StatusDotStyle}" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding Name}" Foreground="White" FontSize="13" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding Detail}" Foreground="#5F6775" FontSize="11" Margin="0,2,0,0"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+
         </StackPanel>
 
         <!-- STAGE 2: Enterprise Dashboard Landing State -->

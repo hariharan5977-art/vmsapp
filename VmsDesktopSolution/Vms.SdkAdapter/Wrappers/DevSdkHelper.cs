@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace DevSdkByCS
 {
@@ -6343,7 +6340,7 @@ namespace DevSdkByCS
             return dt;
         }
 
-        public static IntPtr PointArrayToIntPtr<T>(T[] points)
+        public static IntPtr PointArrayToIntPtr<T>(T[] points) where T : notnull
         {
             if (points == null || points.Length == 0)
                 return IntPtr.Zero;

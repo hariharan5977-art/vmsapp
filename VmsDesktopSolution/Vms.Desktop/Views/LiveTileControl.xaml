@@ -53,16 +53,6 @@
                         </Style>
                     </wf:WindowsFormsHost.Style>
                 </wf:WindowsFormsHost>
-
-                <Border Name="LiveIndicator" Background="#E53E3E" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="6,2" Margin="10" CornerRadius="2" Visibility="Collapsed">
-                     <TextBlock Text="LIVE" Foreground="White" FontSize="10" FontWeight="Bold"/>
-                </Border>
-
-                <TextBlock Name="TileTitle" Text="{Binding Title}" Foreground="#BBFFFFFF" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="10" FontSize="10" IsHitTestVisible="False" FontWeight="SemiBold">
-                    <TextBlock.Effect>
-                        <DropShadowEffect BlurRadius="2" ShadowDepth="1" Opacity="0.8"/>
-                    </TextBlock.Effect>
-                </TextBlock>
             </Grid>
         </Border>
     </Grid>

@@ -46,63 +46,108 @@ namespace Vms.SdkAdapter.Services
 
             DD_TIME startTime = DD_TIME.FromDateTime(start);
             DD_TIME stopTime = DD_TIME.FromDateTime(end);
-            uint dwRecType = 0xFFFFFFFF;
 
+            // Tier 1: Try NET_SDK_FindFile (Standard API proven robust on Bridge backend)
             try
             {
-                long findHandle;
-                lock (_sdkLock) { findHandle = DevSdkHelper.NET_SDK_FindEvent(device.SdkSessionId, channel, dwRecType, ref startTime, ref stopTime); }
+                long fileHandle;
+                lock (_sdkLock) { fileHandle = DevSdkHelper.NET_SDK_FindFile(device.SdkSessionId, channel, ref startTime, ref stopTime); }
 
-                if (findHandle > 0)
+                if (fileHandle > 0)
                 {
                     try
                     {
-                        var findData = new NET_SDK_REC_EVENT();
                         int rawCount = 0;
                         while (true)
                         {
+                            var recFile = new NET_SDK_REC_FILE();
                             int ret;
-                            lock (_sdkLock) { ret = DevSdkHelper.NET_SDK_FindNextEvent(findHandle, ref findData); }
+                            lock (_sdkLock) { ret = DevSdkHelper.NET_SDK_FindNextFile(fileHandle, ref recFile); }
 
                             if (ret == (int)NET_SDK_ERROR.NET_SDK_FILE_SUCCESS || ret == (int)NET_SDK_ERROR.NET_SDK_SUCCESS)
                             {
                                 rawCount++;
-                                if (rawCount <= 20)
-                                    try { System.IO.File.AppendAllText(logPath, $"  [SDK_Result] Row {rawCount}: CH={findData.dwChannel}, Start={findData.startTime.ToDateTime():HH:mm:ss}, Stop={findData.stopTime.ToDateTime():HH:mm:ss}, Type={findData.dwRecType:X}\n"); } catch { }
-
-                                if (findData.dwChannel != (uint)channel) continue;
+                                if (recFile.dwChannel != (uint)channel) continue;
 
                                 files.Add(new RecordFile
                                 {
-                                    Channel = (int)findData.dwChannel,
-                                    StartTime = findData.startTime.ToDateTime(),
-                                    EndTime = findData.stopTime.ToDateTime(),
-                                    RecordType = findData.dwRecType
+                                    Channel = (int)recFile.dwChannel,
+                                    StartTime = recFile.startTime.ToDateTime(),
+                                    EndTime = recFile.stopTime.ToDateTime(),
+                                    RecordType = recFile.dwRecType != 0 ? recFile.dwRecType : 2
                                 });
                             }
                             else
                             {
-                                if (ret != (int)NET_SDK_ERROR.NET_SDK_NOMOREFILE)
-                                    try { System.IO.File.AppendAllText(logPath, $"[Search] Loop exit with code: {ret}\n"); } catch { }
                                 break;
                             }
                         }
-                        try { System.IO.File.AppendAllText(logPath, $"[Search] END. Found {files.Count} (raw: {rawCount})\n"); } catch { }
+                        try { System.IO.File.AppendAllText(logPath, $"[Search_FindFile] END. Found {files.Count} files (raw: {rawCount})\n"); } catch { }
                     }
                     finally
                     {
-                        lock (_sdkLock) { DevSdkHelper.NET_SDK_FindEventClose(findHandle); }
+                        lock (_sdkLock) { DevSdkHelper.NET_SDK_FindClose(fileHandle); }
                     }
-                }
-                else
-                {
-                    try { System.IO.File.AppendAllText(logPath, $"[Search] FAILED. FindHandle={findHandle}\n"); } catch { }
                 }
             }
             catch (Exception ex)
             {
-                try { System.IO.File.AppendAllText(logPath, $"[SDK_Search] EXCEPTION: {ex.Message}\n"); } catch { }
+                try { System.IO.File.AppendAllText(logPath, $"[Search_FindFile] EXCEPTION: {ex.Message}\n"); } catch { }
             }
+
+            // Tier 2: Fallback to NET_SDK_FindEvent if FindFile returned 0 segments
+            if (files.Count == 0)
+            {
+                try { System.IO.File.AppendAllText(logPath, $"[SDK_Search] FindFile yielded 0 results. Executing Fallback Tier 2: NET_SDK_FindEvent...\n"); } catch { }
+                uint dwRecType = 0xFFFFFFFF;
+                try
+                {
+                    long eventHandle;
+                    lock (_sdkLock) { eventHandle = DevSdkHelper.NET_SDK_FindEvent(device.SdkSessionId, channel, dwRecType, ref startTime, ref stopTime); }
+
+                    if (eventHandle > 0)
+                    {
+                        try
+                        {
+                            var findData = new NET_SDK_REC_EVENT();
+                            int rawCount = 0;
+                            while (true)
+                            {
+                                int ret;
+                                lock (_sdkLock) { ret = DevSdkHelper.NET_SDK_FindNextEvent(eventHandle, ref findData); }
+
+                                if (ret == (int)NET_SDK_ERROR.NET_SDK_FILE_SUCCESS || ret == (int)NET_SDK_ERROR.NET_SDK_SUCCESS)
+                                {
+                                    rawCount++;
+                                    if (findData.dwChannel != (uint)channel) continue;
+
+                                    files.Add(new RecordFile
+                                    {
+                                        Channel = (int)findData.dwChannel,
+                                        StartTime = findData.startTime.ToDateTime(),
+                                        EndTime = findData.stopTime.ToDateTime(),
+                                        RecordType = findData.dwRecType
+                                    });
+                                }
+                                else
+                                {
+                                    break;
+                                }
+                            }
+                            try { System.IO.File.AppendAllText(logPath, $"[Search_FindEvent] END. Found {files.Count} events (raw: {rawCount})\n"); } catch { }
+                        }
+                        finally
+                        {
+                            lock (_sdkLock) { DevSdkHelper.NET_SDK_FindEventClose(eventHandle); }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    try { System.IO.File.AppendAllText(logPath, $"[Search_FindEvent] EXCEPTION: {ex.Message}\n"); } catch { }
+                }
+            }
+
             return files;
         }
 
@@ -145,9 +190,9 @@ namespace Vms.SdkAdapter.Services
                 {
                     lock (_handleLock) { _pinnedHandles[playHandle] = (hChannels, hHwnds); }
 
-                    // Mute audio synchronously — no background race
-                    var buf = new int[1];
-                    lock (_sdkLock) { DevSdkHelper.NET_SDK_PlayBackControl(playHandle, 8, 0, buf); }
+                    // Mute on start — STOPAUDIO (cmd 8) confirmed to work for HWND-based playback.
+                    var initBuf = new int[1];
+                    lock (_sdkLock) { DevSdkHelper.NET_SDK_PlayBackControl(playHandle, 8, 0, initBuf); }
 
                     return playHandle.ToString();
                 }
@@ -167,8 +212,8 @@ namespace Vms.SdkAdapter.Services
             {
                 lock (_sdkLock)
                 {
-                    var buf = new int[1];
-                    DevSdkHelper.NET_SDK_PlayBackControl(handle, 8, 0, buf); // mute first
+                    var stopBuf = new int[1];
+                    DevSdkHelper.NET_SDK_PlayBackControl(handle, 8, 0, stopBuf); // mute before stop
                     DevSdkHelper.NET_SDK_StopPlayBack(handle);
                 }
 
@@ -207,12 +252,20 @@ namespace Vms.SdkAdapter.Services
                 {
                     if (enable)
                     {
-                        DevSdkHelper.NET_SDK_PlayBackControl(handle, 7, 0, buf);
-                        DevSdkHelper.NET_SDK_PlayBackControl(handle, 9, 0xFFFF, buf);
+                        // CRITICAL: call NET_SDK_CloseSound() BEFORE cmd 7 (STARTAUDIO).
+                        // The SDK uses an exclusive audio-bus model: only one handle can own
+                        // the sound card at a time.  If a live handle currently owns it
+                        // (via NET_SDK_OpenSound), cmd 7 activates the session-level audio
+                        // bus and live audio bleeds through.  CloseSound() atomically
+                        // releases the live handle's exclusive hold BEFORE playback takes
+                        // it — zero race window, zero bleed.
+                        DevSdkHelper.NET_SDK_CloseSound();
+                        DevSdkHelper.NET_SDK_PlayBackControl(handle, 7, 0, buf);      // STARTAUDIO — now exclusive to this playback handle
+                        DevSdkHelper.NET_SDK_PlayBackControl(handle, 9, 0xFFFF, buf); // AUDIOVOLUME — full volume
                     }
                     else
                     {
-                        DevSdkHelper.NET_SDK_PlayBackControl(handle, 8, 0, buf);
+                        DevSdkHelper.NET_SDK_PlayBackControl(handle, 8, 0, buf); // STOPAUDIO
                     }
                 }
             }

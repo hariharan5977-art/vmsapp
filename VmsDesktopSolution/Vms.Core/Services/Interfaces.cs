@@ -30,6 +30,12 @@ namespace Vms.Core.Services
         bool CaptureSnapshot(string sessionKey, string filePath);
         bool StartTalk(DeviceInfo device, int channelIndex);
         void StopTalk(DeviceInfo device);
+        /// <summary>
+        /// Force-mutes ALL active live stream sessions.
+        /// Call this after enabling playback audio to prevent SDK-level audio bleed
+        /// caused by NET_SDK_PlayBackControl OPEN_SOUND (cmd 7) sharing the audio bus.
+        /// </summary>
+        void MuteAllLiveSessions();
     }
 
     public interface IPlaybackService

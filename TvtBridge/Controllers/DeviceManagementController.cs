@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using TvtBridge.Models;
 using TvtBridge.Services;
+using TvtBridge.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using System.Collections.Generic;
 
 namespace TvtBridge.Controllers
@@ -12,18 +14,36 @@ namespace TvtBridge.Controllers
         private readonly IDeviceManager _deviceManager;
         private readonly ITvtDeviceService _deviceService;
         private readonly ILogger<DeviceManagementController> _logger;
+        private readonly IHubContext<EventHub> _hubContext;
 
-        public DeviceManagementController(IDeviceManager deviceManager, ITvtDeviceService deviceService, ILogger<DeviceManagementController> logger)
+        public DeviceManagementController(IDeviceManager deviceManager, ITvtDeviceService deviceService, ILogger<DeviceManagementController> logger, IHubContext<EventHub> hubContext)
         {
             _deviceManager = deviceManager;
             _deviceService = deviceService;
             _logger = logger;
+            _hubContext = hubContext;
         }
 
         [HttpGet("list")]
         public ActionResult<IEnumerable<SavedDevice>> List([FromQuery] string? ownerId = null)
         {
-            return Ok(_deviceManager.GetAll(ownerId));
+            var devices = _deviceManager.GetAll(ownerId);
+            // Proactively trigger background sync for all returned devices to ensure live channel lists are dynamically refreshed on application start, reload, refresh, and sync
+            foreach (var dev in devices)
+            {
+                if (!string.IsNullOrEmpty(dev.Id))
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try {
+                            await _deviceService.SyncDeviceNameAndChannelsAsync(dev.Id);
+                        } catch (Exception ex) {
+                            _logger.LogWarning($"[ProactiveSync] Failed for {dev.Name}: {ex.Message}");
+                        }
+                    });
+                }
+            }
+            return Ok(devices);
         }
 
         [HttpPost("add")]
@@ -123,14 +143,23 @@ namespace TvtBridge.Controllers
 
             if (input["channels"] != null) existing.Channels = input["channels"]!.GetValue<int>();
             if (input["type"] != null) existing.Type = input["type"]!.GetValue<string>();
-            
-            // Map channelsList if provided in the update body (e.g. from a manual UI edit or previous state)
+
+            // Map channelsList if provided in the update body
             if (input["channelsList"] != null && input["channelsList"] is System.Text.Json.Nodes.JsonArray chanArray)
             {
                 try {
                     var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                     existing.ChannelsList = System.Text.Json.JsonSerializer.Deserialize<List<ChannelInfo>>(chanArray.ToJsonString(), options);
                 } catch (Exception ex) { _logger.LogWarning($"[UpdateDev] Failed to parse channelsList: {ex.Message}"); }
+            }
+
+            // Map whitelistedChannelIndices if provided
+            if (input["whitelistedChannelIndices"] != null && input["whitelistedChannelIndices"] is System.Text.Json.Nodes.JsonArray whitelistArray)
+            {
+                try {
+                    var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                    existing.WhitelistedChannelIndices = System.Text.Json.JsonSerializer.Deserialize<List<int>>(whitelistArray.ToJsonString(), options) ?? new List<int>();
+                } catch (Exception ex) { _logger.LogWarning($"[UpdateDev] Failed to parse whitelistedChannelIndices: {ex.Message}"); }
             }
 
             _logger.LogInformation($"[UpdateDev] Saving to database: {existing.Name} ({existing.IpAddress}) [Sync Triggered]");
@@ -175,6 +204,11 @@ namespace TvtBridge.Controllers
                 return BadRequest("DeviceId and Status are required");
 
             _deviceManager.UpdateStatus(request.DeviceId, request.Status);
+
+            // BROADCAST TO SIGNALR CLIENTS
+            _ = _hubContext.Clients.Group("status_updates").SendAsync("DeviceStatusChange", new { DeviceId = request.DeviceId, Status = request.Status });
+            _ = _hubContext.Clients.Group($"device_{request.DeviceId}").SendAsync("DeviceStatusChange", new { DeviceId = request.DeviceId, Status = request.Status });
+
             return Ok();
         }
 

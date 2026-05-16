@@ -24,20 +24,24 @@ namespace Vms.Desktop.Views
             {
                 if (element.DataContext is ChannelNodeViewModel channel)
                 {
-                    DragDrop.DoDragDrop(element, channel, DragDropEffects.Link);
+                    if (channel.IsOnline)
+                        DragDrop.DoDragDrop(element, channel, DragDropEffects.Link);
                 }
                 else if (element.DataContext is DeviceNodeViewModel devNode && devNode.Type == "camera" && devNode.ParentDevice != null)
                 {
-                    var fakeChannel = new ChannelNodeViewModel 
+                    if (devNode.IsOnline)
                     {
-                        Name = devNode.Name,
-                        DeviceId = devNode.ParentDevice.Id,
-                        ChannelIndex = 0,
-                        Id = $"{devNode.ParentDevice.Id}_fake_0",
-                        IsOnline = devNode.IsOnline,
-                        ParentDevice = devNode.ParentDevice
-                    };
-                    DragDrop.DoDragDrop(element, fakeChannel, DragDropEffects.Link);
+                        var fakeChannel = new ChannelNodeViewModel 
+                        {
+                            Name = devNode.Name,
+                            DeviceId = devNode.ParentDevice.Id,
+                            ChannelIndex = 0,
+                            Id = $"{devNode.ParentDevice.Id}_fake_0",
+                            IsOnline = devNode.IsOnline,
+                            ParentDevice = devNode.ParentDevice
+                        };
+                        DragDrop.DoDragDrop(element, fakeChannel, DragDropEffects.Link);
+                    }
                 }
             }
         }
@@ -73,28 +77,14 @@ namespace Vms.Desktop.Views
         {
             if (DataContext is LiveViewModel vm)
             {
-                ChannelNodeViewModel? channel = null;
-
                 if (DevicesTreeView.SelectedItem is ChannelNodeViewModel ch)
                 {
-                    channel = ch;
+                    if (ch.IsOnline) vm.PlayChannelCommand.Execute(ch);
                 }
-                else if (DevicesTreeView.SelectedItem is DeviceNodeViewModel devNode && devNode.Type == "camera" && devNode.ParentDevice != null)
+                else if (DevicesTreeView.SelectedItem is DeviceNodeViewModel devNode)
                 {
-                    channel = new ChannelNodeViewModel 
-                    {
-                        Name = devNode.Name,
-                        DeviceId = devNode.ParentDevice.Id,
-                        ChannelIndex = 0,
-                        Id = $"{devNode.ParentDevice.Id}_fake_0",
-                        IsOnline = devNode.IsOnline,
-                        ParentDevice = devNode.ParentDevice
-                    };
-                }
-
-                if (channel != null)
-                {
-                    vm.PlayChannelCommand.Execute(channel);
+                    // USER REQUEST: Click on NVR device name twice should start all channels
+                    vm.PlayDeviceChannelsCommand.Execute(devNode);
                 }
             }
         }

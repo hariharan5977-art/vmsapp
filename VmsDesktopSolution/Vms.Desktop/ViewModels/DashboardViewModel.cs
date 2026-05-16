@@ -48,6 +48,7 @@ namespace Vms.Desktop.ViewModels
 
         public ObservableCollection<DeviceNodeViewModel> Devices { get; }
         public ObservableCollection<RecentEventViewModel> RecentEvents { get; }
+        public ObservableCollection<NvrStorageViewModel> NvrStorages { get; } = new();
 
         public DashboardViewModel(ObservableCollection<DeviceNodeViewModel> devices)
         {
@@ -154,6 +155,8 @@ namespace Vms.Desktop.ViewModels
                 long totalFree = 0;
                 bool foundNvr = false;
 
+                var tempStorages = new List<NvrStorageViewModel>();
+
                 foreach (var devNode in Devices.ToList())
                 {
                     if (devNode.IsOnline && (devNode.Type?.ToLower().Contains("nvr") == true || devNode.Name?.ToLower().Contains("nvr") == true))
@@ -180,9 +183,56 @@ namespace Vms.Desktop.ViewModels
                             double gb_total = storage.TotalCapacityBytes / (1024.0 * 1024 * 1024);
                             devNode.StorageText = $"{gb_used:F1} / {gb_total:F0} GB";
                             devNode.HasStorageData = true;
+
+                            // Create separate NVR item
+                            double capBytes = storage.TotalCapacityBytes;
+                            double freeBytes = storage.FreeSpaceBytes;
+                            double usedBytes = capBytes - freeBytes;
+                            double pct = storage.UsedPercentage;
+
+                            string usageStr;
+                            if (capBytes >= (1024L * 1024 * 1024 * 1024))
+                            {
+                                double totalTb = capBytes / (1024.0 * 1024.0 * 1024.0 * 1024.0);
+                                double usedTb = usedBytes / (1024.0 * 1024.0 * 1024.0 * 1024.0);
+                                usageStr = $"{usedTb:F1} TB / {totalTb:F1} TB ({pct:F0}%)";
+                            }
+                            else
+                            {
+                                double totalGb = capBytes / (1024.0 * 1024.0 * 1024.0);
+                                double usedGb = usedBytes / (1024.0 * 1024.0 * 1024.0);
+                                usageStr = $"{usedGb:F1} GB / {totalGb:F1} GB ({pct:F0}%)";
+                            }
+
+                            string col = pct < 80 ? "#10B981" : (pct < 95 ? "#F59E0B" : "#EF4444");
+
+                            tempStorages.Add(new NvrStorageViewModel
+                            {
+                                NvrName = string.IsNullOrWhiteSpace(devNode.Name) ? "NVR Device" : devNode.Name,
+                                StorageUsage = usageStr,
+                                StoragePercentage = pct,
+                                StorageColor = col
+                            });
                         }
                     }
                 }
+
+                global::System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                {
+                    NvrStorages.Clear();
+                    if (tempStorages.Count > 0)
+                    {
+                        foreach (var item in tempStorages) NvrStorages.Add(item);
+                    }
+                    else if (foundNvr)
+                    {
+                        NvrStorages.Add(new NvrStorageViewModel { NvrName = "Synchronizing NVRs...", StorageUsage = "Synchronizing Data...", StoragePercentage = 0, StorageColor = "#3B82F6" });
+                    }
+                    else
+                    {
+                        NvrStorages.Add(new NvrStorageViewModel { NvrName = "No Disk Data", StorageUsage = "No NVR Disks Available", StoragePercentage = 0, StorageColor = "#64748B" });
+                    }
+                });
 
                 if (totalCap > 0)
                 {
@@ -240,6 +290,10 @@ namespace Vms.Desktop.ViewModels
             TodayEvents = 24;
             StorageUsage = "1.2 TB / 4.0 TB";
             StoragePercentage = 30;
+
+            NvrStorages.Clear();
+            NvrStorages.Add(new NvrStorageViewModel { NvrName = "Main NVR (HQ)", StorageUsage = "1.2 TB / 2.0 TB (60%)", StoragePercentage = 60, StorageColor = "#10B981" });
+            NvrStorages.Add(new NvrStorageViewModel { NvrName = "Backup NVR (East)", StorageUsage = "1.8 TB / 2.0 TB (90%)", StoragePercentage = 90, StorageColor = "#F59E0B" });
         }
 
         [RelayCommand]
@@ -263,25 +317,24 @@ namespace Vms.Desktop.ViewModels
                 }
                 else if (bridgeDevices.Count > 0)
                 {
-                    TotalDevices = bridgeDevices.Count;
-                    TotalNvrs = bridgeDevices.Count(d => 
-                        (d.Type?.ToLower() == "nvr") || 
-                        (d.Channels > 1) ||
-                        (d.Name?.ToLower().Contains("nvr") == true));
-                        
-                    TotalCameras = TotalDevices - TotalNvrs;
-                        
-                    OnlineDevices = bridgeDevices.Count(d => d.Status?.ToLower() == "online");
-                    OfflineDevices = TotalDevices - OnlineDevices;
-
-                    // Update storage/status back to nodes
+                    // Update storage back to nodes without overriding active client-side reachability states
                     foreach (var bDev in bridgeDevices) {
                         var existing = Devices.FirstOrDefault(d => d.Id == bDev.Id);
                         if (existing != null && existing.ParentDevice != null) {
                             existing.ParentDevice.Storage = bDev.Storage;
-                            if (bDev.Status?.ToLower() == "online") existing.IsOnline = true;
+                            // Only trust server online cache if the device is in its initial unprobed state
+                            if (bDev.Status?.ToLower() == "online" && existing.ParentDevice.SdkSessionId == -2)
+                            {
+                                existing.IsOnline = true;
+                            }
                         }
                     }
+
+                    // Compute accurate reachability counts directly from the client-managed collection to guarantee UI sync
+                    global::System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                    {
+                        UpdateDashboardStats();
+                    });
                 }
                 _ = UpdateStorageStatsAsync();
             }
@@ -338,5 +391,20 @@ namespace Vms.Desktop.ViewModels
                 return $"{DeviceName} - {ChannelName}";
             }
         }
+    }
+
+    public partial class NvrStorageViewModel : ObservableObject
+    {
+        [ObservableProperty]
+        private string _nvrName = string.Empty;
+
+        [ObservableProperty]
+        private string _storageUsage = string.Empty;
+
+        [ObservableProperty]
+        private double _storagePercentage;
+
+        [ObservableProperty]
+        private string _storageColor = "#10B981";
     }
 }

@@ -91,53 +91,69 @@ namespace TvtBridge.Services
                     if (session != null) userId = (int)session.Handle;
                 }
 
-                if (userId <= 0) return resultFiles;
+                if (userId <= 0)
+                {
+                    _logger.LogWarning($"FindFiles: Unable to resolve valid SDK login handle for SessionId/DeviceId={sessionId}");
+                    return resultFiles;
+                }
+
                 var start = DateTimeToDdTime(startTime);
                 var end = DateTimeToDdTime(endTime);
 
                 _logger.LogInformation($"FindFiles: Searching Ch={channelId} Time={startTime:yyyy-MM-dd HH:mm:ss} - {endTime:yyyy-MM-dd HH:mm:ss}");
+                _logger.LogInformation($"FindFiles: Serialized DD_TIME Start -> Year={start.year} (Absolute={start.year + 1900}), Month={start.month}, Day={start.mday}, Hour={start.hour}, Min={start.minute}, Sec={start.second}, TotalSec={start.nTotalseconds}");
+                _logger.LogInformation($"FindFiles: Serialized DD_TIME End   -> Year={end.year} (Absolute={end.year + 1900}), Month={end.month}, Day={end.mday}, Hour={end.hour}, Min={end.minute}, Sec={end.second}, TotalSec={end.nTotalseconds}");
 
-                long findHandle = DevSdkHelper.NET_SDK_FindFile((int)userId, channelId, ref start, ref end);
-                _logger.LogInformation($"FindFiles: SDK Request sent. Handle={findHandle}. Ch={channelId}");
-
-                if (findHandle <= 0) 
-                {
-                    uint err = DevSdkHelper.NET_SDK_GetLastError();
-                    _logger.LogWarning($"FindFiles: NVR returned 0 files or Error {err} (0x{err:X}) for Ch={channelId}");
-                    return resultFiles;
-                }
-
+                await _sdkLock.WaitAsync();
                 try
                 {
-                    while (true)
-                    {
-                        var recFile = new NET_SDK_REC_FILE();
-                        int ret = DevSdkHelper.NET_SDK_FindNextFile(findHandle, ref recFile);
+                    long findHandle = DevSdkHelper.NET_SDK_FindFile((int)userId, channelId, ref start, ref end);
+                    _logger.LogInformation($"FindFiles: SDK Request sent. Handle={findHandle}. Ch={channelId}");
 
-                        if (ret == (int)NET_SDK_ERROR.NET_SDK_FILE_SUCCESS)
+                    if (findHandle <= 0) 
+                    {
+                        uint err = DevSdkHelper.NET_SDK_GetLastError();
+                        _logger.LogWarning($"FindFiles: NVR returned <= 0 handle. NET_SDK_GetLastError() = {err} (0x{err:X}) for Ch={channelId}, UserId={userId}");
+                        return resultFiles;
+                    }
+
+                    try
+                    {
+                        while (true)
                         {
-                            var st = DdTimeToDateTime(recFile.startTime);
-                            var et = DdTimeToDateTime(recFile.stopTime);
-                            _logger.LogDebug($"FindFiles: Found [{resultFiles.Count}] Start={st:HH:mm:ss} End={et:HH:mm:ss}");
-                            resultFiles.Add(new RecordingFileInfo
+                            var recFile = new NET_SDK_REC_FILE();
+                            int ret = DevSdkHelper.NET_SDK_FindNextFile(findHandle, ref recFile);
+
+                            if (ret == (int)NET_SDK_ERROR.NET_SDK_FILE_SUCCESS)
                             {
-                                FileId = $"{recFile.dwChannel}_{st.Ticks}_{recFile.dwFileIndex}",
-                                ChannelId = (int)recFile.dwChannel,
-                                StartTime = st,
-                                EndTime = et,
-                                RecordingType = RecordingType.All
-                            });
+                                var st = DdTimeToDateTime(recFile.startTime);
+                                var et = DdTimeToDateTime(recFile.stopTime);
+                                _logger.LogDebug($"FindFiles: Found [{resultFiles.Count}] Start={st:HH:mm:ss} End={et:HH:mm:ss}");
+                                resultFiles.Add(new RecordingFileInfo
+                                {
+                                    FileId = $"{recFile.dwChannel}_{st.Ticks}_{recFile.dwFileIndex}",
+                                    ChannelId = (int)recFile.dwChannel,
+                                    StartTime = st,
+                                    EndTime = et,
+                                    RecordingType = RecordingType.All
+                                });
+                            }
+                            else 
+                            {
+                                uint nextErr = DevSdkHelper.NET_SDK_GetLastError();
+                                _logger.LogInformation($"FindFiles: Search finished for Ch={channelId}. FindNextFile ret: {ret}, SDK LastError: {nextErr}. Total files found: {resultFiles.Count}");
+                                break;
+                            }
                         }
-                        else 
-                        {
-                            _logger.LogInformation($"FindFiles: Search finished for Ch={channelId}. Total files found: {resultFiles.Count}");
-                            break;
-                        }
+                    }
+                    finally
+                    {
+                        DevSdkHelper.NET_SDK_FindClose(findHandle);
                     }
                 }
                 finally
                 {
-                    DevSdkHelper.NET_SDK_FindClose(findHandle);
+                    _sdkLock.Release();
                 }
 
                 return resultFiles;

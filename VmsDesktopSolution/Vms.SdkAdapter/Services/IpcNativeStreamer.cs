@@ -36,24 +36,30 @@ namespace Vms.SdkAdapter.Unified
             set { _isMuted = value; Log($"[IsMuted] Changed to {value}"); }
         }
 
-        // RTSP paths to probe for different camera brands
-        private static readonly string[] RtspPaths =
-        {
-            "/chID=1&streamType=main&linkType=tcp", // TVT IPC Main
-            "/ch01/0",                              // TVT IPC Alternate
-            "/cam/realmonitor?channel=1&subtype=0", // Dahua
-            "/Streaming/Channels/101",              // Hikvision
-            "/profile1",                            // ONVIF Generic
-            "/profile2",
-            "/h264/ch1/main/av_stream",
-            "/live/ch00_0",
-            "/11",
-            ""
-        };
+        private readonly int _channelIndex;
 
-        public NativeIpcStreamer(DeviceInfo device, IDeviceService deviceService, IntPtr hwnd)
+        // RTSP paths to probe for different camera brands, formatted dynamically
+        private string[] GetRtspPaths(int channelOffset)
+        {
+            return new[]
+            {
+                $"/chID={channelOffset}&streamType=main&linkType=tcp", // TVT Main
+                $"/ch{channelOffset:D2}/0",                              // TVT Alternate
+                $"/cam/realmonitor?channel={channelOffset}&subtype=0", // Dahua
+                $"/Streaming/Channels/{channelOffset}01",              // Hikvision
+                "/profile1",                            // ONVIF Generic
+                "/profile2",
+                $"/h264/ch{channelOffset}/main/av_stream",
+                $"/live/ch{(channelOffset-1):D2}_0",
+                $"/11",
+                ""
+            };
+        }
+
+        public NativeIpcStreamer(DeviceInfo device, int channelIndex, IDeviceService deviceService, IntPtr hwnd)
         {
             _device = device;
+            _channelIndex = channelIndex;
             _deviceService = deviceService;
             _hwnd = hwnd;
         }
@@ -96,7 +102,8 @@ namespace Vms.SdkAdapter.Unified
                     {
                         if (!_isRunning) return;
 
-                        foreach (var path in RtspPaths)
+                        var rtspPaths = GetRtspPaths(_channelIndex + 1);
+                        foreach (var path in rtspPaths)
                         {
                             if (!_isRunning) return;
 
@@ -192,8 +199,10 @@ namespace Vms.SdkAdapter.Unified
                 int h = rect.Bottom - rect.Top;
                 if (w <= 0 || h <= 0) return;
 
+#pragma warning disable CA1416
                 using var g = System.Drawing.Graphics.FromHwnd(_hwnd);
                 g.DrawImage(bmp, 0, 0, w, h);
+#pragma warning restore CA1416
             }
             catch { /* Swallow render errors to keep loop alive */ }
         }

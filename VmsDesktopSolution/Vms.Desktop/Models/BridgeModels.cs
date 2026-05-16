@@ -32,4 +32,43 @@ namespace Vms.Desktop.Models
         [JsonPropertyName("data")]
         public T? Data { get; set; }
     }
+
+    public class BridgeDeviceDto
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = "";
+
+        [JsonPropertyName("status")]
+        public string? Status { get; set; }
+
+        [JsonPropertyName("channels")]
+        public int Channels { get; set; }
+
+        [JsonPropertyName("channelsList")]
+        public List<BridgeChannelDto>? ChannelsList { get; set; }
+
+        [JsonPropertyName("ipAddress")]
+        public string IpAddress { get; set; } = "";
+
+        [JsonPropertyName("port")]
+        public int Port { get; set; }
+    }
+
+    public class BridgeChannelDto
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = "";
+
+        [JsonPropertyName("channelIndex")]
+        public int ChannelIndex { get; set; }
+
+        [JsonPropertyName("isOnline")]
+        public bool IsOnline { get; set; }
+    }
 }

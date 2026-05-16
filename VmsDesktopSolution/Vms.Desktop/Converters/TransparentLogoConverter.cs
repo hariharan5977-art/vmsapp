@@ -60,7 +60,7 @@ namespace Vms.Desktop.Converters
                     // Fallback if image fails to process
                 }
             }
-            return null;
+            return DependencyProperty.UnsetValue;
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotImplementedException();

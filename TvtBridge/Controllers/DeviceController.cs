@@ -204,7 +204,7 @@ namespace TvtBridge.Controllers
             if (string.IsNullOrWhiteSpace(request.SerialNumber))
                 return BadRequest(ApiResponse<NatAddResult>.Error("Serial number is required"));
 
-            var result = await _natDeviceService.AddDeviceBySerialAsync(request.SerialNumber, request.Username, request.Password, request.VerificationCode ?? "");
+            var result = await _natDeviceService.AddDeviceBySerialAsync(request.SerialNumber, request.Username, request.Password, request.VerificationCode ?? "", request.OwnerId);
 
             if (!result.Success)
                 return BadRequest(ApiResponse<NatAddResult>.Error(result.Message));
@@ -219,5 +219,6 @@ namespace TvtBridge.Controllers
         public string Username { get; set; } = "admin";
         public string Password { get; set; } = "";
         public string? VerificationCode { get; set; }
+        public string? OwnerId { get; set; }
     }
 }

@@ -21,6 +21,14 @@
 
   <ItemGroup>
     <Resource Include="Resources\Fonts\EurostileExtendedBlack.ttf" />
+    <Resource Include="Resources\app_icon.png" />
+    <Resource Include="Resources\color_on_logo.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Resources\surveillance_gallery_background_1776691419912.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
@@ -47,11 +55,9 @@
     </PropertyGroup>
     <ItemGroup>
       <NativeDlls Include="$(NetSdkPath)\*.dll" />
-      <MissingAssets Include="bin\Debug\net9.0-windows\*.png" />
     </ItemGroup>
     <Copy SourceFiles="@(NativeDlls)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(MissingAssets)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
-    <Message Importance="High" Text="✅ Copied native SDK DLLs and Assets to $(OutDir)" />
+    <Message Importance="High" Text="✅ Copied native SDK DLLs to $(OutDir)" />
   </Target>
 
 </Project>

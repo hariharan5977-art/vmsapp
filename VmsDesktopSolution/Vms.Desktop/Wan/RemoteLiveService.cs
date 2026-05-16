@@ -83,6 +83,15 @@ namespace Vms.Desktop.Wan
         {
         }
 
+        public void MuteAllLiveSessions()
+        {
+            // WAN mode streams are managed by WanLiveStreamer — no SDK handles to mute.
+            foreach (var streamer in _streamers.Values)
+            {
+                try { streamer.Stop(); } catch { }
+            }
+        }
+
         public void PtzControl(DeviceInfo device, int channelIndex, int command, int speed, bool stop)
         {
             // Transparently forward PTZ to ApiService (which handles mode checking)

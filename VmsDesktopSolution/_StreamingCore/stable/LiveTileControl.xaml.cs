@@ -162,22 +162,19 @@ namespace Vms.Desktop.Views
                             LiveIndicator.Visibility = Visibility.Visible;
                             System.Diagnostics.Debug.WriteLine($"[LiveTile] Started! Key={sessionKey} HWND={hwnd}");
 
-                            // SYNC STATUS: If the stream started, the device is definitely ONLINE.
-                            // Update the DeviceNodeViewModel so the sidebar and Device Management reflect reality.
+                            // SYNC STATUS: If the stream started, the device/channel is definitely ONLINE.
+                            channel.IsOnline = true;
                             var liveVm = FindParentLiveViewModel();
                             if (liveVm != null && channel.ParentDevice != null)
                             {
+                                liveVm.UpdatePlayingStates();
                                 var deviceNode = liveVm.Devices.FirstOrDefault(d => d.Id == channel.ParentDevice.Id);
-                                if (deviceNode != null && !deviceNode.IsOnline)
+                                if (deviceNode != null)
                                 {
                                     deviceNode.IsOnline = true;
-                                    // Also clean up the [Offline] tag from the name if present
                                     deviceNode.Name = deviceNode.Name.Replace(" [Offline]", "").Replace(" [Online]", "");
-                                    
-                                    // Update internal state
                                     channel.ParentDevice.Status = "online";
                                     
-                                    // Proactively sync back to Bridge so it stops showing Offline too
                                     Task.Run(async () => {
                                         try {
                                             var api = new Vms.Desktop.Services.ApiService();
@@ -191,6 +188,29 @@ namespace Vms.Desktop.Views
                         {
                             LiveIndicator.Visibility = Visibility.Collapsed;
                             System.Diagnostics.Debug.WriteLine($"[LiveTile] ERROR: Stream failed for {channel.Name}");
+                            
+                            // USER REQUIREMENT: Show Online/Offline only as per video streaming status
+                            channel.IsOnline = false;
+                            var liveVm = FindParentLiveViewModel();
+                            if (liveVm != null && channel.ParentDevice != null)
+                            {
+                                liveVm.UpdatePlayingStates();
+                                var deviceNode = liveVm.Devices.FirstOrDefault(d => d.Id == channel.ParentDevice.Id);
+                                if (deviceNode != null)
+                                {
+                                    deviceNode.IsOnline = false;
+                                    string clean = deviceNode.Name.Replace(" [Offline]", "").Replace(" [Online]", "");
+                                    deviceNode.Name = $"{clean} [Offline]";
+                                    channel.ParentDevice.Status = "offline";
+                                    
+                                    Task.Run(async () => {
+                                        try {
+                                            var api = new Vms.Desktop.Services.ApiService();
+                                            await api.UpdateDeviceStatusAsync(channel.ParentDevice.Id, "offline");
+                                        } catch { }
+                                    });
+                                }
+                            }
                         }
                     }
                     else

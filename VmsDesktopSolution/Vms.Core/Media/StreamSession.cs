@@ -10,7 +10,7 @@ namespace Vms.Core.Media
     {
         public string SessionKey { get; }
         public PacketQueue VideoQueue { get; }
-        public VideoDecoder Decoder { get; private set; }
+        public VideoDecoder? Decoder { get; private set; }
         
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
         private bool _isRunning;

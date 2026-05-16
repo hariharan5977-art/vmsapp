@@ -42,7 +42,17 @@ namespace Vms.Desktop.Views
             _vlcSurface.MouseMove += (s, e) => this.Dispatcher.Invoke(() => HandleWinFormsMouseMove(e));
             _vlcSurface.MouseUp += (s, e) => this.Dispatcher.Invoke(() => HandleWinFormsMouseUp(e));
 
-            _videoPanel.Resize += (s, e) => this.Dispatcher.Invoke(() => UpdateSurfaceBoundsForScale());
+            // Ensure the WinForms control captures mouse wheel events by explicitly taking focus when hovered.
+            // This fixes the fullscreen bug where the WPF window intercepts the scroll wheel.
+            this.MouseEnter += (s, e) => _vlcSurface.Focus();
+
+            _videoPanel.Resize += (s, e) => this.Dispatcher.BeginInvoke(new Action(() => UpdateSurfaceBoundsForScale()), System.Windows.Threading.DispatcherPriority.Render);
+
+            // Enable Double Buffering via Reflection to eliminate tearing during WinFormsHost resizes
+            typeof(System.Windows.Forms.Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                ?.SetValue(_videoPanel, true, null);
+            typeof(System.Windows.Forms.PictureBox).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                ?.SetValue(_vlcSurface, true, null);
 
             DataContextChanged += LiveTileControl_DataContextChanged;
             
@@ -58,6 +68,22 @@ namespace Vms.Desktop.Views
             };
         }
 
+        private void ApplyVmZoomToSurface(LiveTileViewModel vm)
+        {
+            if (_videoPanel.Width <= 0 || _videoPanel.Height <= 0) return;
+            if (vm.ZoomScale <= 1.0)
+            {
+                _vlcSurface.Dock = System.Windows.Forms.DockStyle.Fill;
+                return;
+            }
+            _vlcSurface.Dock = System.Windows.Forms.DockStyle.None;
+            _vlcSurface.Width  = (int)(_videoPanel.Width  * vm.ZoomScale);
+            _vlcSurface.Height = (int)(_videoPanel.Height * vm.ZoomScale);
+            _vlcSurface.Location = new System.Drawing.Point(
+                Math.Min(0, Math.Max(_videoPanel.Width  - _vlcSurface.Width,  vm.ZoomOffsetX)),
+                Math.Min(0, Math.Max(_videoPanel.Height - _vlcSurface.Height, vm.ZoomOffsetY)));
+        }
+
         private void LiveTileControl_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             if (e.OldValue is LiveTileViewModel oldVm)
@@ -66,28 +92,40 @@ namespace Vms.Desktop.Views
             if (e.NewValue is LiveTileViewModel newVm)
             {
                 newVm.PropertyChanged += TileVm_PropertyChanged;
-                // If it already has a channel (e.g. from layout load), start it
+
+                // Restore this tile's own zoom from its ViewModel
+                this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(newVm)),
+                    System.Windows.Threading.DispatcherPriority.Loaded);
+
                 if (newVm.ActiveChannel != null)
-                {
                     StartStream(newVm.ActiveChannel);
-                }
             }
         }
 
         private void TileVm_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(LiveTileViewModel.ActiveChannel))
+            if (e.PropertyName == nameof(LiveTileViewModel.ZoomScale))
             {
                 if (DataContext is LiveTileViewModel tileVm)
                 {
+                    this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(tileVm)),
+                        System.Windows.Threading.DispatcherPriority.Render);
+                }
+            }
+            else if (e.PropertyName == nameof(LiveTileViewModel.ActiveChannel))
+            {
+                if (DataContext is LiveTileViewModel tileVm)
+                {
+                    // Reset this tile's own zoom when the channel changes
+                    tileVm.ResetZoom();
+                    // Re-apply (resets surface to fill)
+                    this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(tileVm)),
+                        System.Windows.Threading.DispatcherPriority.Loaded);
+
                     if (tileVm.ActiveChannel != null)
-                    {
                         StartStream(tileVm.ActiveChannel);
-                    }
                     else
-                    {
                         StopExistingStream(tileVm);
-                    }
                 }
             }
         }
@@ -99,7 +137,6 @@ namespace Vms.Desktop.Views
                 global::Vms.Desktop.ServiceLocator.LiveService.RequestStopLive(tileVm.SessionKey);
                 tileVm.SessionKey = string.Empty;
             }
-            LiveIndicator.Visibility = Visibility.Collapsed;
         }
 
         public void StartStream(ChannelNodeViewModel channel)
@@ -112,7 +149,6 @@ namespace Vms.Desktop.Views
             tileVm.ActiveChannel = channel;
             tileVm.Title = channel.Name;
             tileVm.SessionKey = string.Empty;
-            LiveIndicator.Visibility = Visibility.Collapsed;
 
             // Force handle creation with real dimensions — MUST happen on UI thread
             if (!_vlcSurface.IsHandleCreated)
@@ -159,38 +195,40 @@ namespace Vms.Desktop.Views
                         vm.SessionKey = sessionKey;
                         if (!string.IsNullOrEmpty(sessionKey))
                         {
-                            LiveIndicator.Visibility = Visibility.Visible;
                             System.Diagnostics.Debug.WriteLine($"[LiveTile] Started! Key={sessionKey} HWND={hwnd}");
 
-                            // SYNC STATUS: If the stream started, the device is definitely ONLINE.
-                            // Update the DeviceNodeViewModel so the sidebar and Device Management reflect reality.
+                            // SYNC STATUS: If the stream started, the device/channel is definitely ONLINE.
+                            channel.IsOnline = true;
                             var liveVm = FindParentLiveViewModel();
-                            if (liveVm != null && channel.ParentDevice != null)
+                            if (liveVm != null)
                             {
-                                var deviceNode = liveVm.Devices.FirstOrDefault(d => d.Id == channel.ParentDevice.Id);
-                                if (deviceNode != null && !deviceNode.IsOnline)
+                                liveVm.UpdatePlayingStates();
+                                if (channel.ParentDevice != null)
                                 {
-                                    deviceNode.IsOnline = true;
-                                    // Also clean up the [Offline] tag from the name if present
-                                    deviceNode.Name = deviceNode.Name.Replace(" [Offline]", "").Replace(" [Online]", "");
-                                    
-                                    // Update internal state
-                                    channel.ParentDevice.Status = "online";
-                                    
-                                    // Proactively sync back to Bridge so it stops showing Offline too
-                                    Task.Run(async () => {
-                                        try {
-                                            var api = ServiceLocator.ApiService ?? new Vms.Desktop.Services.ApiService();
-                                            await api.UpdateDeviceStatusAsync(channel.ParentDevice.Id, "online");
-                                        } catch { }
-                                    });
+                                    var deviceNode = liveVm.Devices.FirstOrDefault(d => d.Id == channel.ParentDevice.Id);
+                                    if (deviceNode != null)
+                                    {
+                                        deviceNode.IsOnline = true;
+                                        deviceNode.Name = deviceNode.Name.Replace(" [Offline]", "").Replace(" [Online]", "");
+                                        channel.ParentDevice.Status = "online";
+                                        
+                                        Task.Run(async () => {
+                                            try {
+                                                var api = ServiceLocator.ApiService ?? new Vms.Desktop.Services.ApiService();
+                                                await api.UpdateDeviceStatusAsync(channel.ParentDevice.Id, "online");
+                                            } catch { }
+                                        });
+                                    }
                                 }
                             }
                         }
                         else
                         {
-                            LiveIndicator.Visibility = Visibility.Collapsed;
                             System.Diagnostics.Debug.WriteLine($"[LiveTile] ERROR: Stream failed for {channel.Name}");
+                            
+                            // We no longer mark the device/channel as Offline here just because a stream failed.
+                            // The real-time connectivity is managed by SuperVmsMainViewModel's probing logic.
+                            // This prevents "false offline" reports when a camera is reachable but a stream limit is hit.
                         }
                     }
                     else
@@ -242,7 +280,6 @@ namespace Vms.Desktop.Views
             return (parent as ItemsControl)?.DataContext as LiveViewModel;
         }
 
-        private double _currentScale = 1.0;
         private double _zoomFactor = 1.15;
         private bool _isWinFormsDragging = false;
         private System.Drawing.Point _dragStartScreenPos;
@@ -257,96 +294,83 @@ namespace Vms.Desktop.Views
             var liveVm = FindParentLiveViewModel();
             if (liveVm != null && tileVm.IsSelected)
             {
-                // Trigger optical PTZ zoom alongside the visual zoom
                 if (delta > 0) liveVm.PtzCommand("ZOOM_IN");
                 else liveVm.PtzCommand("ZOOM_OUT");
-                
                 Task.Delay(400).ContinueWith(_ => this.Dispatcher.Invoke(() => liveVm.PtzStop()));
             }
 
-            // Visual Digital Zoom via WinForms scaling
-            double oldScale = _currentScale;
-            if (delta > 0) _currentScale *= _zoomFactor;
-            else _currentScale /= _zoomFactor;
+            // --- Digital zoom: read/write zoom state from the ViewModel ---
+            double oldScale = tileVm.ZoomScale;
+            double newScale = oldScale;
+            if (delta > 0) newScale *= _zoomFactor;
+            else           newScale /= _zoomFactor;
+            newScale = Math.Max(1.0, Math.Min(newScale, 10.0));
 
-            _currentScale = Math.Max(1.0, Math.Min(_currentScale, 10.0));
+            // Assign exactly once to avoid triggering PropertyChanged multiple times
+            tileVm.ZoomScale = newScale;
 
-            if (_currentScale == 1.0)
+            if (tileVm.ZoomScale == 1.0)
             {
-                _vlcSurface.Size = _videoPanel.Size;
-                _vlcSurface.Location = new System.Drawing.Point(0, 0);
+                tileVm.ZoomOffsetX = 0;
+                tileVm.ZoomOffsetY = 0;
+                _vlcSurface.Dock = System.Windows.Forms.DockStyle.Fill;
                 return;
             }
 
-            if (oldScale != _currentScale)
+            if (oldScale != tileVm.ZoomScale)
             {
-                // The mouse location is relative to _vlcSurface.
+                // location is relative to _vlcSurface
                 double panelX = _vlcSurface.Left + location.X;
-                double panelY = _vlcSurface.Top + location.Y;
+                double panelY = _vlcSurface.Top  + location.Y;
 
                 double relX = (double)location.X / _vlcSurface.Width;
                 double relY = (double)location.Y / _vlcSurface.Height;
 
-                _vlcSurface.Width = (int)(_videoPanel.Width * _currentScale);
-                _vlcSurface.Height = (int)(_videoPanel.Height * _currentScale);
+                _vlcSurface.Dock = System.Windows.Forms.DockStyle.None;
+                _vlcSurface.Width  = (int)(_videoPanel.Width  * tileVm.ZoomScale);
+                _vlcSurface.Height = (int)(_videoPanel.Height * tileVm.ZoomScale);
 
-                double newSurfX = _vlcSurface.Width * relX;
-                double newSurfY = _vlcSurface.Height * relY;
+                int newLeft = (int)(panelX - _vlcSurface.Width  * relX);
+                int newTop  = (int)(panelY - _vlcSurface.Height * relY);
 
-                int newLeft = (int)(panelX - newSurfX);
-                int newTop = (int)(panelY - newSurfY);
+                // Constrain and save back to VM
+                newLeft = Math.Min(0, Math.Max(_videoPanel.Width  - _vlcSurface.Width,  newLeft));
+                newTop  = Math.Min(0, Math.Max(_videoPanel.Height - _vlcSurface.Height, newTop));
+                tileVm.ZoomOffsetX = newLeft;
+                tileVm.ZoomOffsetY = newTop;
 
-                SetSurfaceLocationConstrained(newLeft, newTop);
+                _vlcSurface.Location = new System.Drawing.Point(newLeft, newTop);
             }
         }
 
         private void SetSurfaceLocationConstrained(int left, int top)
         {
-            if (_currentScale <= 1.0)
+            if (DataContext is not LiveTileViewModel tileVm || tileVm.ZoomScale <= 1.0)
             {
                 _vlcSurface.Location = new System.Drawing.Point(0, 0);
                 return;
             }
 
-            int minLeft = _videoPanel.Width - _vlcSurface.Width;
-            int minTop = _videoPanel.Height - _vlcSurface.Height;
+            left = Math.Min(0, Math.Max(_videoPanel.Width  - _vlcSurface.Width,  left));
+            top  = Math.Min(0, Math.Max(_videoPanel.Height - _vlcSurface.Height, top));
 
-            left = Math.Min(0, Math.Max(minLeft, left));
-            top = Math.Min(0, Math.Max(minTop, top));
-
+            tileVm.ZoomOffsetX = left;
+            tileVm.ZoomOffsetY = top;
             _vlcSurface.Location = new System.Drawing.Point(left, top);
         }
 
         private void UpdateSurfaceBoundsForScale()
         {
-            if (_currentScale <= 1.0)
-            {
-                _vlcSurface.Size = _videoPanel.Size;
-                _vlcSurface.Location = new System.Drawing.Point(0, 0);
-                return;
-            }
-
-            // Keep the center of the surface at the center of the panel
-            double centerX = _vlcSurface.Left + _vlcSurface.Width / 2.0;
-            double centerY = _vlcSurface.Top + _vlcSurface.Height / 2.0;
-
-            double relCenterX = centerX / _videoPanel.Width;
-            double relCenterY = centerY / _videoPanel.Height;
-
-            _vlcSurface.Width = (int)(_videoPanel.Width * _currentScale);
-            _vlcSurface.Height = (int)(_videoPanel.Height * _currentScale);
-
-            int newLeft = (int)(_videoPanel.Width / 2.0 - _vlcSurface.Width / 2.0);
-            int newTop = (int)(_videoPanel.Height / 2.0 - _vlcSurface.Height / 2.0);
-            
-            SetSurfaceLocationConstrained(newLeft, newTop);
+            if (DataContext is not LiveTileViewModel tileVm) return;
+            ApplyVmZoomToSurface(tileVm);
         }
 
         private void HandleWinFormsMouseDown(System.Windows.Forms.MouseEventArgs e)
         {
             if (e.Button == System.Windows.Forms.MouseButtons.Left) SelectTile();
 
-            if (e.Button == System.Windows.Forms.MouseButtons.Middle || (e.Button == System.Windows.Forms.MouseButtons.Left && _currentScale > 1.0))
+            var zoomScale = (DataContext is LiveTileViewModel vm) ? vm.ZoomScale : 1.0;
+            if (e.Button == System.Windows.Forms.MouseButtons.Middle || (e.Button == System.Windows.Forms.MouseButtons.Left && zoomScale > 1.0))
             {
                 _isWinFormsDragging = true;
                 _dragStartScreenPos = System.Windows.Forms.Control.MousePosition;
@@ -357,7 +381,8 @@ namespace Vms.Desktop.Views
 
         private void HandleWinFormsMouseMove(System.Windows.Forms.MouseEventArgs e)
         {
-            if (_isWinFormsDragging && _currentScale > 1.0)
+            var zoomScale = (DataContext is LiveTileViewModel tvmMove) ? tvmMove.ZoomScale : 1.0;
+            if (_isWinFormsDragging && zoomScale > 1.0)
             {
                 System.Drawing.Point currentScreenPos = System.Windows.Forms.Control.MousePosition;
                 int deltaX = currentScreenPos.X - _dragStartScreenPos.X;

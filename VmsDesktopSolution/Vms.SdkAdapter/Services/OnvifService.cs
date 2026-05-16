@@ -1,19 +1,15 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
-using System;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Vms.Core.Models;
 using Vms.Core.Services;
-using System.IO;
-using System.Linq;
-using System.Collections.Concurrent;
-using System.Text.RegularExpressions;
-using System.Threading;
-using System.Collections.Generic;
 
 namespace Vms.SdkAdapter.Services
 {
@@ -23,7 +19,7 @@ namespace Vms.SdkAdapter.Services
         private static void LogToFile(string msg) {
             try { File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ptz_status.log"), $"[{DateTime.Now:HH:mm:ss}] {msg}\n"); } catch {}
         }
-        private static readonly ConcurrentDictionary<string, (string url, string token, string user, string pwd)> _resolvedPTZ = new();
+        private static readonly ConcurrentDictionary<string, (string? url, string? token, string? user, string? pwd)> _resolvedPTZ = new();
         private static readonly ConcurrentDictionary<string, byte[]> _xmlCache = new();
 
         static GenericOnvifService()
@@ -34,8 +30,10 @@ namespace Vms.SdkAdapter.Services
                 AllowAutoRedirect = false 
             };
             _httpClient = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+#pragma warning disable SYSLIB0014
             System.Net.ServicePointManager.DefaultConnectionLimit = 64;
             System.Net.ServicePointManager.Expect100Continue = false;
+#pragma warning restore SYSLIB0014
         }
 
         public async Task<bool> PtzControlAsync(DeviceInfo device, int channelIndex, string command, int speed, bool stop)
@@ -57,9 +55,9 @@ namespace Vms.SdkAdapter.Services
             }
 
             string requestKey = $"{cacheKey}_{command}_{speed}_{stop}";
-            if (!_xmlCache.TryGetValue(requestKey, out byte[] xmlBytes))
+            if (!_xmlCache.TryGetValue(requestKey, out byte[]? xmlBytes) || xmlBytes == null)
             {
-                string soap = BuildPtzSoapRequest(cache.user, cache.pwd, command, speed, stop, cache.token);
+                string soap = BuildPtzSoapRequest(cache.user ?? "", cache.pwd ?? "", command, speed, stop, cache.token ?? "");
                 xmlBytes = Encoding.UTF8.GetBytes(soap);
                 _xmlCache.TryAdd(requestKey, xmlBytes);
             }
@@ -102,7 +100,7 @@ namespace Vms.SdkAdapter.Services
                 cache = result;
             }
 
-            string soap = BuildPresetSoapRequest(cache.user, cache.pwd, command, presetIndex, cache.token);
+            string soap = BuildPresetSoapRequest(cache.user ?? "", cache.pwd ?? "", command, presetIndex, cache.token ?? "");
             byte[] xmlBytes = Encoding.UTF8.GetBytes(soap);
 
             try
@@ -121,7 +119,7 @@ namespace Vms.SdkAdapter.Services
             }
         }
 
-        private async Task<(string url, string token, string user, string pwd)> DiscoverDeviceAsync(DeviceInfo device)
+        private async Task<(string? url, string? token, string? user, string? pwd)> DiscoverDeviceAsync(DeviceInfo device)
         {
             // PROBING STRATEGY: Try known first, then common ONVIF ports
             var ports = new[] { device.Port, 80, 8000, 8899, 8080, 9008 }.Where(p => p > 0).Distinct().ToList();
@@ -149,7 +147,7 @@ namespace Vms.SdkAdapter.Services
                                     absPtz = $"{uri.Scheme}://{uri.Host}:{uri.Port}{caps.ptzUrl}";
                                 }
 
-                                string mediaUrl = caps.mediaUrl;
+                                string mediaUrl = caps.mediaUrl ?? "";
                                 if (!string.IsNullOrEmpty(mediaUrl) && !mediaUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                                 {
                                     var uri = new Uri(devUrl);
@@ -161,7 +159,7 @@ namespace Vms.SdkAdapter.Services
                                 }
 
                                 LogToFile($"[DEBUG] Found PTZ={absPtz}, Media={mediaUrl}. Fetching Token...");
-                                string token = await GetProfileToken(mediaUrl, user, pwd);
+                                string? token = await GetProfileToken(mediaUrl, user, pwd);
                                 if (!string.IsNullOrEmpty(token))
                                 {
                                     LogToFile($"[FOUND] {device.IpAddress} (Port={p}) -> PTZ: {absPtz}, Token: {token}");
@@ -177,7 +175,7 @@ namespace Vms.SdkAdapter.Services
             return (null, null, null, null);
         }
 
-        private async Task<(string ptzUrl, string mediaUrl)> GetPtzMetadata(string devUrl, string user, string pwd)
+        private async Task<(string? ptzUrl, string? mediaUrl)> GetPtzMetadata(string devUrl, string user, string pwd)
         {
             try
             {

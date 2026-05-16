@@ -1,11 +1,8 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+using System.Windows.Controls;
+using System.Windows;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -36,7 +33,7 @@ namespace Vms.Desktop.Media
 
         private void InitializeD3D(IntPtr hwnd)
         {
-            D3D11.D3D11CreateDevice(null!, DriverType.Hardware, DeviceCreationFlags.None, null, out _device, out _context);
+            D3D11.D3D11CreateDevice(null!, DriverType.Hardware, DeviceCreationFlags.None, null!, out _device, out _context);
 
             if (_device == null) return;
 

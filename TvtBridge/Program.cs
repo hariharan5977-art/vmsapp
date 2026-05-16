@@ -68,6 +68,9 @@ builder.Services.AddTransient<INativePlayerCore, NativePlayerCore>();
 // Add controllers
 builder.Services.AddControllers();
 
+// Add SignalR
+builder.Services.AddSignalR();
+
 // Add Swagger/OpenAPI
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -131,6 +134,9 @@ app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok", time = DateTime.UtcNow }));
 
 app.MapControllers();
+
+// Add Event Hub
+app.MapHub<TvtBridge.Hubs.EventHub>("/hubs/events");
 
 // Initialize Native Decoding Engine
 _ = Task.Run(() => {

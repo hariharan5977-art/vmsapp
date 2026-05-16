@@ -38,6 +38,12 @@ namespace Vms.Desktop.ViewModels
         [ObservableProperty]
         private bool _hasStorageData = false;
 
+        [ObservableProperty]
+        private bool _isLivePlaying = false;
+
+        [ObservableProperty]
+        private bool _isPlaybackPlaying = false;
+
         public bool IsMultiChannel => Channels.Count > 1 || (Type != null && Type.ToLower().Contains("nvr"));
 
         public Vms.Core.Models.DeviceInfo? ParentDevice { get; set; }
@@ -63,6 +69,12 @@ namespace Vms.Desktop.ViewModels
 
         [ObservableProperty]
         private bool _isOnline = true;
+
+        [ObservableProperty]
+        private bool _isLivePlaying = false;
+
+        [ObservableProperty]
+        private bool _isPlaybackPlaying = false;
 
         [ObservableProperty]
         private string _id = string.Empty;

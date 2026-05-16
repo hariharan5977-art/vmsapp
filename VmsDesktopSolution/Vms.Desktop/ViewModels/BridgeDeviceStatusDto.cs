@@ -48,5 +48,8 @@ namespace Vms.Desktop.ViewModels
 
         [JsonPropertyName("storage")]
         public Vms.Core.Models.StorageInfo? Storage { get; set; }
+
+        [JsonPropertyName("whitelistedChannelIndices")]
+        public List<int>? WhitelistedChannelIndices { get; set; } = new();
     }
 }

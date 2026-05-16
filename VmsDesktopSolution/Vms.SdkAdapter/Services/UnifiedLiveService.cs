@@ -77,7 +77,7 @@ namespace Vms.SdkAdapter.Unified
             if (device.SdkSessionId == -3)
             {
                 LogToFile($"[StartLive] OpenCV Pipeline: {device.Name}");
-                var pipe = new NativeIpcStreamer(device, _deviceService, hwnd);
+                var pipe = new NativeIpcStreamer(device, channelIndex, _deviceService, hwnd);
                 string key = $"ffmpeg_{Guid.NewGuid():N}";
                 _ffmpegPipelines[key] = pipe;
                 pipe.Start();
@@ -129,7 +129,7 @@ namespace Vms.SdkAdapter.Unified
                     
                     try
                     {
-                        var fallbackPipe = new NativeIpcStreamer(device, _deviceService, hwnd);
+                        var fallbackPipe = new NativeIpcStreamer(device, channelIndex, _deviceService, hwnd);
                         string fallbackKey = $"ffmpeg_{Guid.NewGuid():N}";
                         _ffmpegPipelines[fallbackKey] = fallbackPipe;
                         fallbackPipe.Start();
@@ -215,6 +215,28 @@ namespace Vms.SdkAdapter.Unified
             } catch (Exception ex) { 
                 LogToFile($"[Audio] Error on handle {handle}: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Force-mutes every active live stream session.
+        /// Called by PlaybackViewModel after enabling playback audio to prevent
+        /// SDK audio bus bleed (NET_SDK_PlayBackControl cmd 7 is session-wide).
+        /// </summary>
+        public void MuteAllLiveSessions()
+        {
+            // Mute all SDK (TVT) live handles
+            foreach (var kvp in _handles)
+            {
+                try { DevSdkHelper.NET_SDK_Volume(kvp.Value, 0); } catch { }
+            }
+
+            // Mute all FFmpeg/OpenCV live pipelines
+            foreach (var kvp in _ffmpegPipelines)
+            {
+                try { kvp.Value.IsMuted = true; } catch { }
+            }
+
+            LogToFile("[Audio] MuteAllLiveSessions — all live handles silenced.");
         }
 
         public bool CaptureSnapshot(string sessionKey, string filePath) {

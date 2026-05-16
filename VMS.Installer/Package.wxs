@@ -17,7 +17,7 @@
       <Directory Id="ApplicationProgramsFolder" Name="VMS Tech Suite"/>
     </StandardDirectory>
 
-    <Icon Id="app_icon.ico" SourceFile="d:\project - Copy\VmsDesktopSolution\Vms.Desktop\Resources\app_icon.ico"/>
+    <Icon Id="app_icon.ico" SourceFile="Resources\app_icon.ico"/>
     <Property Id="ARPPRODUCTICON" Value="app_icon.ico" />
 
     <ComponentGroup Directory="INSTALLFOLDER" Id="ProductComponents">

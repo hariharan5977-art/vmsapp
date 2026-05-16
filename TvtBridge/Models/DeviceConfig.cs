@@ -113,6 +113,10 @@ namespace TvtBridge.Models
         [JsonPropertyName("channelsList")]
         public List<ChannelInfo>? ChannelsList { get; set; } = new();
 
+        [BsonElement("whitelistedChannelIndices")]
+        [JsonPropertyName("whitelistedChannelIndices")]
+        public List<int> WhitelistedChannelIndices { get; set; } = new();
+
         [BsonElement("storage")]
         [JsonPropertyName("storage")]
         public StorageInfo? Storage { get; set; }

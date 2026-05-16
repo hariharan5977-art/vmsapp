@@ -49,6 +49,12 @@ namespace Vms.Desktop.ViewModels
         private bool _lastLeftVisible = true;
         private bool _lastRightVisible = true;
 
+        partial void OnIsSidebarVisibleChanged(bool value)
+        {
+            IsLeftSidebarVisible = value;
+            IsRightSidebarVisible = value;
+        }
+
         partial void OnSelectedTileChanged(LiveTileViewModel? oldValue, LiveTileViewModel? newValue)
         {
             if (oldValue != null) oldValue.IsSelected = false;
@@ -111,6 +117,9 @@ namespace Vms.Desktop.ViewModels
         {
             if (SelectedTile == null) return;
 
+            // Reset zoom when entering/exiting maximized tile mode to prevent zoom bleed
+            foreach (var tile in LiveTiles) tile.ResetZoom();
+
             if (!_isMaximizedMode)
             {
                 // Backup current layout
@@ -146,6 +155,9 @@ namespace Vms.Desktop.ViewModels
         [RelayCommand]
         public void ToggleGridFullscreen()
         {
+            // Reset zoom when toggling grid view layout
+            foreach (var tile in LiveTiles) tile.ResetZoom();
+
             IsSidebarVisible = !IsSidebarVisible;
             IsLeftSidebarVisible = IsSidebarVisible;
             IsRightSidebarVisible = IsSidebarVisible;
@@ -153,6 +165,9 @@ namespace Vms.Desktop.ViewModels
 
         private void UpdateLayoutInternal(int r, int c)
         {
+            // Reset zoom on existing tiles when updating grid structure
+            foreach (var tile in LiveTiles) tile.ResetZoom();
+
             Rows = r;
             Columns = c;
             int totalNeeded = r * c;
@@ -209,6 +224,65 @@ namespace Vms.Desktop.ViewModels
                 // This ensures PTZ buttons (which use SelectedTile) work immediately.
                 SelectedTile = targetTile;
             }
+            UpdatePlayingStates();
+        }
+
+        [RelayCommand]
+        public void PlayDeviceChannels(DeviceNodeViewModel? device)
+        {
+            if (device == null) return;
+
+            // 1. Stop all current streams as per user request ("by closing the previoulsy streaming live videos")
+            StopAll();
+
+            // 2. Determine channels to play
+            var channelsToPlay = new List<ChannelNodeViewModel>();
+            if (device.Channels.Count > 0)
+            {
+                // It's an NVR with sub-channels
+                channelsToPlay.AddRange(device.Channels.Where(c => c.IsOnline));
+                // Fallback to all if none are specifically marked online yet
+                if (channelsToPlay.Count == 0) channelsToPlay.AddRange(device.Channels.Take(16));
+            }
+            else if (device.ParentDevice != null)
+            {
+                // It's a standalone camera
+                channelsToPlay.Add(new ChannelNodeViewModel 
+                { 
+                    Name = device.Name, 
+                    ChannelIndex = 0, 
+                    ParentDevice = device.ParentDevice,
+                    DeviceId = device.Id,
+                    IsOnline = device.IsOnline 
+                });
+            }
+
+            if (channelsToPlay.Count == 0) return;
+
+            // 3. Update layout if needed to fit channels
+            if (channelsToPlay.Count > 36) UpdateLayoutInternal(8, 8);
+            else if (channelsToPlay.Count > 25) UpdateLayoutInternal(6, 6);
+            else if (channelsToPlay.Count > 16) UpdateLayoutInternal(5, 5);
+            else if (channelsToPlay.Count > 9) UpdateLayoutInternal(4, 4);
+            else if (channelsToPlay.Count > 4) UpdateLayoutInternal(3, 3);
+            else if (channelsToPlay.Count > 1) UpdateLayoutInternal(2, 2);
+            else UpdateLayoutInternal(1, 1);
+
+            // 4. Play channels onto tiles
+            int tileIdx = 0;
+            foreach (var ch in channelsToPlay)
+            {
+                if (tileIdx < LiveTiles.Count)
+                {
+                    LiveTiles[tileIdx].ActiveChannel = ch;
+                    tileIdx++;
+                }
+            }
+
+            // Select the first tile by default
+            if (LiveTiles.Count > 0) SelectedTile = LiveTiles[0];
+
+            UpdatePlayingStates();
         }
 
         public void PtzCommand(string cmd)
@@ -329,6 +403,7 @@ namespace Vms.Desktop.ViewModels
                 tile.ActiveChannel = null;
                 tile.Title = "No Video";
             }
+            UpdatePlayingStates();
         }
 
         [RelayCommand]
@@ -344,6 +419,7 @@ namespace Vms.Desktop.ViewModels
                 SelectedTile.ActiveChannel = null;
                 SelectedTile.Title = "No Video";
             }
+            UpdatePlayingStates();
         }
 
         [RelayCommand]
@@ -414,6 +490,7 @@ namespace Vms.Desktop.ViewModels
             var channel = SelectedTile.ActiveChannel;
             SelectedTile.ActiveChannel = null;
             SelectedTile.ActiveChannel = channel;
+            UpdatePlayingStates();
         }
 
         [RelayCommand]
@@ -428,6 +505,7 @@ namespace Vms.Desktop.ViewModels
             var channel = SelectedTile.ActiveChannel;
             SelectedTile.ActiveChannel = null;
             SelectedTile.ActiveChannel = channel;
+            UpdatePlayingStates();
             
             System.Diagnostics.Debug.WriteLine($"[StreamType] Toggled to {newType} for {channel.Name}");
         }
@@ -471,6 +549,27 @@ namespace Vms.Desktop.ViewModels
         public void ToggleMonitorFullscreen()
         {
             RequestFullscreenToggle?.Invoke();
+            // Reset zoom when toggling full monitor mode
+            foreach (var tile in LiveTiles) tile.ResetZoom();
+        }
+
+        public void UpdatePlayingStates()
+        {
+            var activeDeviceIds = LiveTiles.Where(t => t.ActiveChannel != null).Select(t => t.ActiveChannel!.DeviceId).ToHashSet();
+            var activeChannelIds = LiveTiles.Where(t => t.ActiveChannel != null).Select(t => t.ActiveChannel!.Id).ToHashSet();
+
+            var dispatcher = global::System.Windows.Application.Current?.Dispatcher;
+            dispatcher?.Invoke(() =>
+            {
+                foreach (var dev in Devices)
+                {
+                    dev.IsLivePlaying = activeDeviceIds.Contains(dev.Id);
+                    foreach (var ch in dev.Channels)
+                    {
+                        ch.IsLivePlaying = activeChannelIds.Contains(ch.Id) || (activeDeviceIds.Contains(dev.Id) && dev.Type?.ToLower() == "camera");
+                    }
+                }
+            });
         }
     }
 
@@ -512,6 +611,25 @@ namespace Vms.Desktop.ViewModels
         [ObservableProperty]
         private bool _isPtzSupported = true;
 
+        // --- Per-tile digital zoom state ---
+        // Stored on the ViewModel so zoom is independent per tile even when
+        // the same LiveTileControl is reused for different tiles by ItemsControl.
+        [ObservableProperty]
+        private double _zoomScale = 1.0;
+
+        [ObservableProperty]
+        private int _zoomOffsetX = 0;
+
+        [ObservableProperty]
+        private int _zoomOffsetY = 0;
+
+        public void ResetZoom()
+        {
+            ZoomOffsetX = 0;
+            ZoomOffsetY = 0;
+            ZoomScale = 1.0;
+        }
+
         partial void OnActiveChannelChanged(ChannelNodeViewModel? value)
         {
             if (value != null && value.ParentDevice != null)
@@ -533,6 +651,17 @@ namespace Vms.Desktop.ViewModels
                 IsIpc = false;
                 IsNvr = false;
             }
+
+            // Sync app-wide playing state visualization
+            var dispatcher = global::System.Windows.Application.Current?.Dispatcher;
+            dispatcher?.BeginInvoke(new Action(() =>
+            {
+                var mainWin = global::System.Windows.Application.Current?.Windows.OfType<global::System.Windows.Window>().FirstOrDefault(w => w.GetType().Name.Contains("MainWindow"));
+                if (mainWin?.DataContext?.GetType().GetProperty("LiveViewModel")?.GetValue(mainWin.DataContext) is LiveViewModel liveVm)
+                {
+                    liveVm.UpdatePlayingStates();
+                }
+            }), global::System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
 }

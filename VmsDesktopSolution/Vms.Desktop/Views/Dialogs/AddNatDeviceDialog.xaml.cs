@@ -14,6 +14,7 @@ namespace Vms.Desktop.Views.Dialogs
         public string Username => UserBox.Text;
         public string Password => PassBox.Password;
         public string VerificationCode => VerifyCodeBox.Text;
+        public string? OwnerId { get; set; }
 
         public AddNatDeviceDialog()
         {
@@ -38,7 +39,8 @@ namespace Vms.Desktop.Views.Dialogs
                     SerialNumber = SerialNumber,
                     Username = Username,
                     Password = Password,
-                    VerificationCode = VerificationCode
+                    VerificationCode = VerificationCode,
+                    OwnerId = OwnerId
                 };
 
                 var json = JsonSerializer.Serialize(request);

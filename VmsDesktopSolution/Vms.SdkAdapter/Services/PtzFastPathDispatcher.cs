@@ -1,9 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
-using System;
-using System.Collections.Concurrent;
 using System.Threading.Tasks;
 using Vms.Core.Models;
 using Vms.Core.Services;
@@ -18,7 +16,7 @@ namespace Vms.SdkAdapter.Services
     {
         private static readonly ConcurrentQueue<(DeviceInfo dev, int ch, string cmd, int speed, bool stop)> _queue = new();
         private static readonly ConcurrentQueue<(DeviceInfo dev, int ch, string cmd, int preset)> _presetQueue = new();
-        private static IOnvifService _onvif;
+        private static IOnvifService? _onvif;
 
         public static void Initialize(IOnvifService onvif)
         {
@@ -47,7 +45,10 @@ namespace Vms.SdkAdapter.Services
                     try
                     {
                         // Direct bypass to the ONVIF service
-                        await _onvif.PtzControlAsync(req.dev, req.ch, req.cmd, req.speed, req.stop).ConfigureAwait(false);
+                        if (_onvif != null)
+                        {
+                            await _onvif.PtzControlAsync(req.dev, req.ch, req.cmd, req.speed, req.stop).ConfigureAwait(false);
+                        }
                     }
                     catch { /* Quiet failure for real-time controls */ }
                 }
@@ -67,7 +68,10 @@ namespace Vms.SdkAdapter.Services
                 {
                     try
                     {
-                        await _onvif.PresetControlAsync(req.dev, req.ch, req.cmd, req.preset).ConfigureAwait(false);
+                        if (_onvif != null)
+                        {
+                            await _onvif.PresetControlAsync(req.dev, req.ch, req.cmd, req.preset).ConfigureAwait(false);
+                        }
                     }
                     catch { }
                 }

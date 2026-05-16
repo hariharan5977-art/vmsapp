@@ -25,7 +25,8 @@ namespace TvtBridge.Middleware
             {
                 Console.WriteLine($"[WS_GATE] Path: {context.Request.Path}");
             }
-            if (context.Request.Path.StartsWithSegments("/api/playback/ws") && context.WebSockets.IsWebSocketRequest)
+            string pathVal = context.Request.Path.Value ?? "";
+            if (pathVal.Contains("/api/playback/ws") && context.WebSockets.IsWebSocketRequest)
             {
                 var query = context.Request.Query;
                 string sessionId = query["sessionId"].ToString() ?? "";
@@ -81,7 +82,7 @@ namespace TvtBridge.Middleware
                     await _playbackService.StopPlaybackAsync(handle);
                 }
             }
-            else if (context.Request.Path.StartsWithSegments("/api/talk/ws") && context.WebSockets.IsWebSocketRequest)
+            else if (pathVal.Contains("/api/talk/ws") && context.WebSockets.IsWebSocketRequest)
             {
                 var query = context.Request.Query;
                 string sessionId = query["sessionId"].ToString() ?? "";
@@ -113,7 +114,7 @@ namespace TvtBridge.Middleware
                 }
                 finally { await _talkService.StopTalkAsync(sessionId); }
             }
-            else if (context.Request.Path.StartsWithSegments("/api/live/ws") && context.WebSockets.IsWebSocketRequest)
+            else if (pathVal.Contains("/api/live/ws") && context.WebSockets.IsWebSocketRequest)
             {
                 var query = context.Request.Query;
                 string sessionId = query["sessionId"].ToString() ?? "";

@@ -19,13 +19,15 @@ using System.Net;
 using System.Net.Sockets;
 using System.Net.NetworkInformation;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.SignalR;
+using TvtBridge.Hubs;
 using TvtBridge.Helpers;
 using TvtBridge.Models;
 using DevSdkByCS;
 
 namespace TvtBridge.Services
 {
-    public record SessionInfo(long Handle, string IpAddress, int Port, string Username, string Password, DateTime CreatedAt, int ChannelCount, string DeviceType, string CloudId = "", string DeviceId = "", NET_SDK_CONNECT_TYPE ConnectType = NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP);
+    public record SessionInfo(long Handle, string IpAddress, int Port, string Username, string Password, DateTime CreatedAt, int ChannelCount, string DeviceType, string CloudId = "", string DeviceId = "", NET_SDK_CONNECT_TYPE ConnectType = NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, List<int>? WhitelistedIndices = null);
 
 
     public interface ITvtDeviceService
@@ -48,7 +50,8 @@ namespace TvtBridge.Services
         private readonly ConcurrentDictionary<string, SessionInfo> _sessions = new();
         private readonly TvtBridge.Config.TvtSdkManager _sdkManager;
         private readonly ITvtAlarmService _alarmService;
-        private readonly IDeviceManager _deviceManager; // Added
+        private readonly IDeviceManager _deviceManager; 
+        private readonly IHubContext<EventHub> _hubContext;
 
         // Connection Pooling: Reuse sessions for same device credentials
         private readonly ConcurrentDictionary<string, (SessionInfo Session, DateTime LastUsed, int UseCount)> _sessionPool = new();
@@ -89,7 +92,7 @@ namespace TvtBridge.Services
             if (!_sessions.TryGetValue(sessionId, out var session)) return null;
 
             // Try to return from DeviceInfo cache if recent
-            string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}";
+            string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}:{session.CloudId}";
             if (_deviceInfoCache.TryGetValue(connectionKey, out var cache) && cache.Info.Storage != null)
             {
                 return cache.Info.Storage;
@@ -103,7 +106,7 @@ namespace TvtBridge.Services
             if (!_sessions.TryGetValue(sessionId, out var session)) return new List<ChannelInfo>();
 
             // Try to return from DeviceInfo cache
-            string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}";
+            string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}:{session.CloudId}";
             if (_deviceInfoCache.TryGetValue(connectionKey, out var cache) && cache.Info.Channels != null && cache.Info.Channels.Count > 0)
             {
                 return cache.Info.Channels;
@@ -114,13 +117,14 @@ namespace TvtBridge.Services
 
         private readonly ISdkSessionManager _sdkSessionManager;
 
-        public TvtDeviceService(ILogger<TvtDeviceService> logger, TvtBridge.Config.TvtSdkManager sdkManager, ITvtAlarmService alarmService, IDeviceManager deviceManager, ISdkSessionManager sdkSessionManager)
+        public TvtDeviceService(ILogger<TvtDeviceService> logger, TvtBridge.Config.TvtSdkManager sdkManager, ITvtAlarmService alarmService, IDeviceManager deviceManager, ISdkSessionManager sdkSessionManager, IHubContext<EventHub> hubContext)
         {
             _logger = logger;
             _sdkManager = sdkManager;
             _alarmService = alarmService;
             _deviceManager = deviceManager;
             _sdkSessionManager = sdkSessionManager;
+            _hubContext = hubContext;
 
             // Start background tasks
             Task.Run(async () =>
@@ -168,7 +172,7 @@ namespace TvtBridge.Services
                 string devType = result.DeviceInfo?.deviceType == 1 ? "nvr" : "camera";
                 int channels = result.DeviceInfo?.videoInputNum ?? 32;
 
-                var session = new SessionInfo(result.Handle, device.IpAddress, device.Port, device.Username, device.Password, DateTime.UtcNow, channels, devType, device.CloudId ?? "", device.Id, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP);
+                var session = new SessionInfo(result.Handle, device.IpAddress, device.Port, device.Username, device.Password, DateTime.UtcNow, channels, devType, device.CloudId ?? "", device.Id, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, device.WhitelistedChannelIndices);
                 _sessions[sessionId] = session;
                 
                 // Start alarm listening
@@ -187,7 +191,7 @@ namespace TvtBridge.Services
                 if (_sessions.TryRemove(sessionId, out var session))
                 {
                     // Check if this session is pooled and still in use
-                    string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}";
+                    string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}:{session.CloudId}";
                     if (_sessionPool.TryGetValue(connectionKey, out var pooledSession))
                     {
                         // If use count > 1, just decrement and keep the session alive
@@ -199,14 +203,14 @@ namespace TvtBridge.Services
                         }
                         else
                         {
-                            // Last use, remove from pool and actually logout
+                            // Last use, remove from pool
                             _sessionPool.TryRemove(connectionKey, out _);
                         }
                     }
 
-                    // Actually logout from SDK
-                    DevSdkHelper.NET_SDK_Logout((int)session.Handle);
-                    _logger.LogInformation($"[Logout] Session {sessionId} fully logged out.");
+                    // Underlying SDK handles are managed globally and cached by ISdkSessionManager.
+                    // Do NOT call NET_SDK_Logout here to prevent destroying shared handles used by live video streaming.
+                    _logger.LogInformation($"[Logout] Local wrapper session {sessionId} closed (Underlying SDK handle preserved globally).");
                     return (true, "Logged out");
                 }
                 return (false, "Session not found");
@@ -224,15 +228,7 @@ namespace TvtBridge.Services
             {
                 if (_sessionPool.TryRemove(key, out var session))
                 {
-                    _logger.LogInformation($"Cleaning up expired pooled session for {key}");
-                    try
-                    {
-                        DevSdkHelper.NET_SDK_Logout((int)session.Session.Handle);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, $"Error logging out expired session for {key}");
-                    }
+                    _logger.LogInformation($"Cleaning up expired pooled session wrapper for {key}");
                 }
             }
         }
@@ -336,15 +332,57 @@ namespace TvtBridge.Services
                 if (channels != null && channels.Count > 0)
                 {
                     _logger.LogInformation($"[Sync] Updating {channels.Count} channels for {device.Name}");
-                    device.ChannelsList = channels;
-                    device.Channels = channels.Count;
+                    
+                    // PIPELINE PROTECTION: If the existing database records already have custom configured channel names,
+                    // but the newly probed list contains ONLY generic fallback names (Channel X, Camera X),
+                    // DO NOT overwrite the custom names. Instead, preserve the custom names while updating online status.
+                    bool existingHasCustomNames = device.ChannelsList != null && device.ChannelsList.Any(c => 
+                        !string.IsNullOrWhiteSpace(c.Name) && 
+                        !c.Name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) && 
+                        !c.Name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase) && 
+                        !c.Name.StartsWith("CH", StringComparison.OrdinalIgnoreCase));
+
+                    bool newHasCustomNames = channels.Any(c => 
+                        !string.IsNullOrWhiteSpace(c.Name) && 
+                        !c.Name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) && 
+                        !c.Name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase) && 
+                        !c.Name.StartsWith("CH", StringComparison.OrdinalIgnoreCase));
+
+                    if (existingHasCustomNames && !newHasCustomNames)
+                    {
+                        _logger.LogInformation($"[Sync] Preserving existing custom channel names for {device.Name} while updating connection status.");
+                        
+                        // Merge connection status into existing channels list
+                        var existingMap = device.ChannelsList!.ToDictionary(c => c.ChannelIndex);
+                        foreach (var newCh in channels)
+                        {
+                            if (existingMap.TryGetValue(newCh.ChannelIndex, out var extCh))
+                            {
+                                extCh.Online = newCh.Online;
+                                extCh.IsOnline = newCh.IsOnline;
+                                if (!string.IsNullOrEmpty(newCh.RtspUrl)) extCh.RtspUrl = newCh.RtspUrl;
+                                extCh.IpAddress = newCh.IpAddress;
+                                extCh.Port = newCh.Port;
+                            }
+                            else
+                            {
+                                device.ChannelsList!.Add(newCh);
+                            }
+                        }
+                        device.Channels = device.ChannelsList!.Count;
+                    }
+                    else
+                    {
+                        device.ChannelsList = channels;
+                        device.Channels = channels.Count;
+                    }
                 }
 
                 // 3. Get Storage (PROACTIVE)
                 var storage = GetStorageInfo(loginRes.SessionId);
-                if (storage != null && storage.TotalCapacityBytes > 0)
+                if (storage != null)
                 {
-                    _logger.LogInformation($"[Sync] Updating storage for {device.Name}: {storage.TotalCapacityBytes / (1024.0 * 1024 * 1024):F1} GB");
+                    _logger.LogInformation($"[Sync] Updating storage for {device.Name}: {storage.TotalCapacityBytes / (1024.0 * 1024 * 1024):F1} GB ({storage.Disks.Count} disks)");
                     device.Storage = storage;
                 }
                 else
@@ -357,7 +395,7 @@ namespace TvtBridge.Services
                 _deviceManager.Update(device.Id, device);
 
                 // PROACTIVE CACHE UPDATE: Ensure streaming is instant after a manual sync
-                string connectionKey = $"{device.IpAddress}:{device.Port}:{device.Username}";
+                string connectionKey = $"{device.IpAddress}:{device.Port}:{device.Username}:{device.CloudId}";
                 var currentInfo = new DeviceInfo
                 {
                     DeviceId = loginRes.SessionId,
@@ -371,6 +409,11 @@ namespace TvtBridge.Services
                 };
                 _deviceInfoCache[connectionKey] = (currentInfo, DateTime.UtcNow);
                 _logger.LogInformation($"[SYNC-SAVE-SUCCESS] Device {device.Name} (Count: {device.Channels}) fully persisted to database and cache.");
+
+                // BROADCAST FULL UPDATE TO SIGNALR CLIENTS
+                await _hubContext.Clients.Group("status_updates").SendAsync("DeviceUpdated", device);
+                await _hubContext.Clients.Group($"device_{device.Id}").SendAsync("DeviceUpdated", device);
+
                 return true;
             }
             catch (Exception ex)
@@ -389,7 +432,7 @@ namespace TvtBridge.Services
             var session = GetSessionInfo(sessionId);
             if (session == null) return null;
 
-            string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}";
+            string connectionKey = $"{session.IpAddress}:{session.Port}:{session.Username}:{session.CloudId}";
 
             // 1. FAST PATH: Return cached info if available and not too old
             if (_deviceInfoCache.TryGetValue(connectionKey, out var cache) && (DateTime.UtcNow - cache.Timestamp).TotalSeconds < 300)
@@ -953,6 +996,13 @@ namespace TvtBridge.Services
             int userId = (int)session.Handle;
             int maxChannels = session.ChannelCount > 0 ? session.ChannelCount : 32;
 
+            // STABILIZATION: For P2P/NAT sessions, wait a moment for the handshake to fully settle
+            // before hammering the device with metadata requests (GetChannelStatuses, GetIpcList).
+            if (!string.IsNullOrEmpty(session.CloudId))
+            {
+                Thread.Sleep(1500);
+            }
+
             // 1. Get detailed IPC list (Best source for IP camera status and configured names on NVRs)
             var ipcs = GetIpcList(userId);
             var ipcMap = new Dictionary<int, NET_SDK_IPC_DEVICE_INFO>();
@@ -967,6 +1017,14 @@ namespace TvtBridge.Services
 
             // 1. Get detailed channel statuses (accurate names and connection status)
             var statuses = GetChannelStatuses(userId, maxChannels);
+            
+            // RETRY LOGIC: If GetChannelStatuses failed (common for busy P2P devices), retry once after a short wait.
+            if (statuses == null || statuses.Count == 0)
+            {
+                _logger.LogInformation($"[Probe] Status probe failed (Err 9?). Retrying after 1s...");
+                Thread.Sleep(1000);
+                statuses = GetChannelStatuses(userId, maxChannels);
+            }
             
             if (statuses != null && statuses.Count > 0)
             {
@@ -999,22 +1057,23 @@ namespace TvtBridge.Services
                         }
                     }
 
-                    // NVR FILTER: Only include channels that are actually active.
-                    // An active channel is one that is 'Online' (camera connected) OR has a record in the IPC map (configured IP camera).
-                    // We skip empty/unconfigured slots (usually reported as 'Channel X' or 'CH X' and Offline).
-                    if (isNvrType)
-                    {
-                        bool isConfigured = ipcMap.ContainsKey(i) || isOnline;
-                        bool hasCustomName = !string.IsNullOrEmpty(name) && 
-                                           !name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) && 
-                                           !name.StartsWith("CH", StringComparison.OrdinalIgnoreCase) &&
-                                           !name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase);
+                    // NVR FILTER: Only include channels that are actually configured cameras.
+                    // An active channel is one that:
+                    // 1. Has a record in the IPC map (explicitly configured IP camera)
+                    // 2. OR has a custom user-defined name (anything other than "Channel X")
+                    // 3. OR is a standalone IPC/Camera device.
+                    
+                    bool isGenericName = name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) || 
+                                         name.StartsWith("CH", StringComparison.OrdinalIgnoreCase) ||
+                                         name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase);
 
-                        if (!isConfigured && !hasCustomName)
-                        {
-                            _logger.LogDebug($"[Probe] Skipping inactive/unconfigured NVR channel {i} (Name: {name}, Status: {status.status})");
-                            continue;
-                        }
+                    bool isConfiguredIpc = ipcMap.ContainsKey(i);
+
+                    bool isWhitelisted = session.WhitelistedIndices != null && session.WhitelistedIndices.Contains(i);
+
+                    if (isNvrType && isGenericName && !isConfiguredIpc && !isWhitelisted)
+                    {
+                        continue; // Hide empty/unconfigured slots unless they are explicitly whitelisted
                     }
 
                     // Source C: RTSP Verification
@@ -1038,7 +1097,7 @@ namespace TvtBridge.Services
                         ChannelIndex = i,
                         Name = name,
                         ChannelName = name,
-                        Online = isOnline, // Use actual status now, no more forcing
+                        Online = isOnline,
                         IsOnline = isOnline,
                         CameraType = isStandaloneCamera ? "IPC" : "NVR Channel",
                         RtspUrl = rtsp,
@@ -1079,8 +1138,10 @@ namespace TvtBridge.Services
             else if (statuses == null || statuses.Count == 0)
             {
                 _logger.LogWarning($"[Probe] Could not retrieve channel statuses or IPC list. Falling back to generic list for {maxChannels} channels.");
-                // Fallback: simple numeric list if status probe fails totally
-                for (int i = 0; i < maxChannels; i++)
+                // Fallback: If status probe fails totally, we only show a minimal set of channels 
+                // to avoid the "default channel list" (32 empty slots) which users want to hide.
+                int fallbackCount = Math.Min(maxChannels, 4); 
+                for (int i = 0; i < fallbackCount; i++)
                 {
                      list.Add(new ChannelInfo 
                      { 
@@ -1238,30 +1299,6 @@ namespace TvtBridge.Services
             {
                 uint lastErr = DevSdkHelper.NET_SDK_GetLastError();
                 _logger.LogWarning($"[GetStorage] FindDisk Failed! Err: {lastErr}");
-
-                // FALLBACK: If 513 (NET_SDK_NOSUPPORT), try to get DiskNum from GetDeviceInfo
-                if (lastErr == 513)
-                {
-                    var sdkInfo = new NET_SDK_DEVICEINFO();
-                    if (DevSdkHelper.NET_SDK_GetDeviceInfo((int)userId, ref sdkInfo))
-                    {
-                        if (sdkInfo.videoOuputNum > 0 || sdkInfo.localVideoInputNum > 0) // Sanity check if it's a valid device info
-                        {
-                            _logger.LogInformation($"[GetStorage] Fallback: GetDeviceInfo reported {sdkInfo.IVSNum} disks (mapped from IVS/DiskNum context).");
-                            // In some SDK versions, DiskNum isn't explicitly in the struct but might be in a different field or we can just say 'Managed by NVR'
-                            // Let's at least provide a dummy disk so the UI shows 'something'
-                            storage.Disks.Add(new TvtBridge.Models.DiskInfo
-                            {
-                                Name = "Remote Storage",
-                                Type = "Network/P2P",
-                                TotalBytes = 0,
-                                FreeBytes = 0,
-                                UsedBytes = 0,
-                                Status = "Normal (Relay)"
-                            });
-                        }
-                    }
-                }
                 return storage;
             }
 
@@ -1287,7 +1324,8 @@ namespace TvtBridge.Services
                         long totalBytes = (long)diskInfo.diskTotalSpace * 1024 * 1024;
                         long freeBytes = (long)diskInfo.diskFreeSpace * 1024 * 1024;
 
-                        if (totalBytes > 0)
+                        // Sanity Check: Ensure total capacity is at least 5 GB to filter out garbage readings from diskless units
+                        if (totalBytes > 5L * 1024 * 1024 * 1024)
                         {
                             storage.Disks.Add(new TvtBridge.Models.DiskInfo
                             {
@@ -1344,7 +1382,7 @@ namespace TvtBridge.Services
                     bool isOnline = handle > 0;
                     
                     bool statusChanged = isOnline != (dev.Status?.ToLower() == "online");
-                    bool needsSync = isOnline && (dev.ChannelsList == null || dev.ChannelsList.Count == 0 || dev.Storage == null || dev.Storage.TotalDisks == 0);
+                    bool needsSync = isOnline && (dev.ChannelsList == null || dev.ChannelsList.Count == 0 || dev.Storage == null || dev.Storage.TotalDisks == 0 || (DateTime.UtcNow - dev.UpdatedAt > TimeSpan.FromMinutes(1)));
 
                     if (statusChanged || needsSync)
                     {
@@ -1354,6 +1392,10 @@ namespace TvtBridge.Services
                             dev.Status = newStatus;
                             _deviceManager.UpdateStatus(dev.Id, newStatus);
                             _logger.LogInformation($"[StatusCheck] {dev.Name} changed to {newStatus.ToUpper()}");
+
+                            // BROADCAST TO SIGNALR CLIENTS
+                            await _hubContext.Clients.Group("status_updates").SendAsync("DeviceStatusChange", new { DeviceId = dev.Id, Status = newStatus });
+                            await _hubContext.Clients.Group($"device_{dev.Id}").SendAsync("DeviceStatusChange", new { DeviceId = dev.Id, Status = newStatus });
                         }
 
                         if (needsSync)

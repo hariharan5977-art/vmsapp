@@ -7,14 +7,12 @@
 // =============================================================================
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+using DevSdkByCS;
 using Vms.Core.Models;
 using Vms.Core.Services;
-using DevSdkByCS;
 using Vms.SdkAdapter.Wrappers;
 
 namespace Vms.SdkAdapter.Services
@@ -23,9 +21,9 @@ namespace Vms.SdkAdapter.Services
     {
         private bool _isInitialized = false;
         private static readonly Dictionary<int, DeviceInfo> _activeDevices = new Dictionary<int, DeviceInfo>();
-        private static NET_MESSAGE_CALLBACK _alarmCallback;
+        private static NET_MESSAGE_CALLBACK _alarmCallback = null!;
 
-        public event Action<AlarmInfo> AlarmReceived;
+        public event Action<AlarmInfo> AlarmReceived = delegate { };
 
         public bool InitSdk()
         {
@@ -72,10 +70,10 @@ namespace Vms.SdkAdapter.Services
                 {
                     var alarmData = System.Runtime.InteropServices.Marshal.PtrToStructure<NET_SDK_ALARMINFO_EX>(pBuf);
                     
-                    DeviceInfo device;
+                    DeviceInfo? device = null;
                     lock(_activeDevices)
                     {
-                        _activeDevices.TryGetValue(lUserID, out device);
+                        _activeDevices.TryGetValue(lUserID, out device!);
                     }
 
                     if (device != null)
@@ -225,7 +223,18 @@ namespace Vms.SdkAdapter.Services
                 
                 try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying {device.IpAddress}:{port} (Primary={isPrimaryPort})...\n"); } catch {}
                 
-                // Cleanup any stale handle if we're retrying
+                // Cleanup any stale handle if we're retrying or reloading
+                lock (_activeDevices)
+                {
+                    var staleEntries = _activeDevices.Where(kvp => kvp.Value.Id == device.Id).ToList();
+                    foreach (var entry in staleEntries)
+                    {
+                        DevSdkHelper.NET_SDK_Logout(entry.Key);
+                        _activeDevices.Remove(entry.Key);
+                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Cleaned up stale handle {entry.Key} for {device.Id} before retry.\n"); } catch {}
+                    }
+                }
+
                 if (device.SdkSessionId > 0)
                 {
                     DevSdkHelper.NET_SDK_Logout(device.SdkSessionId);
@@ -245,7 +254,10 @@ namespace Vms.SdkAdapter.Services
                     int handleResult = -1;
                     var sdkTask = System.Threading.Tasks.Task.Run(() =>
                     {
-                        if (!string.IsNullOrEmpty(device.CloudId))
+                        bool requiresP2p = !string.IsNullOrEmpty(device.CloudId) && 
+                                           (string.IsNullOrEmpty(device.IpAddress) || device.IpAddress == "p2p.tvt.com" || device.IpAddress.Contains("autonat"));
+
+                        if (requiresP2p)
                         {
                             try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying P2P/NAT 2.0 with UID: {device.CloudId}\n"); } catch {}
                             
@@ -276,8 +288,9 @@ namespace Vms.SdkAdapter.Services
                         }
                         else
                         {
-                            // 2. Local network login (Direct IP)
-                            handleResult = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null);
+                            // 2. Local network login (Direct IP prioritized)
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying Direct IP/TCP to {device.IpAddress}:{port}\n"); } catch {}
+                            handleResult = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
                         }
                         
                         // 3. Fallback to Universal Login if Ex fails
@@ -306,6 +319,10 @@ namespace Vms.SdkAdapter.Services
                 if (handle > 0)
                 {
                     device.SdkSessionId = handle;
+                    lock (_activeDevices)
+                    {
+                        _activeDevices[handle] = device;
+                    }
                     device.ChannelCount = (int)(devInfo.localVideoInputNum + devInfo.netVideoInputNum);
                     if (device.ChannelCount <= 0) device.ChannelCount = (int)devInfo.videoInputNum;
                     if (device.ChannelCount <= 0) device.ChannelCount = 1;
@@ -350,7 +367,7 @@ namespace Vms.SdkAdapter.Services
                         {
                             if (tp == device.Password) continue;
                             try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] IP Auth fallback: trying {tp}...\n"); } catch {}
-                            handle = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, tp, ref devInfo, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null);
+                            handle = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, tp, ref devInfo, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
                             if (handle > 0)
                             {
                                 device.Password = tp; // Fix it locally
@@ -411,9 +428,6 @@ namespace Vms.SdkAdapter.Services
                             IntPtr entryPtr = IntPtr.Add(buffer, i * structSize);
                             var statusStruct = System.Runtime.InteropServices.Marshal.PtrToStructure<NET_SDK_CH_DEVICE_STATUS>(entryPtr);
                             
-                            // User requested ONLY active channels, but now they want to see all
-                            // if (statusStruct.status != 1) continue; 
-
                             string finalName = $"Channel {statusStruct.channel + 1}";
                             if (GetChannelName(device.SdkSessionId, statusStruct.channel, out string cfgName))
                             {
@@ -425,13 +439,38 @@ namespace Vms.SdkAdapter.Services
                                 if (!string.IsNullOrEmpty(chanName)) finalName = chanName;
                             }
 
+                            // NVR FILTER: Only include channels that are actually configured.
+                            // We hide generic "Channel X" slots unless they are explicitly configured IP cameras.
+                            // Since we don't have a reliable IPC map in the local probe yet, 
+                            // we'll rely on the combination of Online status AND non-generic names for NVRs.
+                            
+                            bool isOnline = statusStruct.status == 1;
+                            bool isGenericName = finalName.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) || 
+                                                 finalName.StartsWith("CH", StringComparison.OrdinalIgnoreCase);
+
+                            bool isNvr = device.Type?.ToLower().Contains("nvr") == true || device.Type?.ToLower().Contains("dvr") == true || device.ChannelCount > 1;
+
+                            if (isNvr && isGenericName && !isOnline)
+                            {
+                                continue; 
+                            }
+                            
+                            // For NVRs, we also want to hide the "default 32 channels" that are often reported as online 
+                            // but are actually empty slots. 
+                            if (isNvr && isGenericName && statusStruct.channel >= 8)
+                            {
+                                // If it's a generic name and channel index is high, it's likely an empty slot 
+                                // even if the NVR firmware reports it as "active".
+                                continue; 
+                            }
+
                             channels.Add(new ChannelInfo
                             {
                                 Id = $"{device.Id}_CH{statusStruct.channel}",
                                 DeviceId = device.Id,
                                 ChannelIndex = statusStruct.channel,
                                 Name = finalName,
-                                IsOnline = statusStruct.status == 1
+                                IsOnline = isOnline
                             });
                         }
                         return channels;
@@ -447,16 +486,16 @@ namespace Vms.SdkAdapter.Services
                 Debug.WriteLine($"[GetChannels] Error: {ex.Message}");
             }
 
-            // Fallback: generate from known channel count
-            Debug.WriteLine($"[GetChannels] Falling back to manual channel generation. Count: {device.ChannelCount}");
-            for (int i = 0; i < device.ChannelCount; i++)
+            // Fallback: If SDK probe fails, we only show a minimal set (e.g. 1st channel) 
+            // instead of generating a full 32-slot "default channel list".
+            if (device.ChannelCount > 0)
             {
                 channels.Add(new ChannelInfo
                 {
-                    Id = $"{device.Id}_CH{i}",
+                    Id = $"{device.Id}_CH0",
                     DeviceId = device.Id,
-                    ChannelIndex = i,
-                    Name = $"Channel {i + 1}"
+                    ChannelIndex = 0,
+                    Name = "Loading camera..."
                 });
             }
             return channels;
@@ -487,12 +526,14 @@ namespace Vms.SdkAdapter.Services
                         long totalBytes = 0;
                         long freeBytes = 0;
                         int count = 0;
-                        
-                        try
+                                try
                         {
                             var diskInfo = new NET_SDK_DISK_INFO();
                             int structSize = System.Runtime.InteropServices.Marshal.SizeOf(diskInfo);
                             IntPtr ptr = System.Runtime.InteropServices.Marshal.AllocHGlobal(structSize);
+
+                            bool hasError = false;
+                            bool hasUnformatted = false;
 
                             // Initial fill to avoid garbage if first call fails
                             System.Runtime.InteropServices.Marshal.StructureToPtr(diskInfo, ptr, false);
@@ -509,11 +550,35 @@ namespace Vms.SdkAdapter.Services
                                     totalBytes += (long)diskInfo.diskTotalSpace * 1024 * 1024;
                                     freeBytes += (long)diskInfo.diskFreeSpace * 1024 * 1024;
                                     
-                                    Debug.WriteLine($"[Storage] Disk {diskInfo.diskIndex}: {diskInfo.diskTotalSpace} MB (Status: {diskInfo.diskStatus})");
+                                    // Status check: 0=Normal, 1=No Format, 2=Formatting, 3=Exception
+                                    if (diskInfo.diskStatus == 3) hasError = true;
+                                    if (diskInfo.diskStatus == 1) hasUnformatted = true;
+
+                                    Debug.WriteLine($"[Storage] Disk {diskInfo.diskIndex}: {diskInfo.diskTotalSpace} MB (Status Code: {diskInfo.diskStatus})");
                                 }
                             }
                             
                             System.Runtime.InteropServices.Marshal.FreeHGlobal(ptr);
+
+                            if (count > 0)
+                            {
+                                string finalStatus = "Normal";
+                                if (hasError) finalStatus = "Disk Error";
+                                else if (hasUnformatted) finalStatus = "Needs Format";
+
+                                Debug.WriteLine($"[Storage] Success: {count} disks found. Aggregate Status: {finalStatus}. Total: {totalBytes / (1024.0*1024*1024):F1} GB");
+                                return new StorageInfo
+                                {
+                                    TotalCapacityBytes = totalBytes,
+                                    FreeSpaceBytes = freeBytes,
+                                    DiskCount = count,
+                                    Status = finalStatus
+                                };
+                            }
+                            else
+                            {
+                                Debug.WriteLine($"[Storage] FindDisk returned handle but no valid disks found for {device.Name}.");
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -522,22 +587,6 @@ namespace Vms.SdkAdapter.Services
                         finally
                         {
                             DevSdkHelper.NET_SDK_FindDiskClose(diskHandle);
-                        }
-
-                        if (count > 0)
-                        {
-                            Debug.WriteLine($"[Storage] Success: {count} disks found. Total: {totalBytes / (1024.0*1024*1024):F1} GB");
-                            return new StorageInfo
-                            {
-                                TotalCapacityBytes = totalBytes,
-                                FreeSpaceBytes = freeBytes,
-                                DiskCount = count,
-                                Status = "Normal"
-                            };
-                        }
-                        else
-                        {
-                             Debug.WriteLine($"[Storage] FindDisk returned handle but no valid disks found for {device.Name}.");
                         }
                     }
                     else

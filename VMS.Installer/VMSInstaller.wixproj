@@ -1,0 +1,13 @@
+<Project Sdk="WixToolset.Sdk/4.0.5">
+  <PropertyGroup>
+    <OutputName>VMS_Setup_64bit</OutputName>
+    <OutputType>Package</OutputType>
+    <Cultures>en-US</Cultures>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>PublishPath=$(PublishPath)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="4.0.5"/>
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.5"/>
+  </ItemGroup>
+</Project>

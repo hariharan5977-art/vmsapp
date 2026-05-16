@@ -122,6 +122,7 @@ namespace Vms.Desktop.ViewModels
         public ICommand LogoutCommand { get; }
         public ICommand SyncDeviceCommand { get; }
         public ICommand AddNatDeviceCommand { get; }
+        public ICommand AddManualChannelCommand { get; }
 
         public SuperVmsMainViewModel()
         {
@@ -166,6 +167,16 @@ namespace Vms.Desktop.ViewModels
                 // Kick off the professional startup dashboard
                 _ = StartupViewModel.RetryCommand.ExecuteAsync(null);
 
+                // Initialize SignalR for local mode if not already started
+                if (!apiService.IsRemoteMode)
+                {
+                    _ = Task.Run(async () => {
+                        try {
+                            await apiService.SetLocalMode(); // This will trigger ConnectSignalRAsync for local
+                        } catch { }
+                    });
+                }
+
                 // IMPORTANT: Always use the actual user.Id for device scoping.
                 // Setting this to null would cause LoadRealDevices() to fetch ALL devices
                 // from ALL users (no ?ownerId= on URL), overloading the SDK with connections.
@@ -196,9 +207,40 @@ namespace Vms.Desktop.ViewModels
                         if (node != null)
                         {
                             node.IsOnline = statusDto.Status?.ToLower() == "online";
-                            node.Name = node.IsOnline
-                                ? node.Name.Replace(" [Offline]", "")
-                                : node.Name.Replace(" [Offline]", "") + " [Offline]";
+                            UpdateCounts();
+                            if (!node.IsOnline)
+                            {
+                                foreach (var ch in node.Channels) ch.IsOnline = false;
+                            }
+                            
+                            UpdateCounts();
+                        }
+                    });
+                };
+
+                apiService.OnDeviceUpdated += updatedDev =>
+                {
+                    var dispatcher = global::System.Windows.Application.Current?.Dispatcher;
+                    dispatcher?.Invoke(() =>
+                    {
+                        var node = Devices.FirstOrDefault(d => d.Id == updatedDev.Id);
+                        if (node != null)
+                        {
+                            node.IsOnline = updatedDev.Status?.ToLower() == "online";
+                            
+                            // Update individual channel statuses
+                            if (updatedDev.ChannelsList != null)
+                            {
+                                foreach (var chData in updatedDev.ChannelsList)
+                                {
+                                    var channelNode = node.Channels.FirstOrDefault(c => c.ChannelIndex == chData.ChannelIndex);
+                                    if (channelNode != null)
+                                    {
+                                        channelNode.IsOnline = chData.IsOnline;
+                                        channelNode.Name = chData.Name;
+                                    }
+                                }
+                            }
                             UpdateCounts();
                         }
                     });
@@ -222,6 +264,7 @@ namespace Vms.Desktop.ViewModels
             AddDeviceCommand = new AsyncRelayCommand(AddDevice);
             SyncDeviceCommand = new AsyncRelayCommand<DeviceNodeViewModel>(SyncDevice!);
             AddNatDeviceCommand = new AsyncRelayCommand(AddNatDevice);
+            AddManualChannelCommand = new AsyncRelayCommand<DeviceNodeViewModel>(AddManualChannel!);
             LogoutCommand = new RelayCommand(Logout);
 
             _deviceService.AlarmReceived += (alarm) =>
@@ -360,12 +403,24 @@ namespace Vms.Desktop.ViewModels
                     _devicesViewSource?.Refresh();
                     UpdateCounts();
 
-                    // Sync dashboard counts
                     _dashboardViewModel.LoadDataCommand.Execute(_currentUserId);
 
                     // PROACTIVE WARMUP: Start background logins for all devices reported as online 
                     // This makes the first Live View play instant and enables early notifications.
-                    _ = WarmupDevicesAsync();
+                    _ = WarmupDevicesAsync().ContinueWith(_ => 
+                    {
+                        // USER REQUEST: Auto-start first device in the list
+                        dispatcher.BeginInvoke(new Action(() => 
+                        {
+                            var firstDevice = Devices.FirstOrDefault(d => d.Id != "loading");
+                            if (firstDevice != null && LiveViewModel.LiveTiles.All(t => t.ActiveChannel == null))
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[AutoStart] Triggering play for first device: {firstDevice.Name}");
+                                Navigate("Live");
+                                LiveViewModel.PlayDeviceChannelsCommand.Execute(firstDevice);
+                            }
+                        }), System.Windows.Threading.DispatcherPriority.Background);
+                    });
                 });
             });
         }
@@ -397,13 +452,12 @@ namespace Vms.Desktop.ViewModels
         {
             var node = new DeviceNodeViewModel { Name = device.Name, Id = device.Id, IsOnline = false, Ip = device.IpAddress, Type = device.Type, ParentDevice = device };
 
+            bool isNvrOrDvr = device.Type?.ToLower().Contains("nvr") == true || device.Type?.ToLower().Contains("dvr") == true || device.ChannelCount > 1;
+
             // Populate channels from pre-fetched list in Tag if it exists
             if (device.Tag is List<Vms.Core.Models.ChannelInfo> cachedChannels && cachedChannels.Count > 0)
             {
-                // If it's a multi-channel device (NVR/DVR), always add the sub-items
-                bool isMulti = device.Type?.ToLower() == "nvr" || device.Type?.ToLower() == "dvr" || cachedChannels.Count > 1;
-
-                if (isMulti)
+                if (isNvrOrDvr)
                 {
                     foreach (var cId in cachedChannels)
                     {
@@ -413,13 +467,17 @@ namespace Vms.Desktop.ViewModels
                             DeviceId = cId.DeviceId,
                             ChannelIndex = cId.ChannelIndex,
                             Id = cId.Id,
-                            // FORCE ONLINE for NVR channels so they are ALWAYS selectable.
-                            // This shifts the connection attempt to the Play command.
-                            IsOnline = (device.Type?.ToLower() == "nvr") || cId.IsOnline,
+                            IsOnline = cId.IsOnline,
                             ParentDevice = device
                         });
                     }
                 }
+            }
+            else if (isNvrOrDvr)
+            {
+                // NOTE: We no longer generate hardcoded "Channel X" fallbacks here. 
+                // We rely strictly on the Bridge-filtered channel list or the background sync to populate this.
+                // This prevents the UI from showing 32 generic offline slots.
             }
             else if (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc")
             {
@@ -447,15 +505,10 @@ namespace Vms.Desktop.ViewModels
             try
             {
                 device.IpAddress = node.Ip;
+                device.Type = node.Type;
                 
                 // Use Task.Run to keep the UI thread absolutely smooth during background login
                 bool isOnline = await Task.Run(() => _deviceService.Login(device));
-                // INTEGRATION: If local SDK login failed but the Bridge reports the device as online (via P2P), trust the Bridge.
-                if (!isOnline && device.Status?.ToLower() == "online")
-                {
-                    isOnline = true;
-                }
-
                 // Infer type if missing or "unknown"
                 if (string.IsNullOrEmpty(node.Type) || node.Type == "unknown")
                 {
@@ -467,47 +520,70 @@ namespace Vms.Desktop.ViewModels
                                 node.Type?.ToLower().Contains("ipc") == true ||
                                 device.Port == 9008;
 
-                if (!isOnline && isCamera)
+                bool isP2pConnection = device.IpAddress?.ToLower().Contains("p2p") == true;
+
+                if (!isOnline && isCamera && !isP2pConnection)
                 {
-                    bool isOnvifOk = await _probeService.ProbeOnvifAvailabilityAsync(device.IpAddress, 80) ||
-                                     await _probeService.ProbeOnvifAvailabilityAsync(device.IpAddress, 8080) ||
-                                     await _probeService.ProbeOnvifAvailabilityAsync(device.IpAddress, 8000);
+                    string safeIp = device.IpAddress ?? "";
+                    // To prevent false positives where an offline camera's IP answers on port 80 due to routers/web servers, verify ONVIF device info response.
+                    var devInfo = await _probeService.FetchDeviceInfoAsync(safeIp, device.Port > 0 ? device.Port : 80, device.Username ?? "admin", device.Password ?? "");
+                    if (devInfo == null && device.Port != 80)
+                        devInfo = await _probeService.FetchDeviceInfoAsync(safeIp, 80, device.Username ?? "admin", device.Password ?? "");
+
+                    bool isOnvifOk = devInfo != null;
+                    // Preserve simple TCP check fallback for known alternate ports or if specifically requested
+                    if (!isOnvifOk && (device.Port == 8080 || device.Port == 8000))
+                    {
+                        isOnvifOk = await _probeService.ProbeOnvifAvailabilityAsync(safeIp, device.Port);
+                    }
+
                     if (isOnvifOk) { isOnline = true; device.SdkSessionId = -3; }
                 }
 
-                if (!isOnline && isCamera && device.IpAddress.Contains("192.168.1.142")) { device.Port = 9000; isOnline = _deviceService.Login(device); }
+                // Real-time probing logic continues...
                 dispatcher.Invoke(() =>
                 {
-                    node.IsOnline = isOnline;
-                    node.Ip = device.IpAddress;
-
-                    // Clean name: remove templates if it's just an IP-based name
-                    string clean = device.Name.Replace(" [Offline]", "").Replace(" [Online]", "");
-                    if (clean.StartsWith("IPC @ ") || clean.StartsWith("Device @ "))
+                    // RULE: If the Bridge already reported the device as ONLINE, we trust it for the UI.
+                    // We only update to OFFLINE if it's a LAN device (where we have direct visibility) 
+                    // or if the Bridge also thinks it's offline.
+                    bool isP2p = device.IpAddress?.ToLower().Contains("p2p") == true || !string.IsNullOrEmpty(device.CloudId);
+                    
+                    if (isOnline)
                     {
-                        // User hasn't set a friendly name yet - it's just the template from discovery
-                        // For now we keep it so they see the IP, but we ensure it's marked Online correctly
+                        node.IsOnline = true;
                     }
-                    node.Name = isOnline ? clean : $"{clean} [Offline]";
+                    else if (!isP2p)
+                    {
+                        // For LAN devices, our local probe is authoritative
+                        node.IsOnline = false;
+                    }
+                    // Else: keep the status from the Bridge (likely online)
+
+                    node.Ip = device.IpAddress ?? "";
+
+                    // Removed hardcoded name-mangling logic. 
+                    // Status is now displayed via IsOnline property and XAML triggers.
+                    
+                    // Sync the single channel sub-node status for standalone IPCs
+                    if (node.Channels.Count == 1 && (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc"))
+                    {
+                        node.Channels[0].IsOnline = isOnline;
+                        node.Channels[0].Name = node.Name;
+                    }
                 });
 
-                // SYNC STATUS to Bridge if online
-                if (isOnline)
-                {
-                    try
-                    {
-                        var api = ServiceLocator.ApiService ?? new Vms.Desktop.Services.ApiService();
-                        // This ensures the Bridge (and other clients) know the device is reachable
-                        await api.UpdateDeviceStatusAsync(device.Id, "online");
-                    }
-                    catch { }
-                }
+                // NOTE: We no longer push status updates back to the Bridge from the Desktop's warmup loop.
+                // The Bridge is the source of truth for global status; the Desktop only manages its local session state.
                 if (isOnline && (device.Type?.ToLower().Contains("nvr") == true || device.Type?.ToLower().Contains("dvr") == true))
                 {
-                    // PIPELINE PROTECTION: If channels were already loaded from Bridge (Sync/LoadRealDevices), 
-                    // do NOT clear them. Clearing them and re-probing locally often fails over NAT/WAN, 
-                    // causing green NVRs to show red channels.
-                    bool alreadyHasBridgeData = node.Channels.Count > 1 && !node.Channels.Any(c => c.Name.Contains("Loading"));
+                    bool nodeHasCustomNames = node.Channels.Any(c => 
+                        !string.IsNullOrWhiteSpace(c.Name) && 
+                        !c.Name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) && 
+                        !c.Name.StartsWith("Loading", StringComparison.OrdinalIgnoreCase) &&
+                        !c.Name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase));
+
+                    bool tagHasData = device.Tag is List<Vms.Core.Models.ChannelInfo> list && list.Count > 0;
+                    bool alreadyHasBridgeData = tagHasData || nodeHasCustomNames;
                     
                     if (!alreadyHasBridgeData)
                     {
@@ -575,7 +651,9 @@ namespace Vms.Desktop.ViewModels
 
         public async Task AddNatDevice()
         {
+            await Task.CompletedTask;
             var dialog = new Views.Dialogs.AddNatDeviceDialog();
+            dialog.OwnerId = _currentUserId ?? "69020ca5e480f349e9c13b3f";
             dialog.Owner = global::System.Windows.Application.Current.MainWindow;
             if (dialog.ShowDialog() == true)
             {
@@ -844,6 +922,90 @@ namespace Vms.Desktop.ViewModels
                 LoginViewModel.Username = "";
                 LoginViewModel.Password = "";
                 System.Diagnostics.Debug.WriteLine("Credentials cleared.");
+            }
+        }
+
+        private void ShowToast(string title, string message, string type = "Info", bool canPlayback = false)
+        {
+            global::System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            {
+                var notification = new NotificationItem
+                {
+                    CameraName = title,
+                    Message = message,
+                    Type = type,
+                    Timestamp = DateTime.Now,
+                    IsPlaybackSupported = canPlayback
+                };
+
+                Notifications.Insert(0, notification);
+                if (Notifications.Count > 10) Notifications.RemoveAt(Notifications.Count - 1);
+
+                OnPropertyChanged(nameof(HasNotifications));
+                OnPropertyChanged(nameof(RemainingNotificationsCount));
+                OnPropertyChanged(nameof(HasExtraNotifications));
+
+                Task.Delay(8000).ContinueWith(_ =>
+                {
+                    global::System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        Notifications.Remove(notification);
+                        OnPropertyChanged(nameof(HasNotifications));
+                        OnPropertyChanged(nameof(RemainingNotificationsCount));
+                        OnPropertyChanged(nameof(HasExtraNotifications));
+                    });
+                });
+            });
+        }
+
+        public async Task AddManualChannel(DeviceNodeViewModel node)
+        {
+            if (node == null || node.ParentDevice == null) return;
+
+            try
+            {
+                // 1. Fetch current device data from Bridge to get existing whitelist
+                using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
+                var getResponse = await http.GetAsync($"device/{node.ParentDevice.Id}");
+                if (!getResponse.IsSuccessStatusCode)
+                {
+                    ShowToast("System Error", "Failed to fetch device state from Bridge.", "Error");
+                    return;
+                }
+
+                var jsonString = await getResponse.Content.ReadAsStringAsync();
+                var deviceDto = System.Text.Json.JsonSerializer.Deserialize<BridgeDeviceStatusDto>(jsonString, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                
+                if (deviceDto == null) return;
+
+                // 2. Open management dialog
+                var dialog = new Views.Dialogs.ManualChannelDialog(deviceDto.WhitelistedChannelIndices ?? new List<int>());
+                dialog.Owner = global::System.Windows.Application.Current.MainWindow;
+                
+                if (dialog.ShowDialog() == true && dialog.WasUpdated)
+                {
+                    // 3. Update whitelist
+                    deviceDto.WhitelistedChannelIndices = dialog.WhitelistedIndices.ToList();
+
+                    // 4. Send update to Bridge
+                    var updateJson = System.Text.Json.JsonSerializer.Serialize(deviceDto);
+                    var content = new StringContent(updateJson, System.Text.Encoding.UTF8, "application/json");
+                    var putResponse = await http.PutAsync($"device/{node.ParentDevice.Id}", content);
+
+                    if (putResponse.IsSuccessStatusCode)
+                    {
+                        ShowToast(node.Name, "Hardware channel overrides updated successfully.", "Success");
+                        await SyncDevice(node);
+                    }
+                    else
+                    {
+                        ShowToast("Bridge Error", "Failed to update whitelist on Bridge.", "Error");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowToast("Error", ex.Message, "Error");
             }
         }
 

@@ -1,0 +1,45 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Language="1033" Manufacturer="ColorOn Tech" Name="Advanced Video Management System" Scope="perMachine" UpgradeCode="78A1B2C3-D4E5-4F60-8090-0A1B2C3D4E5F" Version="1.0.0.0">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."/>
+    <MediaTemplate EmbedCab="yes"/>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CompanyFolder" Name="ColorOn">
+        <Directory Id="INSTALLFOLDER" Name="VMS Suite"/>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="VMS Tech Suite"/>
+    </StandardDirectory>
+
+    <Icon Id="app_icon.ico" SourceFile="d:\project - Copy\VmsDesktopSolution\Vms.Desktop\Resources\app_icon.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="app_icon.ico" />
+
+    <ComponentGroup Directory="INSTALLFOLDER" Id="ProductComponents">
+      <!-- Core Executable Component with Shortcut -->
+      <Component Bitness="always64" Guid="A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D" Id="MainExecutable">
+        <File Id="VMSAppEXE" KeyPath="yes" Source="$(var.PublishPath)\Vms.Desktop.exe"/>
+        <Shortcut Advertise="yes" Description="Launches the Video Management System" Directory="ApplicationProgramsFolder" Id="ApplicationStartMenuShortcut" Name="VMS Core Client" WorkingDirectory="INSTALLFOLDER" Icon="app_icon.ico"/>
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Directory="ApplicationProgramsFolder" Id="ShortcutsGroup">
+      <Component Guid="C3D4E5F6-A7B8-4C9D-0E1F-2A3B4C5D6E7F" Id="CleanupShortcuts">
+        <RemoveFolder Id="CleanUpApplicationProgramsFolder" On="uninstall"/>
+        <RegistryValue Key="Software\ColorOn\VMSInstaller" KeyPath="yes" Name="installed" Root="HKCU" Type="integer" Value="1"/>
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="ProductFeature" Level="1" Title="VMS Core Installation">
+      <ComponentGroupRef Id="ProductComponents"/>
+      <ComponentGroupRef Id="ShortcutsGroup"/>
+      <ComponentGroupRef Id="AppDependencies"/>
+    </Feature>
+
+  </Package>
+</Wix>

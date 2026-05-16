@@ -38,6 +38,7 @@ namespace Vms.Desktop.Services
         private HubConnection? _hubConnection;
         public event Action<AlarmEventDto>? OnAlarmReceived;
         public event Action<DeviceStatusDto>? OnDeviceStatusChanged;
+        public event Action<BridgeDeviceDto>? OnDeviceUpdated;
         public event Action<bool>? OnBridgeStatusChanged;
 
         public bool IsRemoteMode => _isRemoteMode;
@@ -107,6 +108,9 @@ namespace Vms.Desktop.Services
                 await _hubConnection.DisposeAsync();
                 _hubConnection = null;
             }
+            
+            // Re-connect to LOCAL Hub
+            await ConnectSignalRAsync();
         }
 
         /// <summary>Returns the current base address for direct HttpClient usage if needed.</summary>
@@ -151,16 +155,27 @@ namespace Vms.Desktop.Services
         {
             if (_hubConnection != null) await _hubConnection.DisposeAsync();
 
+            string hubUrl = _isRemoteMode 
+                ? $"{RemoteHubBase}?access_token={_accessToken}" 
+                : "http://localhost:5001/hubs/events";
+
             _hubConnection = new HubConnectionBuilder()
-                .WithUrl($"{RemoteHubBase}?access_token={_accessToken}")
+                .WithUrl(hubUrl)
                 .WithAutomaticReconnect(new[] { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) })
                 .Build();
 
             _hubConnection.On<AlarmEventDto>("AlarmEvent", alarm =>
                 OnAlarmReceived?.Invoke(alarm));
 
-            _hubConnection.On<DeviceStatusDto>("DeviceStatusChange", status =>
-                OnDeviceStatusChanged?.Invoke(status));
+            _hubConnection.On<DeviceStatusDto>("DeviceStatusChange", (statusDto) =>
+            {
+                OnDeviceStatusChanged?.Invoke(statusDto);
+            });
+
+            _hubConnection.On<BridgeDeviceDto>("DeviceUpdated", (device) =>
+            {
+                OnDeviceUpdated?.Invoke(device);
+            });
 
             _hubConnection.On<BridgeStatusDto>("BridgeStatus", status =>
                 OnBridgeStatusChanged?.Invoke(status.Online));
@@ -193,13 +208,51 @@ namespace Vms.Desktop.Services
         // HTTP helpers — automatically refresh token & apply auth
         // ═══════════════════════════════════════════════════════════════
 
+        public static void EnsureBridgeRunning()
+        {
+            try
+            {
+                var processes = System.Diagnostics.Process.GetProcessesByName("TvtBridge");
+                if (processes.Length == 0)
+                {
+                    string bridgePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TvtBridge.exe");
+                    if (System.IO.File.Exists(bridgePath))
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = bridgePath,
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ApiService] Failed to ensure bridge: {ex.Message}");
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // HTTP helpers — automatically refresh token & apply auth
+        // ═══════════════════════════════════════════════════════════════
+
         private async Task<T?> GetAsync<T>(string relativeUrl, CancellationToken ct = default)
         {
             await EnsureTokenFreshAsync();
             try
             {
-                var result = await _client.GetFromJsonAsync<T>(relativeUrl, ct);
-                return result;
+                return await _client.GetFromJsonAsync<T>(relativeUrl, ct);
+            }
+            catch (HttpRequestException)
+            {
+                if (!_isRemoteMode)
+                {
+                    EnsureBridgeRunning();
+                    await Task.Delay(2000, ct); // Wait for bridge to start
+                    try { return await _client.GetFromJsonAsync<T>(relativeUrl, ct); } catch { }
+                }
+                return default;
             }
             catch { return default; }
         }
@@ -211,6 +264,19 @@ namespace Vms.Desktop.Services
             {
                 var resp = await _client.PostAsJsonAsync(relativeUrl, body, ct);
                 return resp.IsSuccessStatusCode;
+            }
+            catch (HttpRequestException)
+            {
+                if (!_isRemoteMode)
+                {
+                    EnsureBridgeRunning();
+                    await Task.Delay(2000, ct);
+                    try { 
+                        var resp = await _client.PostAsJsonAsync(relativeUrl, body, ct); 
+                        return resp.IsSuccessStatusCode;
+                    } catch { }
+                }
+                return false;
             }
             catch { return false; }
         }
@@ -224,6 +290,21 @@ namespace Vms.Desktop.Services
                 if (!resp.IsSuccessStatusCode) return default;
                 var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                 return await resp.Content.ReadFromJsonAsync<T>(opts, ct);
+            }
+            catch (HttpRequestException)
+            {
+                if (!_isRemoteMode)
+                {
+                    EnsureBridgeRunning();
+                    await Task.Delay(2000, ct);
+                    try {
+                        var resp = await _client.PostAsJsonAsync(relativeUrl, body, ct);
+                        if (!resp.IsSuccessStatusCode) return default;
+                        var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                        return await resp.Content.ReadFromJsonAsync<T>(opts, ct);
+                    } catch { }
+                }
+                return default;
             }
             catch { return default; }
         }
@@ -249,38 +330,51 @@ namespace Vms.Desktop.Services
                 return (new SavedUser { Username = username, DisplayName = username }, null);
             }
 
-            try
+            async Task<(SavedUser? User, string? ErrorMessage)> TryLogin()
             {
-                var resp = await _client.PostAsJsonAsync("user/login", new { Username = username, Password = password });
-                if (resp == null)
+                try
                 {
-                    return (null, "Unable to reach the local bridge service. Please start the bridge and try again.");
-                }
+                    var resp = await _client.PostAsJsonAsync("user/login", new { Username = username, Password = password });
+                    if (resp == null) return (null, "Bridge connection lost.");
 
-                if (!resp.IsSuccessStatusCode)
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                            return (null, "Invalid credentials. Please try again.");
+
+                        return (null, "The bridge responded with an error. Please check bridge status and try again.");
+                    }
+
+                    var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                    var payload = await resp.Content.ReadFromJsonAsync<ApiResponse<SavedUser>>(opts);
+                    return (payload?.Data, payload == null ? "Invalid response from bridge." : null);
+                }
+                catch (System.Net.Http.HttpRequestException)
                 {
-                    if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                        return (null, "Invalid credentials. Please try again.");
-
-                    return (null, "The bridge responded with an error. Please check bridge status and try again.");
+                    return (null, "BRIDGE_DOWN");
                 }
+                catch (TaskCanceledException)
+                {
+                    return (null, "Login timed out. Please ensure the bridge is running.");
+                }
+                catch (Exception ex)
+                {
+                    return (null, $"Login error: {ex.Message}");
+                }
+            }
 
-                var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                var payload = await resp.Content.ReadFromJsonAsync<ApiResponse<SavedUser>>(opts);
-                return (payload?.Data, payload == null ? "Invalid response from bridge." : null);
-            }
-            catch (System.Net.Http.HttpRequestException)
+            var firstAttempt = await TryLogin();
+            if (firstAttempt.ErrorMessage == "BRIDGE_DOWN")
             {
-                return (null, "Unable to reach the local bridge service. Please start the bridge and try again.");
+                EnsureBridgeRunning();
+                await Task.Delay(2500); // Wait for bridge to warm up
+                var secondAttempt = await TryLogin();
+                if (secondAttempt.ErrorMessage == "BRIDGE_DOWN")
+                    return (null, "Unable to reach the local bridge service. Please ensure TvtBridge.exe is running.");
+                return secondAttempt;
             }
-            catch (TaskCanceledException)
-            {
-                return (null, "Login timed out. Please ensure the bridge is running and try again.");
-            }
-            catch (Exception)
-            {
-                return (null, "Unexpected login error. Please try again.");
-            }
+
+            return firstAttempt;
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -373,16 +467,70 @@ namespace Vms.Desktop.Services
         // Playback APIs
         // ═══════════════════════════════════════════════════════════════
 
-        public async Task<object?> SearchPlayback(string deviceId, int channelId, DateTime start, DateTime end)
+        public async Task<List<RecordingFileInfoDto>> SearchPlaybackFilesAsync(string deviceId, int channelId, DateTime start, DateTime end)
         {
-            var url = _isRemoteMode ? "playback/search" : "playback/search";
-            return await PostAsync<object>(url, new { deviceId, channelId, startTime = start, endTime = end });
+            await EnsureTokenFreshAsync();
+            string sStr = Uri.EscapeDataString(start.ToString("o"));
+            string eStr = Uri.EscapeDataString(end.ToString("o"));
+
+            if (_isRemoteMode)
+            {
+                var url = $"playback/search?sessionId={deviceId}&channelId={channelId}&startTime={sStr}&endTime={eStr}";
+                return await GetAsync<List<RecordingFileInfoDto>>(url) ?? new List<RecordingFileInfoDto>();
+            }
+            else
+            {
+                var url = $"playback/search?sessionId={deviceId}&channelId={channelId}&startTime={sStr}&endTime={eStr}";
+                return await GetAsync<List<RecordingFileInfoDto>>(url) ?? new List<RecordingFileInfoDto>();
+            }
         }
 
-        public async Task<PlaybackStartResult?> StartPlayback(string deviceId, int channelId, DateTime start, DateTime end, int speed = 1)
+        public async Task<LiveStreamInfo?> StartPlaybackWebSocketAsync(string deviceId, int channelId, DateTime start, DateTime end, int streamType = 0)
         {
-            var url = _isRemoteMode ? "playback/start" : "playback/start";
-            return await PostAsync<PlaybackStartResult>(url, new { deviceId, channelId, startTime = start, endTime = end, speed });
+            await EnsureTokenFreshAsync();
+            string sStr = Uri.EscapeDataString(start.ToString("o"));
+            string eStr = Uri.EscapeDataString(end.ToString("o"));
+
+            if (_isRemoteMode)
+            {
+                // Try remote start POST if available on WAN gateway
+                var result = await PostAsync<WanStreamStartResponse>(
+                    "stream/playback/start",
+                    new { DeviceId = deviceId, ChannelId = channelId, StartTime = start, EndTime = end, StreamType = streamType });
+
+                if (result != null && !string.IsNullOrEmpty(result.WsUrl))
+                {
+                    var wsUrl = result.WsUrl.Replace("https://", "wss://").Replace("http://", "ws://")
+                        + $"?access_token={_accessToken}";
+
+                    return new LiveStreamInfo
+                    {
+                        SessionId = result.SessionId ?? Guid.NewGuid().ToString(),
+                        WebSocketUrl = wsUrl,
+                        IceServers = result.IceServers
+                    };
+                }
+
+                // Fallback to direct routing format if gateway uses proxy pass
+                string hostRem = _client.BaseAddress?.Host ?? "your-domain.com";
+                return new LiveStreamInfo
+                {
+                    SessionId = Guid.NewGuid().ToString(),
+                    WebSocketUrl = $"wss://{hostRem}/wan/api/playback/ws?sessionId={deviceId}&channelId={channelId}&streamType={streamType}&start={sStr}&end={eStr}&access_token={_accessToken}"
+                };
+            }
+            else
+            {
+                var sessionId = Guid.NewGuid().ToString();
+                string host = _client.BaseAddress?.Host ?? "localhost";
+                int port = _client.BaseAddress?.Port ?? 5001;
+
+                return new LiveStreamInfo
+                {
+                    SessionId = sessionId,
+                    WebSocketUrl = $"ws://{host}:{port}/api/playback/ws?sessionId={deviceId}&channelId={channelId}&streamType={streamType}&start={sStr}&end={eStr}"
+                };
+            }
         }
 
         public async Task<bool> ControlPlayback(string sessionId, string action, long? seekPosition = null)
@@ -466,5 +614,15 @@ namespace Vms.Desktop.Services
     public class BridgeStatusDto
     {
         public bool Online { get; set; }
+    }
+
+    public class RecordingFileInfoDto
+    {
+        public string FileId { get; set; } = string.Empty;
+        public int ChannelId { get; set; }
+        public DateTime StartTime { get; set; }
+        public DateTime EndTime { get; set; }
+        public long FileSizeBytes { get; set; }
+        public int RecordingType { get; set; }
     }
 }

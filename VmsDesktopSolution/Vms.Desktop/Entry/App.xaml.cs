@@ -46,7 +46,7 @@ namespace Vms.Desktop.Entry
                 System.IO.File.WriteAllText("startup.log", "App Initializing...\n");
                 System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
                 
-                EnsureBridgeRunning();
+                Vms.Desktop.Services.ApiService.EnsureBridgeRunning();
 
                 System.IO.File.AppendAllText("startup.log", "Initializing SDK...\n");
                 DeviceService.InitSdk();
@@ -62,40 +62,6 @@ namespace Vms.Desktop.Entry
             } catch (Exception ex) {
                 System.IO.File.AppendAllText("startup.log", "CRASH: " + ex.ToString() + "\n");
                 MessageBox.Show("Startup Crash: " + ex.Message);
-            }
-        }
-
-        private void EnsureBridgeRunning()
-        {
-            try
-            {
-                var processes = System.Diagnostics.Process.GetProcessesByName("TvtBridge");
-                if (processes.Length == 0)
-                {
-                    string bridgePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TvtBridge.exe");
-                    if (System.IO.File.Exists(bridgePath))
-                    {
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = bridgePath,
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        });
-                        System.IO.File.AppendAllText("startup.log", "Started TvtBridge process.\n");
-                    }
-                    else
-                    {
-                        System.IO.File.AppendAllText("startup.log", "TvtBridge.exe not found at " + bridgePath + "\n");
-                    }
-                }
-                else
-                {
-                    System.IO.File.AppendAllText("startup.log", "TvtBridge is already running.\n");
-                }
-            }
-            catch (Exception ex)
-            {
-                System.IO.File.AppendAllText("startup.log", "Failed to start bridge: " + ex.Message + "\n");
             }
         }
 

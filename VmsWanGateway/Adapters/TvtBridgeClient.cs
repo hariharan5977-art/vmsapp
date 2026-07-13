@@ -71,10 +71,44 @@ public class TvtBridgeClient
     /// <summary>Transparent proxy: returns raw HttpResponseMessage for streaming.</summary>
     public async Task<HttpResponseMessage> ProxyPostAsync(string path, HttpContent content, CancellationToken ct = default)
     {
-        try { return await _http.PostAsync(path, content, ct); }
+        try
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
+            return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
         catch (Exception ex)
         {
             _logger.LogError("[Bridge] ProxyPOST {path} failed: {err}", path, ex.Message);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.BadGateway);
+        }
+    }
+
+    /// <summary>Transparent proxy: returns raw HttpResponseMessage for streaming.</summary>
+    public async Task<HttpResponseMessage> ProxyPutAsync(string path, HttpContent content, CancellationToken ct = default)
+    {
+        try
+        {
+            var req = new HttpRequestMessage(HttpMethod.Put, path) { Content = content };
+            return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("[Bridge] ProxyPUT {path} failed: {err}", path, ex.Message);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.BadGateway);
+        }
+    }
+
+    /// <summary>Transparent proxy: returns raw HttpResponseMessage for streaming.</summary>
+    public async Task<HttpResponseMessage> ProxyDeleteAsync(string path, CancellationToken ct = default)
+    {
+        try
+        {
+            var req = new HttpRequestMessage(HttpMethod.Delete, path);
+            return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("[Bridge] ProxyDELETE {path} failed: {err}", path, ex.Message);
             return new HttpResponseMessage(System.Net.HttpStatusCode.BadGateway);
         }
     }
@@ -84,7 +118,7 @@ public class TvtBridgeClient
     {
         try
         {
-            var resp = await _http.GetAsync("/api/health", ct);
+            var resp = await _http.GetAsync("/api/device/health", ct);
             return resp.IsSuccessStatusCode;
         }
         catch { return false; }

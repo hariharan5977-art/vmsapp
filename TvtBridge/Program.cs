@@ -17,6 +17,66 @@ try {
     Console.WriteLine($"\n[Bridge Log Resume] {DateTime.Now}");
 } catch {}
 
+// --- DIAGNOSTICS: DLL LOAD TEST ---
+try {
+    Console.WriteLine("--- DIAGNOSTICS: DLL LOAD TEST ---");
+    string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+    Console.WriteLine($"Base Directory: {baseDir}");
+    
+    string[] dllsToTest = {
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+        "msvcp140.dll",
+        "msvcp140_1.dll",
+        "msvcp140_2.dll",
+        "msvcp140_atomic_wait.dll",
+        "concrt140.dll",
+        "vccorlib140.dll",
+        "msvcr100.dll",
+        "msvcp100.dll",
+        "opengl32.dll",
+        "glu32.dll",
+        "ddraw.dll",
+        "gdiplus.dll",
+        "msimg32.dll",
+        "oleacc.dll",
+        "oledlg.dll",
+        "uxtheme.dll",
+        "winspool.drv",
+        "SDL2.dll",
+        "glew32.dll",
+        "glut64.dll",
+        "OpensslSDK.dll",
+        "ShareLib.dll",
+        "Network.dll",
+        "NatClientSDK.dll",
+        "VADecoder.dll",
+        "VideoDisplaySDK.dll",
+        "DVR_NET_SDK.dll"
+    };
+
+    foreach (var dllName in dllsToTest) {
+        string targetDll = Path.Combine(baseDir, dllName);
+        if (File.Exists(targetDll)) {
+            IntPtr handle = NativeMethods.LoadLibrary(targetDll);
+            if (handle != IntPtr.Zero) {
+                Console.WriteLine($"✅ LoadLibrary SUCCESS for {dllName}");
+                NativeMethods.FreeLibrary(handle);
+            } else {
+                int err = Marshal.GetLastWin32Error();
+                Console.WriteLine($"❌ LoadLibrary FAILED for {dllName}. Win32 Error = {err}");
+            }
+        } else {
+            Console.WriteLine($"⚠️ File does NOT exist: {dllName}");
+        }
+    }
+    Console.WriteLine("----------------------------------");
+} catch (Exception ex) {
+    Console.WriteLine($"Fatal exception in diagnostics: {ex.Message}");
+}
+
+
+
 // Global Heartbeat Monitoring
 _ = Task.Run(async () => {
     while(true) {
@@ -141,11 +201,12 @@ app.MapHub<TvtBridge.Hubs.EventHub>("/hubs/events");
 // Initialize Native Decoding Engine
 _ = Task.Run(() => {
     try {
-        TvtBridge.Sdk.NativePlayerSDK.VA_Dec_Init();
+        int initResult = TvtBridge.Sdk.NativePlayerSDK.VA_Dec_Init();
+        Console.WriteLine($"[NATIVE-INIT] VA_Dec_Init returned: {initResult}");
         TvtBridge.Sdk.NativePlayerSDK.DISPLAY_Init();
         Console.WriteLine("✅ Native Decoding Engine Initialized");
     } catch (Exception ex) {
-        Console.WriteLine($"❌ Failed to init native engine: {ex.Message}");
+        Console.WriteLine($"❌ Failed to init native engine: {ex.Message}\n{ex.StackTrace}");
     }
 });
 
@@ -185,17 +246,8 @@ app.Lifetime.ApplicationStopping.Register(() =>
     Console.WriteLine($"🚀 Starting web server on http://localhost:5001");
     Console.WriteLine($"📚 Swagger UI available at: http://localhost:5001/swagger");
     
-    // Pre-warm FFmpeg to avoid cold-start lag on first stream
-    _ = Task.Run(() => {
-        try {
-            var psi = new System.Diagnostics.ProcessStartInfo("ffmpeg", "-version") { 
-                CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true 
-            };
-            using var p = System.Diagnostics.Process.Start(psi);
-            p?.WaitForExit(2000);
-            Console.WriteLine("✅ FFmpeg pre-warmed");
-        } catch { }
-    });
+    // Pure SDK callback streaming — no FFmpeg needed.
+
 
 try
 {
@@ -212,6 +264,12 @@ catch (Exception ex)
 public static partial class NativeMethods {
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetProcessDPIAware();
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Ansi)]
+    public static extern IntPtr LoadLibrary(string lpFileName);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool FreeLibrary(IntPtr hModule);
 }
 
 /// <summary>Writes to two TextWriters simultaneously (tee pattern).</summary>

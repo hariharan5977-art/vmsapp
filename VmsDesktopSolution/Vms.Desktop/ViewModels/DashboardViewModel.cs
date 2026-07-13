@@ -134,10 +134,11 @@ namespace Vms.Desktop.ViewModels
         {
             if (Devices == null) return;
 
-            TotalDevices = Devices.Count;
-            OnlineDevices = Devices.Count(d => d.IsOnline); 
+            var realDevices = Devices.Where(d => d.Id != "loading").ToList();
+            TotalDevices = realDevices.Count;
+            OnlineDevices = realDevices.Count(d => d.IsOnline); 
             OfflineDevices = TotalDevices - OnlineDevices;
-            TotalNvrs = Devices.Count(d => (d.Type != null && d.Type.ToLower() == "nvr") || d.Name.ToLower().Contains("nvr")); 
+            TotalNvrs = realDevices.Count(d => (d.Type != null && d.Type.ToLower() == "nvr") || d.Name.ToLower().Contains("nvr")); 
             TotalCameras = TotalDevices - TotalNvrs;
         }
 
@@ -172,47 +173,65 @@ namespace Vms.Desktop.ViewModels
                             storage = await ServiceLocator.DeviceService.GetStorageInfoAsync(devNode.ParentDevice!);
                         }
 
-                        if (storage != null && storage.TotalCapacityBytes > 0)
+                        if (storage != null)
                         {
-                            totalCap += storage.TotalCapacityBytes;
-                            totalFree += storage.FreeSpaceBytes;
-                            
-                            // Update individual node for UI display on Device Cards
-                            devNode.StoragePercentage = storage.UsedPercentage;
-                            double gb_used = (storage.TotalCapacityBytes - storage.FreeSpaceBytes) / (1024.0 * 1024 * 1024);
-                            double gb_total = storage.TotalCapacityBytes / (1024.0 * 1024 * 1024);
-                            devNode.StorageText = $"{gb_used:F1} / {gb_total:F0} GB";
-                            devNode.HasStorageData = true;
-
-                            // Create separate NVR item
-                            double capBytes = storage.TotalCapacityBytes;
-                            double freeBytes = storage.FreeSpaceBytes;
-                            double usedBytes = capBytes - freeBytes;
-                            double pct = storage.UsedPercentage;
-
-                            string usageStr;
-                            if (capBytes >= (1024L * 1024 * 1024 * 1024))
+                            if (storage.TotalCapacityBytes > 0)
                             {
-                                double totalTb = capBytes / (1024.0 * 1024.0 * 1024.0 * 1024.0);
-                                double usedTb = usedBytes / (1024.0 * 1024.0 * 1024.0 * 1024.0);
-                                usageStr = $"{usedTb:F1} TB / {totalTb:F1} TB ({pct:F0}%)";
+                                totalCap += storage.TotalCapacityBytes;
+                                totalFree += storage.FreeSpaceBytes;
+                                
+                                // Update individual node for UI display on Device Cards
+                                devNode.StoragePercentage = storage.UsedPercentage;
+                                double gb_used = (storage.TotalCapacityBytes - storage.FreeSpaceBytes) / (1024.0 * 1024 * 1024);
+                                double gb_total = storage.TotalCapacityBytes / (1024.0 * 1024 * 1024);
+                                devNode.StorageText = $"{gb_used:F1} / {gb_total:F0} GB";
+                                devNode.HasStorageData = true;
+
+                                // Create separate NVR item
+                                double capBytes = storage.TotalCapacityBytes;
+                                double freeBytes = storage.FreeSpaceBytes;
+                                double usedBytes = capBytes - freeBytes;
+                                double pct = storage.UsedPercentage;
+
+                                string usageStr;
+                                if (capBytes >= (1024L * 1024 * 1024 * 1024))
+                                {
+                                    double totalTb = capBytes / (1024.0 * 1024.0 * 1024.0 * 1024.0);
+                                    double usedTb = usedBytes / (1024.0 * 1024.0 * 1024.0 * 1024.0);
+                                    usageStr = $"{usedTb:F1} TB / {totalTb:F1} TB ({pct:F0}%)";
+                                }
+                                else
+                                {
+                                    double totalGb = capBytes / (1024.0 * 1024.0 * 1024.0);
+                                    double usedGb = usedBytes / (1024.0 * 1024.0 * 1024.0);
+                                    usageStr = $"{usedGb:F1} GB / {totalGb:F1} GB ({pct:F0}%)";
+                                }
+
+                                string col = pct < 80 ? "#10B981" : (pct < 95 ? "#F59E0B" : "#EF4444");
+
+                                tempStorages.Add(new NvrStorageViewModel
+                                {
+                                    NvrName = string.IsNullOrWhiteSpace(devNode.Name) ? "NVR Device" : devNode.Name,
+                                    StorageUsage = usageStr,
+                                    StoragePercentage = pct,
+                                    StorageColor = col
+                                });
                             }
                             else
                             {
-                                double totalGb = capBytes / (1024.0 * 1024.0 * 1024.0);
-                                double usedGb = usedBytes / (1024.0 * 1024.0 * 1024.0);
-                                usageStr = $"{usedGb:F1} GB / {totalGb:F1} GB ({pct:F0}%)";
+                                // Device is online but has no HDD/storage capacity
+                                devNode.StoragePercentage = 0;
+                                devNode.StorageText = "No Disk";
+                                devNode.HasStorageData = true;
+
+                                tempStorages.Add(new NvrStorageViewModel
+                                {
+                                    NvrName = string.IsNullOrWhiteSpace(devNode.Name) ? "NVR Device" : devNode.Name,
+                                    StorageUsage = "No Disk / 0 GB (0%)",
+                                    StoragePercentage = 0,
+                                    StorageColor = "#EF4444" // Red indicator for lack of recording capacity
+                                });
                             }
-
-                            string col = pct < 80 ? "#10B981" : (pct < 95 ? "#F59E0B" : "#EF4444");
-
-                            tempStorages.Add(new NvrStorageViewModel
-                            {
-                                NvrName = string.IsNullOrWhiteSpace(devNode.Name) ? "NVR Device" : devNode.Name,
-                                StorageUsage = usageStr,
-                                StoragePercentage = pct,
-                                StorageColor = col
-                            });
                         }
                     }
                 }

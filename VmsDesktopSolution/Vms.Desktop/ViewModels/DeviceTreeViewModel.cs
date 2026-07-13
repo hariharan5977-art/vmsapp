@@ -49,6 +49,14 @@ namespace Vms.Desktop.ViewModels
         public Vms.Core.Models.DeviceInfo? ParentDevice { get; set; }
 
         public ObservableCollection<ChannelNodeViewModel> Channels { get; } = new();
+
+        partial void OnIsOnlineChanged(bool value)
+        {
+            foreach (var ch in Channels)
+            {
+                ch.IsOnline = value;
+            }
+        }
     }
 
     public partial class ChannelNodeViewModel : ObservableObject

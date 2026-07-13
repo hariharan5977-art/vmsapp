@@ -5,20 +5,16 @@
     <Application.Resources>
          <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Resources/DarkTheme.xaml"/>
                 <ResourceDictionary Source="../Resources/Theme.xaml"/>
                 <ResourceDictionary Source="../Resources/Icons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-            
-            <Color x:Key="PrimaryBlue">#E54524</Color>
-            <Color x:Key="BgDark">#0F172A</Color>
-            <Color x:Key="SidebarBg">#1E293B</Color>
-            <Color x:Key="BorderColor">#334155</Color>
 
             <FontFamily x:Key="BrandFontFamily">/Resources/Fonts/EurostileExtendedBlack.ttf#Eurostile Extended Black, /Resources/Fonts/EurostileExtendedBlack.ttf#Eurostile Extended, /Resources/Fonts/EurostileExtendedBlack.ttf#Eurostile</FontFamily>
             <FontFamily x:Key="BrandFontFamilyAlt">/Resources/Fonts/EurostileExtendedBlack.ttf#Eurostile Extended Black, /Resources/Fonts/EurostileExtendedBlack.ttf#Eurostile Extended, /Resources/Fonts/EurostileExtendedBlack.ttf#Eurostile</FontFamily>
 
             <Style x:Key="TitleText" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                 <Setter Property="FontWeight" Value="Bold"/>
                 <Setter Property="FontSize" Value="24"/>
             </Style>

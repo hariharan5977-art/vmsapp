@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.SignalR.Client;
 using Vms.Desktop.Models;
+using Vms.Desktop.ViewModels;
 
 namespace Vms.Desktop.Services
 {
@@ -22,6 +23,8 @@ namespace Vms.Desktop.Services
     {
         // ── Mode config ──────────────────────────────────────────────────
         private const string LocalBaseUrl = "http://localhost:5001/api/";
+        private readonly string _localBaseUrl;
+        private readonly string _localHubUrl;
 
         // These are overridable at runtime so LoginViewModel can inject the user-entered gateway URL
         public static string RemoteGatewayBase = "https://your-domain.com/wan/";
@@ -33,6 +36,7 @@ namespace Vms.Desktop.Services
         private DateTime _tokenExpiry = DateTime.MinValue;
 
         private readonly HttpClient _client;
+        private readonly HttpClient _localHttpClient;
 
         // SignalR hub connection (remote mode only)
         private HubConnection? _hubConnection;
@@ -42,6 +46,7 @@ namespace Vms.Desktop.Services
         public event Action<bool>? OnBridgeStatusChanged;
 
         public bool IsRemoteMode => _isRemoteMode;
+        public string AccessToken => _accessToken;
 
         // ── Constructor ──────────────────────────────────────────────────
         public ApiService(string server = "localhost")
@@ -50,7 +55,17 @@ namespace Vms.Desktop.Services
             if (!baseUrl.StartsWith("http")) baseUrl = $"http://{server}:5001/api/";
             if (!baseUrl.EndsWith("/")) baseUrl += "/";
 
+            _localBaseUrl = baseUrl;
+            var uri = new Uri(baseUrl);
+            _localHubUrl = $"{uri.Scheme}://{uri.Authority}/hubs/events";
+
             _client = new HttpClient
+            {
+                BaseAddress = new Uri(baseUrl),
+                Timeout = TimeSpan.FromSeconds(30)
+            };
+
+            _localHttpClient = new HttpClient
             {
                 BaseAddress = new Uri(baseUrl),
                 Timeout = TimeSpan.FromSeconds(30)
@@ -66,7 +81,10 @@ namespace Vms.Desktop.Services
         {
             try
             {
-                using var loginClient = new HttpClient { BaseAddress = new Uri(RemoteGatewayBase) };
+                using var loginClient = new HttpClient { 
+                    BaseAddress = new Uri(RemoteGatewayBase),
+                    Timeout = TimeSpan.FromSeconds(30)
+                };
                 var resp = await loginClient.PostAsJsonAsync("auth/login",
                     new { Username = username, Password = password });
 
@@ -100,7 +118,7 @@ namespace Vms.Desktop.Services
             _isRemoteMode = false;
             _accessToken = "";
             _refreshToken = "";
-            _client.BaseAddress = new Uri(LocalBaseUrl);
+            _client.BaseAddress = new Uri(_localBaseUrl);
             _client.DefaultRequestHeaders.Authorization = null;
 
             if (_hubConnection != null)
@@ -157,7 +175,7 @@ namespace Vms.Desktop.Services
 
             string hubUrl = _isRemoteMode 
                 ? $"{RemoteHubBase}?access_token={_accessToken}" 
-                : "http://localhost:5001/hubs/events";
+                : _localHubUrl;
 
             _hubConnection = new HubConnectionBuilder()
                 .WithUrl(hubUrl)
@@ -394,6 +412,54 @@ namespace Vms.Desktop.Services
             return await GetAsync<List<T>>(url) ?? new List<T>();
         }
 
+        public async Task SyncDevicesToLocalBridgeAsync(List<BridgeDeviceStatusDto> devices)
+        {
+            if (!_isRemoteMode) return;
+            try
+            {
+                // Retrieve currently saved devices from the local bridge
+                var localDevices = await _localHttpClient.GetFromJsonAsync<List<BridgeDeviceStatusDto>>("device/list");
+                var localDeviceDict = new Dictionary<string, BridgeDeviceStatusDto>(StringComparer.OrdinalIgnoreCase);
+                if (localDevices != null)
+                {
+                    foreach (var d in localDevices)
+                    {
+                        if (!string.IsNullOrEmpty(d.Id))
+                        {
+                            localDeviceDict[d.Id] = d;
+                        }
+                    }
+                }
+
+                // Add or update the devices on the local bridge
+                foreach (var device in devices)
+                {
+                    if (string.IsNullOrEmpty(device.Id)) continue;
+                    
+                    if (localDeviceDict.ContainsKey(device.Id))
+                    {
+                        var resp = await _localHttpClient.PutAsJsonAsync($"device/{device.Id}", device);
+                        if (!resp.IsSuccessStatusCode)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[ApiService] Local bridge failed to update device {device.Name} ({device.Id})");
+                        }
+                    }
+                    else
+                    {
+                        var resp = await _localHttpClient.PostAsJsonAsync("device/add", device);
+                        if (!resp.IsSuccessStatusCode)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[ApiService] Local bridge failed to add device {device.Name} ({device.Id})");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ApiService] SyncDevicesToLocalBridgeAsync failed: {ex.Message}");
+            }
+        }
+
         public async Task<List<LanDeviceInfo>> LanSearchAsync(int timeout = 10, string? ownerId = null)
         {
             // LAN search is only possible in local mode
@@ -419,39 +485,64 @@ namespace Vms.Desktop.Services
         /// Local:  ws://localhost:5001/ws/live?...
         /// Remote: wss://your-domain.com/wan/stream/live/ws/{sessionId}?access_token=...
         /// </summary>
+        private static bool? _isDecoderFunctional = null;
+        public static bool IsDecoderFunctional()
+        {
+            if (_isDecoderFunctional.HasValue) return _isDecoderFunctional.Value;
+            try
+            {
+                Vms.SdkAdapter.Wrappers.NativePlayerSdk.VA_Dec_Init();
+                int id = -1;
+                int createRes = Vms.SdkAdapter.Wrappers.NativePlayerSdk.VA_Dec_CreateDecoder(ref id, 0); // test H264
+                if ((createRes == 0 || createRes == -103) && id >= 0)
+                {
+                    Vms.SdkAdapter.Wrappers.NativePlayerSdk.VA_Dec_DestroyDecoder(id);
+                    _isDecoderFunctional = true;
+                }
+                else
+                {
+                    _isDecoderFunctional = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ApiService] Decoder functionality test failed: {ex.Message}");
+                _isDecoderFunctional = false;
+            }
+            return _isDecoderFunctional.Value;
+        }
+
         public async Task<LiveStreamInfo?> StartLiveStreamAsync(string deviceId, int channelId, int streamType = 0)
         {
             if (_isRemoteMode)
             {
-                await EnsureTokenFreshAsync();
-                var result = await PostAsync<WanStreamStartResponse>(
-                    "stream/live/start",
-                    new { DeviceId = deviceId, ChannelId = channelId, StreamType = streamType });
-
-                if (result == null) return null;
-
-                // Append token to WS URL for auth
-                var wsUrl = result.WsUrl?.Replace("https://", "wss://").Replace("http://", "ws://")
-                    + $"?access_token={_accessToken}";
+                bool preferRaw = IsDecoderFunctional();
+                var resp = await PostAsync<WanStreamStartResponse>("stream/live/start", new { DeviceId = deviceId, ChannelId = channelId, StreamType = streamType, PreferRaw = preferRaw });
+                if (resp == null || string.IsNullOrEmpty(resp.SessionId) || string.IsNullOrEmpty(resp.WsUrl))
+                    return null;
+                
+                var baseUri = new Uri(RemoteGatewayBase);
+                string wsScheme = baseUri.Scheme == "https" ? "wss" : "ws";
+                string fullWsUrl = $"{wsScheme}://{baseUri.Authority}{resp.WsUrl}?access_token={_accessToken}";
 
                 return new LiveStreamInfo
                 {
-                    SessionId = result.SessionId ?? "",
-                    WebSocketUrl = wsUrl ?? "",
-                    IceServers = result.IceServers
+                    SessionId = resp.SessionId,
+                    WebSocketUrl = fullWsUrl,
+                    IceServers = resp.IceServers
                 };
             }
             else
             {
-                // Local mode: direct TvtBridge WebSocket URL
                 var sessionId = Guid.NewGuid().ToString();
-                string host = _client.BaseAddress?.Host ?? "localhost";
-                int port = _client.BaseAddress?.Port ?? 5001;
+                var localUri = new Uri(_localBaseUrl);
+                string host = localUri.Host;
+                int port = localUri.Port;
                 
                 return new LiveStreamInfo
                 {
                     SessionId = sessionId,
-                    WebSocketUrl = $"ws://{host}:{port}/api/live/ws?sessionId={sessionId}&deviceId={deviceId}&channelId={channelId}&streamType={streamType}",
+                    WebSocketUrl = $"ws://{host}:{port}/api/live/ws?sessionId={sessionId}&deviceId={deviceId}&channelId={channelId}&streamType={streamType}&preferRaw=true",
                     IceServers = null
                 };
             }
@@ -459,8 +550,46 @@ namespace Vms.Desktop.Services
 
         public async Task<bool> StopLiveStreamAsync(string sessionId)
         {
-            var url = _isRemoteMode ? $"stream/live/stop/{sessionId}" : $"stream/stop/{sessionId}";
-            return await PostAsync(url, new { });
+            if (_isRemoteMode)
+            {
+                return await PostAsync($"stream/live/stop/{sessionId}", new { });
+            }
+            else
+            {
+                try
+                {
+                    var resp = await _localHttpClient.PostAsync($"livestream/stopSession?sessionId={sessionId}", null);
+                    return resp.IsSuccessStatusCode;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Pre-warms the SDK session on the bridge for a device.
+        /// Call this proactively when the user selects a device so P2P/NAT login
+        /// completes in the background — eliminating startup latency when Play is clicked.
+        /// Fire-and-forget safe.
+        /// </summary>
+        public async Task PreWarmDeviceAsync(string deviceId)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(deviceId)) return;
+                
+                if (_isRemoteMode)
+                {
+                    await PostAsync($"stream/live/prewarm/{deviceId}", new { });
+                }
+                else
+                {
+                    await _localHttpClient.PostAsync($"livestream/prewarm/{deviceId}", null);
+                }
+            }
+            catch { /* fire-and-forget: never fail the caller */ }
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -469,10 +598,9 @@ namespace Vms.Desktop.Services
 
         public async Task<List<RecordingFileInfoDto>> SearchPlaybackFilesAsync(string deviceId, int channelId, DateTime start, DateTime end)
         {
-            await EnsureTokenFreshAsync();
             string sStr = Uri.EscapeDataString(start.ToString("o"));
             string eStr = Uri.EscapeDataString(end.ToString("o"));
-
+            
             if (_isRemoteMode)
             {
                 var url = $"playback/search?sessionId={deviceId}&channelId={channelId}&startTime={sStr}&endTime={eStr}";
@@ -481,13 +609,19 @@ namespace Vms.Desktop.Services
             else
             {
                 var url = $"playback/search?sessionId={deviceId}&channelId={channelId}&startTime={sStr}&endTime={eStr}";
-                return await GetAsync<List<RecordingFileInfoDto>>(url) ?? new List<RecordingFileInfoDto>();
+                try
+                {
+                    return await _localHttpClient.GetFromJsonAsync<List<RecordingFileInfoDto>>(url) ?? new List<RecordingFileInfoDto>();
+                }
+                catch
+                {
+                    return new List<RecordingFileInfoDto>();
+                }
             }
         }
 
         public async Task<LiveStreamInfo?> StartPlaybackWebSocketAsync(string deviceId, int channelId, DateTime start, DateTime end, int streamType = 0)
         {
-            await EnsureTokenFreshAsync();
             string sStr = Uri.EscapeDataString(start.ToString("o"));
             string eStr = Uri.EscapeDataString(end.ToString("o"));
 
@@ -500,13 +634,14 @@ namespace Vms.Desktop.Services
 
                 if (result != null && !string.IsNullOrEmpty(result.WsUrl))
                 {
-                    var wsUrl = result.WsUrl.Replace("https://", "wss://").Replace("http://", "ws://")
-                        + $"?access_token={_accessToken}";
+                    var baseUri = new Uri(RemoteGatewayBase);
+                    string wsScheme = baseUri.Scheme == "https" ? "wss" : "ws";
+                    string fullWsUrl = $"{wsScheme}://{baseUri.Authority}{result.WsUrl}?access_token={_accessToken}";
 
                     return new LiveStreamInfo
                     {
                         SessionId = result.SessionId ?? Guid.NewGuid().ToString(),
-                        WebSocketUrl = wsUrl,
+                        WebSocketUrl = fullWsUrl,
                         IceServers = result.IceServers
                     };
                 }
@@ -522,21 +657,131 @@ namespace Vms.Desktop.Services
             else
             {
                 var sessionId = Guid.NewGuid().ToString();
-                string host = _client.BaseAddress?.Host ?? "localhost";
-                int port = _client.BaseAddress?.Port ?? 5001;
+                var localUri = new Uri(_localBaseUrl);
+                string host = localUri.Host;
+                int port = localUri.Port;
 
                 return new LiveStreamInfo
                 {
                     SessionId = sessionId,
-                    WebSocketUrl = $"ws://{host}:{port}/api/playback/ws?sessionId={deviceId}&channelId={channelId}&streamType={streamType}&start={sStr}&end={eStr}"
+                    WebSocketUrl = $"ws://{host}:{port}/api/playback/ws?sessionId={deviceId}&channelId={channelId}&streamType={streamType}&start={sStr}&end={eStr}&playSessionId={sessionId}"
                 };
+            }
+        }
+
+        public async Task<(bool Success, string Message)> DownloadClipAsync(string sessionId, int channelId, DateTime start, DateTime end, string savePath)
+        {
+            try
+            {
+                var reqBody = new { sessionId, channelId, startTime = start, endTime = end };
+                
+                // 1. Start the download job
+                var startResp = _isRemoteMode 
+                    ? await PostAsync<System.Text.Json.JsonElement>("playback/download-start", reqBody)
+                    : await _localHttpClient.PostAsJsonAsync("playback/download-start", reqBody).ContinueWith(async t => {
+                          if (!t.Result.IsSuccessStatusCode) return default;
+                          return await t.Result.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                      }).Unwrap();
+
+                if (startResp.ValueKind == System.Text.Json.JsonValueKind.Undefined)
+                {
+                    return (false, "Failed to initiate download job on the bridge.");
+                }
+                
+                string jobId = startResp.TryGetProperty("jobId", out var jProp) ? jProp.GetString() ?? "" : "";
+                if (string.IsNullOrEmpty(jobId))
+                {
+                    return (false, "Download job started, but no JobId was returned.");
+                }
+
+                // 2. Poll for progress
+                int progress = 0;
+                while (progress < 100)
+                {
+                    await Task.Delay(2000); // Poll every 2 seconds
+                    
+                    var statusUrl = $"playback/download-status/{jobId}";
+                    System.Text.Json.JsonElement statusResp;
+
+                    if (_isRemoteMode)
+                    {
+                        var s = await GetAsync<System.Text.Json.JsonElement>(statusUrl);
+                        if (s.ValueKind == System.Text.Json.JsonValueKind.Undefined) continue;
+                        statusResp = s;
+                    }
+                    else
+                    {
+                        try { statusResp = await _localHttpClient.GetFromJsonAsync<System.Text.Json.JsonElement>(statusUrl); }
+                        catch { continue; }
+                    }
+
+                    if (statusResp.TryGetProperty("progress", out var pProp))
+                    {
+                        progress = pProp.GetInt32();
+                        if (progress < 0) return (false, "Download failed on the NVR.");
+                    }
+                }
+
+                // 3. Download the actual file stream
+                var fileUrl = $"playback/download-file/{jobId}";
+                var httpClient = _isRemoteMode ? _client : _localHttpClient;
+
+                using var fileResp = await httpClient.GetAsync(fileUrl, HttpCompletionOption.ResponseHeadersRead);
+                if (!fileResp.IsSuccessStatusCode)
+                {
+                    return (false, "Clip downloaded on bridge, but failed to retrieve the file stream.");
+                }
+
+                using var fs = new System.IO.FileStream(savePath, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None);
+                await fileResp.Content.CopyToAsync(fs);
+
+                return (true, $"Downloaded successfully to {savePath}");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Error downloading clip: {ex.Message}");
             }
         }
 
         public async Task<bool> ControlPlayback(string sessionId, string action, long? seekPosition = null)
         {
-            var url = _isRemoteMode ? "playback/control" : "playback/control";
-            return await PostAsync(url, new { sessionId, action, seekPosition });
+            if (_isRemoteMode)
+            {
+                var url = "playback/control";
+                return await PostAsync(url, new { sessionId, action, seekPosition });
+            }
+            else
+            {
+                try
+                {
+                    var resp = await _localHttpClient.PostAsJsonAsync("playback/control", new { sessionId, action, seekPosition });
+                    return resp.IsSuccessStatusCode;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
+
+        public async Task<bool> StopPlaybackStreamAsync(string sessionId)
+        {
+            if (_isRemoteMode)
+            {
+                return await PostAsync($"stream/playback/stop/{sessionId}", new { });
+            }
+            else
+            {
+                try
+                {
+                    var resp = await _localHttpClient.PostAsync($"playback/stop/{sessionId}", null);
+                    return resp.IsSuccessStatusCode;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -562,6 +807,7 @@ namespace Vms.Desktop.Services
         public void Dispose()
         {
             _client.Dispose();
+            _localHttpClient.Dispose();
             _hubConnection?.DisposeAsync().AsTask().Wait(1000);
         }
     }

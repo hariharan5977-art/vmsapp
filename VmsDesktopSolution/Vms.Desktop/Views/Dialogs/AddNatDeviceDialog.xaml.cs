@@ -34,6 +34,10 @@ namespace Vms.Desktop.Views.Dialogs
             try
             {
                 using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
+                if (ServiceLocator.ApiService.IsRemoteMode)
+                {
+                    http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServiceLocator.ApiService.AccessToken);
+                }
                 var request = new
                 {
                     SerialNumber = SerialNumber,

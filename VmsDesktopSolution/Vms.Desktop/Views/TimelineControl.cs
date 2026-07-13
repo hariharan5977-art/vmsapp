@@ -44,8 +44,20 @@ namespace Vms.Desktop.Views
 
         public TimelineControl()
         {
+            // Default background — will be overridden by theme at runtime
             this.Background = new SolidColorBrush(Color.FromRgb(22, 25, 37));
             this.ClipToBounds = true;
+
+            // Listen for theme changes so we repaint when resources change
+            this.Loaded += (s, e) => RefreshThemeColors();
+        }
+
+        private void RefreshThemeColors()
+        {
+            // Try to pick up the current theme's background brush from app resources
+            if (System.Windows.Application.Current?.Resources["BgDarkBrush"] is SolidColorBrush bg)
+                this.Background = bg;
+            InvalidateVisual();
         }
 
         protected override void OnRender(DrawingContext dc)
@@ -54,11 +66,34 @@ namespace Vms.Desktop.Views
             if (ActualWidth == 0 || ActualHeight == 0) return;
 
             var bgBrush = this.Background;
-            var borderPen = new Pen(new SolidColorBrush(Color.FromRgb(45, 51, 69)), 1);
-            var textBrush = new SolidColorBrush(Color.FromRgb(160, 174, 192));
-            var regularBrush = new SolidColorBrush(Color.FromRgb(42, 91, 215));
-            var motionBrush = new SolidColorBrush(Color.FromRgb(246, 173, 85));
-            var alarmBrush = new SolidColorBrush(Color.FromRgb(229, 62, 62));
+
+            // Detect theme: if background is light (luminance > 0.5) use dark ink, else light ink
+            bool isLightTheme = false;
+            if (bgBrush is SolidColorBrush solidBg)
+            {
+                var c = solidBg.Color;
+                double luminance = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
+                isLightTheme = luminance > 0.5;
+            }
+
+            // Also try to refresh background from resources each render
+            if (System.Windows.Application.Current?.Resources["BgDarkBrush"] is SolidColorBrush themeBg
+                && !ReferenceEquals(this.Background, themeBg))
+            {
+                bgBrush = themeBg;
+                this.Background = themeBg;
+                var c = themeBg.Color;
+                double luminance = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
+                isLightTheme = luminance > 0.5;
+            }
+
+            var tickColor    = isLightTheme ? Color.FromRgb(180, 195, 215) : Color.FromRgb(45, 51, 69);
+            var textColor    = isLightTheme ? Color.FromRgb(50,  65,  85)  : Color.FromRgb(160, 174, 192);
+            var borderPen    = new Pen(new SolidColorBrush(tickColor), 1);
+            var textBrush    = new SolidColorBrush(textColor);
+            var regularBrush = new SolidColorBrush(Color.FromRgb(42,  91, 215));
+            var motionBrush  = new SolidColorBrush(Color.FromRgb(246, 173, 85));
+            var alarmBrush   = new SolidColorBrush(Color.FromRgb(229, 62,  62));
 
             dc.DrawRectangle(bgBrush, null, new Rect(0, 0, ActualWidth, ActualHeight));
 

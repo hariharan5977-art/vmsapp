@@ -116,8 +116,9 @@ namespace TvtBridge.Services
         }
 
         private readonly ISdkSessionManager _sdkSessionManager;
+        private readonly IServiceProvider _serviceProvider;
 
-        public TvtDeviceService(ILogger<TvtDeviceService> logger, TvtBridge.Config.TvtSdkManager sdkManager, ITvtAlarmService alarmService, IDeviceManager deviceManager, ISdkSessionManager sdkSessionManager, IHubContext<EventHub> hubContext)
+        public TvtDeviceService(ILogger<TvtDeviceService> logger, TvtBridge.Config.TvtSdkManager sdkManager, ITvtAlarmService alarmService, IDeviceManager deviceManager, ISdkSessionManager sdkSessionManager, IHubContext<EventHub> hubContext, IServiceProvider serviceProvider)
         {
             _logger = logger;
             _sdkManager = sdkManager;
@@ -125,6 +126,7 @@ namespace TvtBridge.Services
             _deviceManager = deviceManager;
             _sdkSessionManager = sdkSessionManager;
             _hubContext = hubContext;
+            _serviceProvider = serviceProvider;
 
             // Start background tasks
             Task.Run(async () =>
@@ -258,6 +260,14 @@ namespace TvtBridge.Services
         {
             var device = _deviceManager.GetById(deviceId);
             if (device == null) return false;
+
+            // Prevent background sync collision (Error 9) if the device is actively streaming
+            var liveStreamService = _serviceProvider.GetService(typeof(ITvtLiveStreamService)) as ITvtLiveStreamService;
+            if (liveStreamService != null && liveStreamService.HasActiveStreams(deviceId))
+            {
+                _logger.LogInformation($"[Sync] Skipping sync for device {device.Name} ({deviceId}) because it has active live streams.");
+                return false;
+            }
 
             _logger.LogInformation($"[Sync] Starting sync for device {device.Name} ({device.IpAddress})");
 
@@ -1314,7 +1324,12 @@ namespace TvtBridge.Services
                     {
                         Marshal.StructureToPtr(diskInfo, ptr, false);
                         bool res = DevSdkHelper.NET_SDK_GetNextDiskInfo(diskHandle, ptr);
-                        if (!res) break;
+                        if (!res)
+                        {
+                            uint err = DevSdkHelper.NET_SDK_GetLastError();
+                            _logger.LogWarning($"[GetStorage] GetNextDiskInfo returned false on disk {i}. LastError: {err}");
+                            break;
+                        }
 
                         diskInfo = Marshal.PtrToStructure<NET_SDK_DISK_INFO>(ptr);
                         foundCount++;
@@ -1360,6 +1375,7 @@ namespace TvtBridge.Services
         }
 
         private DateTime _lastStatusCheck = DateTime.MinValue;
+        private readonly ConcurrentDictionary<string, DateTime> _lastP2PCheck = new();
 
         public async Task CheckAllDevicesStatusAsync()
         {
@@ -1378,18 +1394,68 @@ namespace TvtBridge.Services
             {
                 try
                 {
-                    int handle = await _sdkSessionManager.EnsureSessionAsync(dev.Id);
-                    bool isOnline = handle > 0;
-                    
-                    bool statusChanged = isOnline != (dev.Status?.ToLower() == "online");
-                    bool needsSync = isOnline && (dev.ChannelsList == null || dev.ChannelsList.Count == 0 || dev.Storage == null || dev.Storage.TotalDisks == 0 || (DateTime.UtcNow - dev.UpdatedAt > TimeSpan.FromMinutes(1)));
-
-                    if (statusChanged || needsSync)
+                    // Prevent background check/login collision (Error 9) if the device is actively streaming
+                    var liveStreamService = _serviceProvider.GetService(typeof(ITvtLiveStreamService)) as ITvtLiveStreamService;
+                    if (liveStreamService != null && liveStreamService.HasActiveStreams(dev.Id))
                     {
-                        if (statusChanged)
+                        _logger.LogInformation($"[StatusCheck] Skipping proactive status check for {dev.Name} because it has active live streams.");
+                        continue;
+                    }
+
+                    bool isP2P = dev.ConnectionMode?.ToLower() == "p2p" ||
+                                 (string.IsNullOrEmpty(dev.IpAddress) && !string.IsNullOrEmpty(dev.CloudId));
+                    
+                    int handle = -1;
+                    if (isP2P)
+                    {
+                        // 1. Check if we already have a valid session cached
+                        handle = _sdkSessionManager.GetSessionHandle(dev.Id);
+                        
+                        // 2. If no active session, check if we should throttle the background login check
+                        if (handle <= 0)
+                        {
+                            bool isCurrentlyOnline = dev.Status?.ToLower() == "online";
+                            TimeSpan throttleInterval = isCurrentlyOnline ? TimeSpan.FromMinutes(2) : TimeSpan.FromMinutes(5);
+                            
+                            if (_lastP2PCheck.TryGetValue(dev.Id, out var lastCheckTime) && 
+                                (DateTime.UtcNow - lastCheckTime < throttleInterval))
+                            {
+                                continue; // Skipped (throttled)
+                            }
+                            
+                            _logger.LogInformation($"[StatusCheck] Actively checking P2P device {dev.Name} (SN={dev.CloudId})");
+                            _lastP2PCheck[dev.Id] = DateTime.UtcNow;
+                            handle = await _sdkSessionManager.EnsureSessionAsync(dev.Id);
+                        }
+                    }
+                    else
+                    {
+                        handle = await _sdkSessionManager.EnsureSessionAsync(dev.Id);
+                    }
+
+                    bool isOnline = handle > 0;
+
+                    bool statusChanged = isOnline != (dev.Status?.ToLower() == "online");
+                    bool hasOnlineChannels = dev.ChannelsList != null && dev.ChannelsList.Any(c => c.Online || c.IsOnline);
+                    bool needsSync = isOnline && (dev.ChannelsList == null || dev.ChannelsList.Count == 0 || dev.Storage == null || dev.Storage.TotalDisks == 0 || (DateTime.UtcNow - dev.UpdatedAt > TimeSpan.FromHours(12)));
+
+                    if (statusChanged || needsSync || (!isOnline && hasOnlineChannels))
+                    {
+                        if (statusChanged || (!isOnline && hasOnlineChannels))
                         {
                             string newStatus = isOnline ? "online" : "offline";
                             dev.Status = newStatus;
+                            
+                            // Proactively mark channels offline locally to match DB propagation
+                            if (!isOnline && dev.ChannelsList != null)
+                            {
+                                foreach (var ch in dev.ChannelsList)
+                                {
+                                    ch.Online = false;
+                                    ch.IsOnline = false;
+                                }
+                            }
+                            
                             _deviceManager.UpdateStatus(dev.Id, newStatus);
                             _logger.LogInformation($"[StatusCheck] {dev.Name} changed to {newStatus.ToUpper()}");
 

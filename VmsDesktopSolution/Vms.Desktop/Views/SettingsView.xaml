@@ -1,0 +1,189 @@
+<UserControl x:Class="Vms.Desktop.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:Vms.Desktop.Views"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             mc:Ignorable="d" 
+             d:DesignHeight="700" d:DesignWidth="1100"
+             Background="Transparent">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Page Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="System Settings" Style="{StaticResource TitleText}" FontSize="24" FontWeight="Bold"/>
+            <TextBlock Text="Configure defaults for NVR systems and local desktop application settings" 
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <!-- Settings Content - TabControl -->
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+            <!-- NVR Settings Tab -->
+            <TabItem Header="NVR Configurations">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        
+                        <StackPanel Grid.Column="0" Margin="0,0,20,0">
+                            <!-- Card 1: Network & Connection Defaults -->
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,20">
+                                <StackPanel>
+                                    <TextBlock Text="Network &amp; Connection Defaults" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                    
+                                    <TextBlock Text="Default Connection Port" Style="{StaticResource StandardLabel}"/>
+                                    <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,18" Tag="6036"
+                                             Text="{Binding DefaultNvrPort, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                    <TextBlock Text="Auto-Synchronization Interval (Seconds)" Style="{StaticResource StandardLabel}"/>
+                                    <Grid Margin="0,0,0,18">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Slider Grid.Column="0" Minimum="10" Maximum="300" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center"
+                                                Value="{Binding NvrSyncIntervalSeconds}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding NvrSyncIntervalSeconds, StringFormat='{}{0}s'}" 
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" Width="40"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Card 2: Synchronization Preferences -->
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+                                <StackPanel>
+                                    <TextBlock Text="Synchronization Preferences" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                                    <CheckBox Content="Synchronize NVR channel names at startup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
+                                              IsChecked="{Binding AutoSyncOnStartup}"/>
+                                    
+                                    <TextBlock Text="Automatically queries name lists from registered NVRs on initialization." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,16" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Margin="20,0,0,0">
+                            <!-- Card 3: Initialization & Warmup -->
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+                                <StackPanel>
+                                    <TextBlock Text="Initialization &amp; Warmup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                                    <CheckBox Content="Perform background connection warmup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
+                                              IsChecked="{Binding BackgroundWarmupDevices}"/>
+                                    
+                                    <TextBlock Text="Initiates login handshakes immediately upon application startup. Makes playbacks and live feeds load much faster." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,16" TextWrapping="Wrap"/>
+
+                                    <TextBlock Text="Max Concurrent Warmup Tasks" Style="{StaticResource StandardLabel}"/>
+                                    <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding MaxConcurrentWarmups}" Margin="0,0,0,18">
+                                        <ComboBoxItem Content="2 Connection Tasks">
+                                            <ComboBoxItem.Tag>
+                                                <sys:Int32>2</sys:Int32>
+                                            </ComboBoxItem.Tag>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Content="4 Connection Tasks">
+                                            <ComboBoxItem.Tag>
+                                                <sys:Int32>4</sys:Int32>
+                                            </ComboBoxItem.Tag>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Content="8 Connection Tasks">
+                                            <ComboBoxItem.Tag>
+                                                <sys:Int32>8</sys:Int32>
+                                            </ComboBoxItem.Tag>
+                                        </ComboBoxItem>
+                                        <ComboBoxItem Content="16 Connection Tasks">
+                                            <ComboBoxItem.Tag>
+                                                <sys:Int32>16</sys:Int32>
+                                            </ComboBoxItem.Tag>
+                                        </ComboBoxItem>
+                                    </ComboBox>
+                                    <TextBlock Text="Limiting concurrent warmups prevents high network load during login on low-bandwidth setups." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Application Settings Tab -->
+            <TabItem Header="Application Settings">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        
+                        <StackPanel Grid.Column="0" Margin="0,0,20,0">
+                            <!-- Card 1: Visual Appearance -->
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,20">
+                                <StackPanel>
+                                    <TextBlock Text="Visual Appearance" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                    
+                                    <TextBlock Text="Interface Color Theme" Style="{StaticResource StandardLabel}"/>
+                                    <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding Theme}" Margin="0,0,0,18">
+                                        <ComboBoxItem Content="Dark Theme (Default)" Tag="Dark"/>
+                                        <ComboBoxItem Content="Light Theme" Tag="Light"/>
+                                        <ComboBoxItem Content="System Default" Tag="System"/>
+                                    </ComboBox>
+
+                                    <CheckBox Content="Auto-start first camera feed on login" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
+                                              IsChecked="{Binding AutoStartFirstDevice}"/>
+                                    <TextBlock Text="Automatically plays the first online video feed in Live View upon loading the main interface." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Margin="20,0,0,0">
+                            <!-- Card 2: Notifications & Audits -->
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+                                <StackPanel>
+                                    <TextBlock Text="Notifications &amp; Audits" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                                    <CheckBox Content="Enable audio alerts for alarms" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
+                                              IsChecked="{Binding EnableAudioNotifications}"/>
+                                    <TextBlock Text="Plays a subtle notification chime whenever a new camera motion or sensor alarm is received." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,18" TextWrapping="Wrap"/>
+
+                                    <TextBlock Text="Max Notifications In Toast List" Style="{StaticResource StandardLabel}"/>
+                                    <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,18" Tag="10"
+                                             Text="{Binding MaxNotificationCount, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                    <TextBlock Text="Log File Rollover Limit (MB)" Style="{StaticResource StandardLabel}"/>
+                                    <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,8" Tag="10"
+                                             Text="{Binding LogFileSizeLimitMb, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Save Button Bar -->
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,20,0,0" Margin="0,20,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Note: Visual adjustments (like Theme changes) will apply instantly."
+                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" FontStyle="Italic"/>
+                <Button Grid.Column="1" Content="Save Configurations" Style="{StaticResource PrimaryActionBtn}" Width="200" Command="{Binding SaveCommand}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

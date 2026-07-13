@@ -144,5 +144,20 @@ namespace TvtBridge.Controllers
             await _liveService.StopStreamSessionAsync(sessionId);
             return Ok(new { success = true });
         }
+
+        /// <summary>
+        /// Pre-warm: Proactively login to the device and cache the SDK session.
+        /// Call this when the user selects a device (before clicking Play) to
+        /// eliminate P2P login latency from the streaming startup path.
+        /// </summary>
+        [HttpPost("prewarm/{deviceId}")]
+        public async Task<IActionResult> PreWarmDevice(string deviceId)
+        {
+            if (string.IsNullOrWhiteSpace(deviceId))
+                return BadRequest(new { success = false, message = "deviceId required" });
+
+            bool ok = await _liveService.PreWarmSessionAsync(deviceId);
+            return Ok(new { success = ok, deviceId });
+        }
     }
 }

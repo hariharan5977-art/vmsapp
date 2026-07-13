@@ -702,7 +702,7 @@ namespace Vms.Desktop.ViewModels
                     dev.IsPlaybackPlaying = activeDeviceIds.Contains(dev.Id);
                     foreach (var ch in dev.Channels)
                     {
-                        ch.IsPlaybackPlaying = activeChannelIds.Contains(ch.Id) || (activeDeviceIds.Contains(dev.Id) && dev.Type?.ToLower() == "camera");
+                        ch.IsPlaybackPlaying = activeChannelIds.Contains(ch.Id) || (activeDeviceIds.Contains(dev.Id) && (dev.Type?.ToLower() == "camera" || dev.Type?.ToLower() == "ipc" || dev.Type?.ToLower() == "ptz"));
                     }
                 }
             });
@@ -734,7 +734,7 @@ namespace Vms.Desktop.ViewModels
         private bool _isMuted = true; // Tile starts muted; becomes audible when selected
 
         [ObservableProperty]
-        private Vms.Core.Models.StreamType _currentStreamType = Vms.Core.Models.StreamType.Main;
+        private Vms.Core.Models.StreamType _currentStreamType = Vms.Core.Models.StreamType.Sub;
 
         // --- Per-tile digital zoom state ---
         // Owned by the ViewModel so it persists correctly when WPF reuses the same

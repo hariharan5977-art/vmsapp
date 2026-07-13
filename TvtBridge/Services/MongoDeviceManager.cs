@@ -69,14 +69,47 @@ namespace TvtBridge.Services
 
                 // 1. User document check (Cameras and NVRs are now primarily here)
                 var userDocs = new List<BsonDocument>();
+                var userCollection = _devices.Database.GetCollection<BsonDocument>("users");
+
+                // Check if the target user has an Admin role
+                bool isUserAdmin = false;
+                if (targetId == AdminUserId || targetId == "all")
+                {
+                    isUserAdmin = true;
+                }
+                else
+                {
+                    try
+                    {
+                        var ids = new List<BsonValue> { targetId };
+                        if (targetId.Length == 24 && System.Text.RegularExpressions.Regex.IsMatch(targetId, "^[0-9a-fA-F]+$"))
+                        {
+                            try { ids.Add(ObjectId.Parse(targetId)); } catch { }
+                        }
+                        var idFilter = Builders<BsonDocument>.Filter.In("_id", ids);
+                        var userDoc = userCollection.Find(idFilter).FirstOrDefault();
+                        if (userDoc != null && userDoc.Contains("role"))
+                        {
+                            string role = userDoc["role"]?.ToString() ?? "";
+                            if (role.Equals("admin", StringComparison.OrdinalIgnoreCase))
+                            {
+                                isUserAdmin = true;
+                                _logger.LogInformation($"[Mongo] User {targetId} has Admin role. Elevating to global fetch.");
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning($"[Mongo] Failed to verify role for user {targetId}: {ex.Message}");
+                    }
+                }
 
                 try
                 {
-                    var userCollection = _devices.Database.GetCollection<BsonDocument>("users");
                     var totalCount = userCollection.CountDocuments(new BsonDocument()); // Synchronous version
                     _logger.LogInformation($"[Mongo] User collection has {totalCount} total documents.");
 
-                    if (targetId == "all" || targetId == AdminUserId || string.IsNullOrEmpty(targetId))
+                    if (isUserAdmin || targetId == "all" || targetId == AdminUserId || string.IsNullOrEmpty(targetId))
                     {
                         // GLOBAL ADMIN ACCESS: Force-fetch everything to ensure hardware connection by default
                         _logger.LogInformation($"[Mongo] Performing Global Administrative Fetch (Primary Handshake)...");
@@ -326,6 +359,14 @@ namespace TvtBridge.Services
                         .Set("nvrDvr.$[elem].isOnline", isOnlineJson)
                         .Set("nvrDvr.$[elem].Online", isOnlineJson);
 
+                    if (!isOnlineJson)
+                    {
+                        updateNvr = updateNvr
+                            .Set("nvrDvr.$[elem].channelsList.$[].Online", false)
+                            .Set("nvrDvr.$[elem].channelsList.$[].IsOnline", false)
+                            .Set("nvrDvr.$[elem].channelsList.$[].isOnline", false);
+                    }
+
                     var nvrFilterObj = new List<FilterDefinition<BsonDocument>>();
                     nvrFilterObj.Add(Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("nvrDvr", Builders<BsonValue>.Filter.Eq("_id", id)));
                     if (id.Length == 24 && ObjectId.TryParse(id, out var oid3))
@@ -458,10 +499,16 @@ namespace TvtBridge.Services
                 dev.Status = GetStr("status", "Status", "connectionStatus").Trim();
                 dev.CloudId = GetStr("cloudId", "CloudId", "szSN", "serialNumber", "SN").Trim();
                 dev.ConnectionMode = GetStr("connectionMode", "ConnectionMode").Trim().ToLower();
-                if (string.IsNullOrEmpty(dev.ConnectionMode))
+                if (string.IsNullOrEmpty(dev.ConnectionMode) || dev.ConnectionMode == "lan")
                 {
-                    // Heuristic: If it has a CloudId but no valid local IP, default to p2p
-                    dev.ConnectionMode = (!string.IsNullOrEmpty(dev.CloudId) && (string.IsNullOrEmpty(dev.IpAddress) || dev.IpAddress == "p2p.tvt.com")) ? "p2p" : "lan";
+                    if (!string.IsNullOrEmpty(dev.CloudId) && (string.IsNullOrEmpty(dev.IpAddress) || dev.IpAddress == "p2p.tvt.com"))
+                    {
+                        dev.ConnectionMode = "p2p";
+                    }
+                    else if (string.IsNullOrEmpty(dev.ConnectionMode))
+                    {
+                        dev.ConnectionMode = "lan";
+                    }
                 }
                 
                 // Ensure CloudId is uppercase but DO NOT replace O with 0
@@ -708,10 +755,11 @@ namespace TvtBridge.Services
 
         public void Remove(string id)
         {
-            if (_devices == null) return;
+            if (_devices == null || string.IsNullOrEmpty(id)) return;
             try
             {
                 bool deleted = false;
+                id = id.Trim();
 
                 // Legacy Global Deletion DISABLED as requested (Only User Arrays are managed)
                 _logger.LogInformation($"[Mongo] REMOVE({id}): Skipping legacy collections.");
@@ -720,27 +768,33 @@ namespace TvtBridge.Services
                 try
                 {
                     var usersCol = _devices.Database.GetCollection<BsonDocument>("users");
-                    var userFilters = new List<FilterDefinition<BsonDocument>>();
-                    userFilters.Add(Builders<BsonDocument>.Filter.Eq("_id", id));
-                    if (id.Length == 24) userFilters.Add(Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(id)));
 
-                    // Pull from BOTH possible arrays
-                    var pullCams = Builders<BsonDocument>.Update.PullFilter("cameras", Builders<BsonDocument>.Filter.Eq("_id", id));
-                    var pullNvrs = Builders<BsonDocument>.Update.PullFilter("nvrDvr", Builders<BsonDocument>.Filter.Eq("_id", id));
+                    // Build target filters to match only documents that contain the device
+                    var camFilter = id.Length == 24
+                        ? Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("cameras", Builders<BsonValue>.Filter.Or(Builders<BsonValue>.Filter.Eq("_id", id), Builders<BsonValue>.Filter.Eq("_id", ObjectId.Parse(id))))
+                        : Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("cameras", Builders<BsonValue>.Filter.Eq("_id", id));
 
-                    if (id.Length == 24)
-                    {
-                        var oid = ObjectId.Parse(id);
-                        pullCams = Builders<BsonDocument>.Update.Combine(pullCams, Builders<BsonDocument>.Update.PullFilter("cameras", Builders<BsonDocument>.Filter.Eq("_id", oid)));
-                        pullNvrs = Builders<BsonDocument>.Update.Combine(pullNvrs, Builders<BsonDocument>.Update.PullFilter("nvrDvr", Builders<BsonDocument>.Filter.Eq("_id", oid)));
-                    }
+                    var nvrFilter = id.Length == 24
+                        ? Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("nvrDvr", Builders<BsonValue>.Filter.Or(Builders<BsonValue>.Filter.Eq("_id", id), Builders<BsonValue>.Filter.Eq("_id", ObjectId.Parse(id))))
+                        : Builders<BsonDocument>.Filter.ElemMatch<BsonValue>("nvrDvr", Builders<BsonValue>.Filter.Eq("_id", id));
 
-                    var rC = usersCol.UpdateMany(Builders<BsonDocument>.Filter.Empty, pullCams);
-                    var rN = usersCol.UpdateMany(Builders<BsonDocument>.Filter.Empty, pullNvrs);
+                    // Build single clean pull filters to remove from array
+                    var pullFilter = id.Length == 24
+                        ? Builders<BsonDocument>.Filter.Or(Builders<BsonDocument>.Filter.Eq("_id", id), Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(id)))
+                        : Builders<BsonDocument>.Filter.Eq("_id", id);
+
+                    var pullCams = Builders<BsonDocument>.Update.PullFilter("cameras", pullFilter);
+                    var pullNvrs = Builders<BsonDocument>.Update.PullFilter("nvrDvr", pullFilter);
+
+                    var rC = usersCol.UpdateMany(camFilter, pullCams);
+                    var rN = usersCol.UpdateMany(nvrFilter, pullNvrs);
 
                     if (rC.ModifiedCount > 0 || rN.ModifiedCount > 0) deleted = true;
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning($"[Mongo] Remove({id}) inner array updates failed: {ex.Message}");
+                }
 
                 if (!deleted)
                     _logger.LogWarning($"[Mongo] Remove({id}): device not found in any collection.");

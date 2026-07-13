@@ -147,24 +147,38 @@ namespace Vms.SdkAdapter.Services
             return -1;
         }
 
+        private static readonly object _loginLock = new object();
+
         public bool Login(DeviceInfo device)
         {
-            if (!_isInitialized) InitSdk();
-            
-            string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
-            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] START for {device.Name} at {device.IpAddress}\n"); } catch {}
+            lock (_loginLock)
+            {
+                if (device.SdkSessionId > 0)
+                {
+                    // Already logged in by another thread
+                    return true;
+                }
+                if (device.SdkSessionId == -1)
+                {
+                    // Already failed login previously, don't retry until reloaded
+                    return false;
+                }
 
-            bool isNvr = device.Type?.ToLower() == "nvr" || device.Type?.ToLower() == "dvr" ||
-                         device.Type?.ToLower().Contains("nvr") == true || device.Type?.ToLower().Contains("dvr") == true;
-            bool isCamera = device.Type?.ToLower().Contains("camera") == true || device.Type?.ToLower().Contains("ipc") == true;
+                if (!_isInitialized) InitSdk();
+                
+                string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
+                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] START for {device.Name} at {device.IpAddress}\n"); } catch {}
 
-            // Log intention
-            try { 
-                System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] Device Type: {device.Type}, IsNvr: {isNvr}, IsIpc: {isCamera}\n"); 
-            } catch {}
+                bool isNvr = device.Type?.ToLower() == "nvr" || device.Type?.ToLower() == "dvr" ||
+                             device.Type?.ToLower().Contains("nvr") == true || device.Type?.ToLower().Contains("dvr") == true;
+                bool isCamera = device.Type?.ToLower().Contains("camera") == true || device.Type?.ToLower().Contains("ipc") == true;
 
+                // Log intention
+                try { 
+                    System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] Device Type: {device.Type}, IsNvr: {isNvr}, IsIpc: {isCamera}\n"); 
+                } catch {}
 
-            var devInfo = new NET_SDK_DEVICEINFO();
+                var devInfo = new NET_SDK_DEVICEINFO();
             
             List<ushort> portsToTry = new List<ushort> { (ushort)device.Port };
             if (!isNvr)
@@ -217,7 +231,7 @@ namespace Vms.SdkAdapter.Services
                 
                 if (!tcpReachable)
                 {
-                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP:{port} NOT reachable â€” skipping fallback SDK call.\n"); } catch {}
+                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP:{port} NOT reachable — skipping fallback SDK call.\n"); } catch {}
                     continue;
                 }
                 
@@ -254,54 +268,62 @@ namespace Vms.SdkAdapter.Services
                     int handleResult = -1;
                     var sdkTask = System.Threading.Tasks.Task.Run(() =>
                     {
-                        bool requiresP2p = !string.IsNullOrEmpty(device.CloudId) && 
-                                           (string.IsNullOrEmpty(device.IpAddress) || device.IpAddress == "p2p.tvt.com" || device.IpAddress.Contains("autonat"));
-
-                        if (requiresP2p)
+                        bool hasValidIp = !string.IsNullOrEmpty(device.IpAddress) && !device.IpAddress.Contains("tvt.com") && !device.IpAddress.Contains("autonat");
+                        
+                        // 1. Try Direct IP/TCP First
+                        if (hasValidIp)
                         {
-                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying P2P/NAT 2.0 with UID: {device.CloudId}\n"); } catch {}
+                            bool tcpIsActuallyOpen = false;
+                            try
+                            {
+                                using var tcpClient = new System.Net.Sockets.TcpClient();
+                                var connectTask = tcpClient.ConnectAsync(device.IpAddress, port);
+                                tcpIsActuallyOpen = connectTask.Wait(2000); // 2 second max wait
+                            }
+                            catch { }
+
+                            if (tcpIsActuallyOpen)
+                            {
+                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying Direct IP/TCP to {device.IpAddress}:{port}\n"); } catch {}
+                                handleResult = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
+                            }
+                            else
+                            {
+                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Direct IP {device.IpAddress}:{port} unreachable. Skipping TCP.\n"); } catch {}
+                            }
+                        }
+
+                        // 2. Fallback to P2P/NAT 2.0 if Direct IP failed AND we have a Cloud ID
+                        if (handleResult <= 0 && !string.IsNullOrEmpty(device.CloudId))
+                        {
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP skipped/failed. Trying P2P/NAT 2.0 with UID: {device.CloudId}\n"); } catch {}
                             
                             string nat2Server = "d2020.autonat.com";
                             ushort nat2Port = 7968;
-                            
-                            lock(_activeDevices) 
-                            { 
-                                DevSdkHelper.NET_SDK_SetNat2Addr(nat2Server, nat2Port); 
-                            }
+                            lock(_activeDevices) { DevSdkHelper.NET_SDK_SetNat2Addr(nat2Server, nat2Port); }
                             
                             handleResult = DevSdkHelper.NET_SDK_LoginEx(nat2Server, nat2Port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_NAT20, device.CloudId);
                             
                             if (handleResult <= 0)
                             {
-                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] NAT 2.0 failed. Trying NAT 1.0 (d2.autonat.com:20002) with UID: {device.CloudId}\n"); } catch {}
-                                
+                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] NAT 2.0 failed. Trying NAT 1.0 (d2.autonat.com:20002)\n"); } catch {}
                                 string nat1Server = "d2.autonat.com";
                                 ushort nat1Port = 20002;
-                                
-                                lock(_activeDevices) 
-                                { 
-                                    DevSdkHelper.NET_SDK_SetNat2Addr(nat1Server, nat1Port); 
-                                }
+                                lock(_activeDevices) { DevSdkHelper.NET_SDK_SetNat2Addr(nat1Server, nat1Port); }
                                 
                                 handleResult = DevSdkHelper.NET_SDK_LoginEx(nat1Server, nat1Port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_NAT, device.CloudId);
                             }
                         }
-                        else
-                        {
-                            // 2. Local network login (Direct IP prioritized)
-                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying Direct IP/TCP to {device.IpAddress}:{port}\n"); } catch {}
-                            handleResult = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
-                        }
                         
-                        // 3. Fallback to Universal Login if Ex fails
+                        // 3. Fallback to Universal Login if EVERYTHING else fails
                         if (handleResult <= 0)
                         {
-                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] LoginEx failed - trying Universal...\n"); } catch {}
-                            handleResult = DevSdkHelper.NET_SDK_Login(device.IpAddress, port, device.Username, device.Password, ref devInfoLocal);
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] LoginEx completely failed - trying Universal...\n"); } catch {}
+                            handleResult = DevSdkHelper.NET_SDK_Login(hasValidIp ? device.IpAddress : "", port, device.Username, device.Password, ref devInfoLocal);
                         }
                     });
                     
-                    bool completed = sdkTask.Wait(12000); // 12 second wait 
+                    bool completed = sdkTask.Wait(90000); // 90 second wait to allow ALL fallbacks to complete. NEVER LEAK THIS TASK.
                     if (!completed)
                     {
                         try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] SDK HALTED on port {port} (Timeout).\n"); } catch {}
@@ -349,6 +371,10 @@ namespace Vms.SdkAdapter.Services
 
                     DevSdkHelper.NET_SDK_SetupAlarmChan(handle);
                     try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] SUCCESS on port {port}. Handle: {handle}, Channels: {device.ChannelCount}\n"); } catch {}
+                    
+                    // Enforce H.264 sub-streams on successful login
+                    EnforceSubStreamH264(handle, device.ChannelCount);
+
                     return true;
                 }
                 else
@@ -378,17 +404,18 @@ namespace Vms.SdkAdapter.Services
                                 return true;
                             }
                         }
+                        }
                     }
                 }
-            }
 
-            if (isCamera)
-            {
-                device.SdkSessionId = -3; // Universal fallback for cameras
-                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] FINAL FALLBACK to RTSP/ONVIF for camera {device.Name}\n"); } catch {}
-                return true; 
-            }
-            return false;
+                if (isCamera)
+                {
+                    device.SdkSessionId = -3; // Universal fallback for cameras
+                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] FINAL FALLBACK to RTSP/ONVIF for camera {device.Name}\n"); } catch {}
+                    return true; 
+                }
+                return false;
+            } // END lock (_loginLock)
         }
 
         public void Logout(DeviceInfo device)
@@ -632,6 +659,105 @@ namespace Vms.SdkAdapter.Services
             }
             catch { }
             return false;
+        }
+
+        private void EnforceSubStreamH264(int userId, int channelCount)
+        {
+            if (channelCount <= 0) return;
+            string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
+            try
+            {
+                // Try DD_CONFIG_ITEM_ENCODE_NETWORK_EX (0x0407)
+                int itemSize = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DD_ENCODE_CONFIG_EX));
+                int totalSize = itemSize * channelCount;
+                IntPtr pBuf = System.Runtime.InteropServices.Marshal.AllocHGlobal(totalSize);
+                try
+                {
+                    int returned = 0;
+                    // Command 0x0407 = DD_CONFIG_ITEM_ENCODE_NETWORK_EX
+                    bool getOk = DevSdkHelper.NET_SDK_GetDVRConfig(userId, 0x0407, -1, pBuf, totalSize, ref returned, false);
+                    if (getOk)
+                    {
+                        bool modified = false;
+                        for (int i = 0; i < channelCount; i++)
+                        {
+                            IntPtr ptr = IntPtr.Add(pBuf, i * itemSize);
+                            var cfg = System.Runtime.InteropServices.Marshal.PtrToStructure<DD_ENCODE_CONFIG_EX>(ptr);
+                            if (cfg.encodeFormat != 0) // If H.265 (1) or other format, force to H.264 (0)
+                            {
+                                cfg.encodeFormat = 0; 
+                                System.Runtime.InteropServices.Marshal.StructureToPtr(cfg, ptr, false);
+                                modified = true;
+                            }
+                        }
+
+                        if (modified)
+                        {
+                            bool setOk = DevSdkHelper.NET_SDK_SetDVRConfig(userId, 0x0407, -1, pBuf, totalSize);
+                            System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Config] EnforceSubStreamH264 via NETWORK_EX: modified={modified}, setOk={setOk}\n");
+                        }
+                        else
+                        {
+                            System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Config] EnforceSubStreamH264 via NETWORK_EX: already H.264, no change needed.\n");
+                        }
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Config] EnforceSubStreamH264 via NETWORK_EX exception: {ex.Message}\n");
+                }
+                finally
+                {
+                    System.Runtime.InteropServices.Marshal.FreeHGlobal(pBuf);
+                }
+
+                // Fallback: Try NET_SDK_GetDVRConfig_SubStreamEncodeInfo_Ex
+                try
+                {
+                    int fbItemSize = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DD_ENCODE_CONFIG_EX));
+                    int fbTotalSize = fbItemSize * channelCount;
+                    IntPtr fbBuf = System.Runtime.InteropServices.Marshal.AllocHGlobal(fbTotalSize);
+                    int returned = 0;
+                    bool getOk = DevSdkHelper.NET_SDK_GetDVRConfig_SubStreamEncodeInfo_Ex(userId, -1, fbBuf, (uint)fbTotalSize, ref returned, false);
+                    if (getOk)
+                    {
+                        bool modified = false;
+                        for (int i = 0; i < channelCount; i++)
+                        {
+                            IntPtr ptr = IntPtr.Add(fbBuf, i * fbItemSize);
+                            var cfg = System.Runtime.InteropServices.Marshal.PtrToStructure<DD_ENCODE_CONFIG_EX>(ptr);
+                            if (cfg.encodeFormat != 0)
+                            {
+                                cfg.encodeFormat = 0;
+                                System.Runtime.InteropServices.Marshal.StructureToPtr(cfg, ptr, false);
+                                modified = true;
+                            }
+                        }
+
+                        if (modified)
+                        {
+                            bool setOk = DevSdkHelper.NET_SDK_SetDVRConfig_SubStreamEncodeInfo(userId, -1, fbBuf, (uint)fbTotalSize);
+                            System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Config] EnforceSubStreamH264 via SubStreamEncodeInfo_Ex: modified={modified}, setOk={setOk}\n");
+                        }
+                        else
+                        {
+                            System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Config] EnforceSubStreamH264 via SubStreamEncodeInfo_Ex: already H.264, no change needed.\n");
+                        }
+                        System.Runtime.InteropServices.Marshal.FreeHGlobal(fbBuf);
+                        return;
+                    }
+                    System.Runtime.InteropServices.Marshal.FreeHGlobal(fbBuf);
+                }
+                catch (Exception ex)
+                {
+                    System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Config] EnforceSubStreamH264 fallback exception: {ex.Message}\n");
+                }
+            }
+            catch (Exception ex)
+            {
+                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Config] EnforceSubStreamH264 general error: {ex.Message}\n"); } catch {}
+            }
         }
     }
 }

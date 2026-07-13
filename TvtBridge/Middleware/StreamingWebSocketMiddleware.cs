@@ -11,6 +11,7 @@ namespace TvtBridge.Middleware
         private readonly ITvtTalkService _talkService;
         private static readonly ConcurrentDictionary<long, WebSocket> _activeSockets = new();
         private static readonly ConcurrentDictionary<long, ConcurrentQueue<byte[]>> _pendingBuffers = new();
+        public static readonly ConcurrentDictionary<string, long> PlaybackSessionMap = new();
 
         public StreamingWebSocketMiddleware(RequestDelegate next, ITvtPlaybackService playbackService, ITvtTalkService talkService)
         {
@@ -39,7 +40,15 @@ namespace TvtBridge.Middleware
                 
                 var deviceManager = context.RequestServices.GetRequiredService<IDeviceManager>();
                 var device = deviceManager.GetById(sessionId); // sessionId is deviceId in playback context
-                bool isRemote = device != null && (device.ConnectionType == "WAN_NAT" || device.IpAddress == "p2p.tvt.com");
+                bool isCloud = IsCloudDeployment();
+                bool isRemote = context.Request.Headers.ContainsKey("X-Internal-Relay") || 
+                                (device != null && (
+                                    device.ConnectionMode?.ToLower() == "p2p" ||
+                                    device.ConnectionType == "WAN_NAT" ||
+                                    device.IpAddress == "p2p.tvt.com" ||
+                                    ((string.IsNullOrEmpty(device.IpAddress) || device.IpAddress.StartsWith(":")) && !string.IsNullOrEmpty(device.CloudId)) ||
+                                    (isCloud && !string.IsNullOrEmpty(device.CloudId)) ||
+                                    (!string.IsNullOrEmpty(device.CloudId) && (device.LastLoginMode?.Contains("NAT") == true || device.NatStatus == "Connected"))));
 
                 if (isRemote)
                 {
@@ -129,18 +138,29 @@ namespace TvtBridge.Middleware
                 var deviceManager = context.RequestServices.GetRequiredService<IDeviceManager>();
                 var device = deviceManager.GetById(deviceId);
                 
-                // Detect if this is a remote NAT device
-                bool isRemote = device != null && (device.ConnectionType == "WAN_NAT" || device.IpAddress == "p2p.tvt.com");
+                // Detect if this is a remote NAT device or requested via the WAN gateway
+                bool isCloud = IsCloudDeployment();
+                bool isRemote = context.Request.Headers.ContainsKey("X-Internal-Relay") || 
+                                (device != null && (
+                                    device.ConnectionMode?.ToLower() == "p2p" ||
+                                    device.ConnectionType == "WAN_NAT" ||
+                                    device.IpAddress == "p2p.tvt.com" ||
+                                    ((string.IsNullOrEmpty(device.IpAddress) || device.IpAddress.StartsWith(":")) && !string.IsNullOrEmpty(device.CloudId)) ||
+                                    (isCloud && !string.IsNullOrEmpty(device.CloudId)) ||
+                                    (!string.IsNullOrEmpty(device.CloudId) && (device.LastLoginMode?.Contains("NAT") == true || device.NatStatus == "Connected"))));
 
+                bool preferRaw = context.Request.Query["preferRaw"] != "false";
                 if (isRemote)
                 {
+                    // Allow raw H.264/H.265 passthrough over WAN if client requested it (preferRaw=true)
+                    // This avoids spawning 25+ ffmpeg transcoding processes and speeds up stream loading significantly.
                     var remoteService = context.RequestServices.GetRequiredService<ITvtRemoteStreamService>();
-                    await remoteService.HandleRemoteWebSocketAsync(webSocket, sessionId, deviceId, channel, streamType);
+                    await remoteService.HandleRemoteWebSocketAsync(webSocket, sessionId, deviceId, channel, streamType, preferRaw);
                 }
                 else
                 {
                     var streamService = context.RequestServices.GetRequiredService<ITvtLiveStreamService>();
-                    await streamService.HandleLiveWebSocketAsync(webSocket, sessionId, deviceId, channel, streamType);
+                    await streamService.HandleLiveWebSocketAsync(webSocket, sessionId, deviceId, channel, streamType, preferRaw);
                 }
             }
             else
@@ -205,6 +225,13 @@ namespace TvtBridge.Middleware
                 q.Clear();
                 Console.WriteLine($"[WS] Cleared buffer for handle {handle}");
             }
+        }
+
+        private static bool IsCloudDeployment()
+        {
+            return Environment.GetEnvironmentVariable("AWS_EXECUTION_ENV") != null || 
+                   Environment.GetEnvironmentVariable("ECS_CONTAINER_METADATA_URI") != null ||
+                   Environment.GetEnvironmentVariable("ECS_CONTAINER_METADATA_URI_V4") != null;
         }
     }
 }

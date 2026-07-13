@@ -1,0 +1,27 @@
+# Use the official .NET 8.0 SDK as build image (Linux-based)
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# Copy project files
+COPY ["VmsWanGateway/VmsWanGateway.csproj", "VmsWanGateway/"]
+
+# Restore dependencies
+RUN dotnet restore "VmsWanGateway/VmsWanGateway.csproj"
+
+# Copy entire source
+COPY . .
+
+# Publish release build
+WORKDIR "/src/VmsWanGateway"
+RUN dotnet publish "VmsWanGateway.csproj" -c Release -o /app/publish
+
+# Final stage - using lightweight Linux ASP.NET Core runtime
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+
+# Expose gateway port
+EXPOSE 5002
+
+# Run VmsWanGateway
+ENTRYPOINT ["dotnet", "VmsWanGateway.dll"]

@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using VmsWanGateway.Adapters;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using System.Security.Claims;
 
 namespace VmsWanGateway.Endpoints;
 
@@ -10,9 +13,11 @@ public static class DeviceEndpoints
         var group = app.MapGroup("/wan/device").RequireAuthorization();
 
         // GET /wan/device/list
-        group.MapGet("/list", async (TvtBridgeClient bridge, CancellationToken ct) =>
+        group.MapGet("/list", async (ClaimsPrincipal user, TvtBridgeClient bridge, CancellationToken ct) =>
         {
-            var resp = await bridge.ProxyGetAsync("/api/device/list", ct);
+            var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            var path = string.IsNullOrEmpty(userId) ? "/api/device/list" : $"/api/device/list?ownerId={userId}";
+            var resp = await bridge.ProxyGetAsync(path, ct);
             var content = await resp.Content.ReadAsStreamAsync(ct);
             return Results.Stream(content, "application/json");
         });
@@ -32,6 +37,20 @@ public static class DeviceEndpoints
             var content = await resp.Content.ReadAsStreamAsync(ct);
             return Results.Stream(content, "application/json");
         });
+
+        // PUT /wan/device/{deviceId}  [Admin only]
+        group.MapPut("/{deviceId}", async (string deviceId, [FromBody] JsonNode body, TvtBridgeClient bridge, CancellationToken ct) =>
+        {
+            var resp = await bridge.ProxyPutAsync($"/api/device/{deviceId}", JsonContent.Create(body), ct);
+            return Results.StatusCode((int)resp.StatusCode);
+        }).RequireAuthorization("AdminOnly");
+
+        // DELETE /wan/device/{deviceId}  [Admin only]
+        group.MapDelete("/{deviceId}", async (string deviceId, TvtBridgeClient bridge, CancellationToken ct) =>
+        {
+            var resp = await bridge.ProxyDeleteAsync($"/api/device/{deviceId}", ct);
+            return Results.StatusCode((int)resp.StatusCode);
+        }).RequireAuthorization("AdminOnly");
 
         // POST /wan/device/{deviceId}/sync  [Admin only]
         group.MapPost("/{deviceId}/sync", async (string deviceId, TvtBridgeClient bridge, CancellationToken ct) =>

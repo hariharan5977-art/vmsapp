@@ -43,12 +43,17 @@ namespace TvtBridge.Controllers
         [HttpPost("api/auth/login")]
         public IActionResult AuthLogin([FromBody] GatewayLoginRequest req)
         {
-            // Reject if not from localhost (defense-in-depth)
+            // Reject if not from localhost and not via WanGateway (defense-in-depth)
             var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
-            if (!remoteIp.StartsWith("127.") && remoteIp != "::1" && remoteIp != "localhost")
+            var isInternal = remoteIp.StartsWith("127.") || 
+                             remoteIp == "::1" || 
+                             remoteIp == "localhost" ||
+                             Request.Headers["X-Internal-Source"] == "VmsWanGateway";
+
+            if (!isInternal)
             {
-                _logger.LogWarning("[GatewayAuth] Rejected login from non-local IP: {ip}", remoteIp);
-                return Forbid();
+                _logger.LogWarning("[GatewayAuth] Rejected login from untrusted IP: {ip}", remoteIp);
+                return StatusCode(403, new { success = false, message = "Access denied." });
             }
 
             var user = _userManager.Authenticate(req.Username, req.Password);

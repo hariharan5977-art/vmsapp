@@ -127,7 +127,7 @@ namespace Vms.SdkAdapter.Unified
 
                 if (handle > 0) {
                     try { 
-                        DevSdkHelper.NET_SDK_SetPlayerBufNumber(handle, 100);
+                        DevSdkHelper.NET_SDK_SetPlayerBufNumber(handle, 10); // Changed from 100 to 10 for real-time smoothness
                         // Open sound but keep volume at 0 until user unmutes
                         DevSdkHelper.NET_SDK_OpenSound(handle);
                         DevSdkHelper.NET_SDK_Volume(handle, 0); 
@@ -182,6 +182,7 @@ namespace Vms.SdkAdapter.Unified
             try {
                 if (enable) 
                 { 
+                    DevSdkHelper.NET_SDK_CloseSound(); // Release sound card lock from prior handle
                     DevSdkHelper.NET_SDK_OpenSound(handle); 
                     DevSdkHelper.NET_SDK_Volume(handle, 0xFFFF); 
                     LogToFile($"[Audio] Unmuted handle {handle}");
@@ -189,6 +190,7 @@ namespace Vms.SdkAdapter.Unified
                 else 
                 { 
                     DevSdkHelper.NET_SDK_Volume(handle, 0); 
+                    DevSdkHelper.NET_SDK_CloseSound(); // Release sound card lock globally
                     LogToFile($"[Audio] Muted handle {handle}");
                 }
             } catch (Exception ex) { 
@@ -293,9 +295,7 @@ namespace Vms.SdkAdapter.Unified
 
                     if (sid > 0) 
                     {
-                        sdkSuccess = (effectiveChannel == 0) 
-                            ? DevSdkHelper.NET_SDK_PTZControl(sid, stop ? DevSdkHelper.PTZ_CMD_STOP : command, speed)
-                            : DevSdkHelper.NET_SDK_PTZControl_Other(sid, effectiveChannel, stop ? DevSdkHelper.PTZ_CMD_STOP : command, speed);
+                        sdkSuccess = DevSdkHelper.NET_SDK_PTZControl_Other(sid, effectiveChannel, stop ? DevSdkHelper.PTZ_CMD_STOP : command, speed);
                         
                         if (!sdkSuccess) sdkResult = DevSdkHelper.NET_SDK_GetLastError();
                     }

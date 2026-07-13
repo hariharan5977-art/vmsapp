@@ -5,7 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
              d:DesignHeight="800" d:DesignWidth="1200"
-             Background="{StaticResource BgDarkBrush}">
+             Background="{DynamicResource BgDarkBrush}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -17,7 +17,7 @@
         <Grid Grid.Row="0" Margin="0,0,0,24">
             <StackPanel>
                 <TextBlock Text="System Dashboard" Style="{StaticResource TitleText}" FontSize="28"/>
-                <TextBlock Text="System overview and monitoring" Foreground="{StaticResource TextSecondaryBrush}"/>
+                <TextBlock Text="System overview and monitoring" Foreground="{DynamicResource TextSecondaryBrush}"/>
             </StackPanel>
             <Button HorizontalAlignment="Right" Style="{StaticResource SidebarButtonStyle}" Width="120" Height="36" Command="{Binding LoadDataCommand}">
                 <StackPanel Orientation="Horizontal">
@@ -30,58 +30,58 @@
         <!-- Stats Grid -->
         <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,24">
             <!-- Total Devices Card -->
-            <Border Margin="0,0,16,0" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <Border Margin="0,0,16,0" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <Grid Margin="0,0,0,12">
                         <Border Width="40" Height="40" Background="#202563EB" CornerRadius="10" HorizontalAlignment="Left">
-                            <TextBlock Text="📹" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Text="📹" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="📈" Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                        <TextBlock Text="📈" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                     </Grid>
-                    <TextBlock Text="{Binding TotalDevices}" Foreground="White" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
-                    <TextBlock Text="Total Devices" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
+                    <TextBlock Text="{Binding TotalDevices}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Total Devices" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="🟢" FontSize="8" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <TextBlock Text="{Binding OnlineDevices}" Foreground="{StaticResource SuccessBrush}" FontSize="11" Margin="0,0,12,0"/>
+                        <TextBlock Text="{Binding OnlineDevices}" Foreground="{DynamicResource SuccessBrush}" FontSize="11" Margin="0,0,12,0"/>
                         <TextBlock Text="⚪" FontSize="8" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <TextBlock Text="{Binding OfflineDevices}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11"/>
+                        <TextBlock Text="{Binding OfflineDevices}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
             <!-- Cameras Card -->
-            <Border Margin="0,0,16,0" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <Border Margin="0,0,16,0" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <Border Width="40" Height="40" Background="#2010B981" CornerRadius="10" HorizontalAlignment="Left" Margin="0,0,0,12">
-                        <TextBlock Text="📷" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="📷" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <TextBlock Text="{Binding TotalCameras}" Foreground="White" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
-                    <TextBlock Text="IP Cameras" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
+                    <TextBlock Text="{Binding TotalCameras}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="IP Cameras" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
                     <ProgressBar Style="{StaticResource ProgressBarStyle}" Value="{Binding TotalCameras}" Maximum="{Binding TotalDevices}" Height="8" Foreground="#10B981" Margin="0,12,0,0" />
                 </StackPanel>
             </Border>
 
             <!-- NVRs Card -->
-            <Border Margin="0,0,16,0" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <Border Margin="0,0,16,0" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <Border Width="40" Height="40" Background="#20F59E0B" CornerRadius="10" HorizontalAlignment="Left" Margin="0,0,0,12">
-                        <TextBlock Text="🗄️" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="🗄️" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <TextBlock Text="{Binding TotalNvrs}" Foreground="White" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
-                    <TextBlock Text="NVR Devices" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
+                    <TextBlock Text="{Binding TotalNvrs}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="NVR Devices" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
                     <ProgressBar Style="{StaticResource ProgressBarStyle}" Value="{Binding TotalNvrs}" Maximum="{Binding TotalDevices}" Height="8" Foreground="#F59E0B" Margin="0,12,0,0" />
                 </StackPanel>
             </Border>
 
             <!-- Events Card -->
-            <Border Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <Border Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
                     <Border Width="40" Height="40" Background="#20EF4444" CornerRadius="10" HorizontalAlignment="Left" Margin="0,0,0,12">
-                        <TextBlock Text="🔔" Foreground="White" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="🔔" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <TextBlock Text="{Binding TodayEvents}" Foreground="White" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
-                    <TextBlock Text="Notifications" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
-                    <TextBlock Text="Active Events" Foreground="{StaticResource LiveRedBrush}" FontSize="11" Margin="0,8,0,0"/>
+                    <TextBlock Text="{Binding TodayEvents}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Notifications" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
+                    <TextBlock Text="Active Events" Foreground="{DynamicResource LiveRedBrush}" FontSize="11" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -94,25 +94,25 @@
             </Grid.ColumnDefinitions>
 
             <!-- Storage Health -->
-            <Border Grid.Column="0" Margin="0,0,16,0" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <Border Grid.Column="0" Margin="0,0,16,0" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Storage Health" Foreground="White" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                    <TextBlock DockPanel.Dock="Top" Text="Storage Health" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
                     
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <TextBlock Text="System Status" Foreground="White" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        <TextBlock Text="System Status" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12"/>
                         <ItemsControl>
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
-                                    <TextBlock Text="SDK Server" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
-                                    <TextBlock Text="Online" Foreground="{StaticResource SuccessBrush}" FontSize="12" HorizontalAlignment="Right" FontWeight="Medium"/>
+                                    <TextBlock Text="SDK Server" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
+                                    <TextBlock Text="Online" Foreground="{DynamicResource SuccessBrush}" FontSize="12" HorizontalAlignment="Right" FontWeight="Medium"/>
                                 </Grid>
                                 <Grid Margin="0,0,0,8">
-                                    <TextBlock Text="Recording Service" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
-                                    <TextBlock Text="Active" Foreground="{StaticResource SuccessBrush}" FontSize="12" HorizontalAlignment="Right" FontWeight="Medium"/>
+                                    <TextBlock Text="Recording Service" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
+                                    <TextBlock Text="Active" Foreground="{DynamicResource SuccessBrush}" FontSize="12" HorizontalAlignment="Right" FontWeight="Medium"/>
                                 </Grid>
                                 <Grid Margin="0,0,0,8">
-                                    <TextBlock Text="Stream Server" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
-                                    <TextBlock Text="Running" Foreground="{StaticResource SuccessBrush}" FontSize="12" HorizontalAlignment="Right" FontWeight="Medium"/>
+                                    <TextBlock Text="Stream Server" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
+                                    <TextBlock Text="Running" Foreground="{DynamicResource SuccessBrush}" FontSize="12" HorizontalAlignment="Right" FontWeight="Medium"/>
                                 </Grid>
                             </StackPanel>
                         </ItemsControl>
@@ -124,8 +124,8 @@
                                 <DataTemplate>
                                     <StackPanel Margin="0,0,0,14">
                                         <Grid Margin="0,0,0,6">
-                                            <TextBlock Text="{Binding NvrName}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
-                                            <TextBlock Text="{Binding StorageUsage}" Foreground="White" FontSize="12" HorizontalAlignment="Right" FontFamily="Consolas"/>
+                                            <TextBlock Text="{Binding NvrName}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{Binding StorageUsage}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" HorizontalAlignment="Right" FontFamily="Consolas"/>
                                         </Grid>
                                         <ProgressBar Style="{StaticResource ProgressBarStyle}" Value="{Binding StoragePercentage}" Maximum="100" Height="10" Foreground="{Binding StorageColor}" />
                                     </StackPanel>
@@ -137,11 +137,11 @@
             </Border>
 
             <!-- Recent Events -->
-            <Border Grid.Column="1" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <Border Grid.Column="1" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
-                        <TextBlock Text="Recent Events" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
-                        <Button Content="View All" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Foreground="{StaticResource PrimaryBlueBrush}" FontSize="12"/>
+                        <TextBlock Text="Recent Events" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold"/>
+                        <Button Content="View All" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource PrimaryBlueBrush}" FontSize="12"/>
                     </Grid>
                     
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -157,16 +157,16 @@
                                             </Grid.ColumnDefinitions>
                                             
                                             <Border Width="36" Height="36" Background="#10FFFFFF" CornerRadius="8" Margin="0,0,12,0">
-                                                <TextBlock Text="⚠️" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="⚠️" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             
                                             <StackPanel Grid.Column="1">
-                                                <TextBlock Text="{Binding Type}" Foreground="White" FontWeight="Medium" FontSize="13"/>
-                                                <TextBlock Text="{Binding DeviceDisplayInfo}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceDisplayInfo}"/>
+                                                <TextBlock Text="{Binding Type}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Medium" FontSize="13"/>
+                                                <TextBlock Text="{Binding DeviceDisplayInfo}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceDisplayInfo}"/>
                                             </StackPanel>
                                             
                                             <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                                <TextBlock Text="{Binding TimeLabel}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Right" Margin="0,0,0,4"/>
+                                                <TextBlock Text="{Binding TimeLabel}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Right" Margin="0,0,0,4"/>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                                     <Button Content="Play Back" 
                                                             Command="{Binding DataContext.ViewPlaybackCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -175,7 +175,7 @@
                                                             Style="{StaticResource PrimaryActionBtn}" BorderThickness="0"
                                                             Visibility="{Binding IsPlaybackSupported, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                                     <Border Background="#20EF4444" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Severity}" Foreground="{StaticResource LiveRedBrush}" FontSize="10" FontWeight="Bold"/>
+                                                        <TextBlock Text="{Binding Severity}" Foreground="{DynamicResource LiveRedBrush}" FontSize="10" FontWeight="Bold"/>
                                                     </Border>
                                                 </StackPanel>
                                             </StackPanel>

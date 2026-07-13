@@ -13,9 +13,9 @@ namespace Vms.Desktop.ViewModels
         private readonly IAuthenticationService _authService;
         private readonly SettingsService _settings;
 
-        [ObservableProperty] private string _username = string.Empty;
-        [ObservableProperty] private string _password = string.Empty;
-        [ObservableProperty] private string _serverAddress = "localhost";
+        [ObservableProperty] private string _username = "admin";
+        [ObservableProperty] private string _password = "admin123";
+        [ObservableProperty] private string _serverAddress = "vms-alb-106034903.ap-south-1.elb.amazonaws.com";
         [ObservableProperty] private bool _isRememberMeChecked;
         [ObservableProperty] private bool _isBusy;
         [ObservableProperty] private string _errorMessage = string.Empty;
@@ -30,9 +30,8 @@ namespace Vms.Desktop.ViewModels
 
         public LoginViewModel()
         {
-            // Use Bridge service to talk to TvtBridge backend
             _authService = new BridgeAuthenticationService();
-            _settings = new SettingsService();
+            _settings = SettingsService.Instance;
 
             LoginCommand = new AsyncRelayCommand(ExecuteLoginAsync);
             ToggleLogoCommand = new RelayCommand<object>(OnToggleLogo);
@@ -89,9 +88,14 @@ namespace Vms.Desktop.ViewModels
                     // Update persistence
                     UpdateSettings();
 
+                    // Get the authenticated ApiService if available, otherwise fallback to a new one
+                    ApiService apiService = (_authService is BridgeAuthenticationService bas && bas.AuthenticatedApi != null)
+                        ? bas.AuthenticatedApi
+                        : new ApiService(ServerAddress);
+
                     // Notify main controller via event (Thread safe)
                     Application.Current.Dispatcher.Invoke(() => {
-                        OnLoginSuccess?.Invoke(user, new ApiService(ServerAddress));
+                        OnLoginSuccess?.Invoke(user, apiService);
                     });
                 }
                 else
@@ -113,7 +117,16 @@ namespace Vms.Desktop.ViewModels
         {
             Username = _settings.Current.LastUsername;
             IsRememberMeChecked = _settings.Current.RememberMe;
-            ServerAddress = _settings.Current.LastServer;
+            
+            string savedServer = _settings.Current.LastServer;
+            if (string.IsNullOrWhiteSpace(savedServer))
+            {
+                ServerAddress = "vms-alb-106034903.ap-south-1.elb.amazonaws.com";
+            }
+            else
+            {
+                ServerAddress = savedServer;
+            }
         }
 
         private void UpdateSettings()

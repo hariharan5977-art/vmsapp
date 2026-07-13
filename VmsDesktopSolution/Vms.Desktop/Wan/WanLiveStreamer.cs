@@ -6,30 +6,91 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Vms.Core.Models;
+using Vms.SdkAdapter.Wrappers;
 
 namespace Vms.Desktop.Wan
 {
     /// <summary>
-    /// Renders a WAN stream from a WebSocket to an HWND using GDI.
-    /// Handles the 5-byte packet header [Type(1) | Len(4) | Data].
+    /// Renders a WAN stream from a WebSocket to an HWND using local GPU graphics card.
+    /// Handles both 5-byte and 9-byte packet headers dynamically.
     /// </summary>
     public class WanLiveStreamer : IDisposable
     {
         private readonly string _wsUrl;
         private readonly IntPtr _hwnd;
         private readonly Action<string> _logger;
+        private readonly Action<int>? _onDecoderCreateFailed;
         private ClientWebSocket? _ws;
         private CancellationTokenSource? _cts;
+        private PendingVideoFrame? _pendingFrame;
+        private readonly object _renderLock = new object();
+        private bool _isRenderingActive;
 
-        public WanLiveStreamer(string wsUrl, IntPtr hwnd, Action<string> logger)
+        // Native client-side decoding & display engine state
+        private int _decoderId = -1;
+        private int _codecType = -1; // 0=H264, 1=H265
+        private byte[]? _yuvBuffer;
+        private int _displayPort = -1;
+        private static int _globalPortCounter = 1000;
+        private int _frameRxCount = 0;
+        private bool _decoderFailureNotified;
+
+        // Audio playback state
+        private volatile bool _isMuted = true;
+        private NAudio.Wave.WaveOutEvent? _audioPlayer;
+        private NAudio.Wave.BufferedWaveProvider? _audioBuffer;
+
+        private class PendingVideoFrame
+        {
+            public byte[] Data { get; }
+            public int Width { get; }
+            public int Height { get; }
+            public bool IsH265 { get; }
+            public bool IsJpeg { get; }
+
+            public PendingVideoFrame(byte[] data, int width, int height, bool isH265)
+            {
+                Data = data;
+                Width = width;
+                Height = height;
+                IsH265 = isH265;
+                IsJpeg = false;
+            }
+
+            public PendingVideoFrame(byte[] jpegData)
+            {
+                Data = jpegData;
+                Width = 0;
+                Height = 0;
+                IsH265 = false;
+                IsJpeg = true;
+            }
+        }
+
+        public WanLiveStreamer(string wsUrl, IntPtr hwnd, Action<string> logger, Action<int>? onDecoderCreateFailed = null)
         {
             _wsUrl = wsUrl;
             _hwnd = hwnd;
             _logger = logger;
+            _onDecoderCreateFailed = onDecoderCreateFailed;
         }
 
         public void Start()
         {
+            try
+            {
+                // Ensure native video display engine is initialized locally
+                try { NativePlayerSdk.VA_Dec_Init(); } catch { }
+                NativePlayerSdk.DISPLAY_Init();
+                _displayPort = Interlocked.Increment(ref _globalPortCounter) % 64;
+                int setPortRes = NativePlayerSdk.DISPLAY_SetDisplayPort(_displayPort, _hwnd, 0);
+                _logger($"[WanStream] Allocated DisplayPort: {_displayPort} bound to HWND: {_hwnd}. SetDisplayPort result: {setPortRes}");
+            }
+            catch (Exception ex)
+            {
+                _logger($"[WanStream] DISPLAY_SetDisplayPort failed: {ex.Message}");
+            }
+
             _cts = new CancellationTokenSource();
             Task.Run(() => ConnectAndStreamAsync(_cts.Token));
         }
@@ -45,36 +106,73 @@ namespace Vms.Desktop.Wan
                 await _ws.ConnectAsync(new Uri(_wsUrl), ct);
                 _logger($"[WanStream] Connected to WAN Gateway!");
 
-                byte[] headerBuf = new byte[5];
-                byte[] payloadBuf = new byte[1024 * 1024]; // 1MB for large JPEGs
+                byte[] chunk = new byte[64 * 1024]; // 64KB receive chunk
+                using var msgStream = new System.IO.MemoryStream(512 * 1024);
 
                 while (_ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
                 {
-                    // 1. Read 5-byte header
-                    if (!await ReadExactAsync(_ws, headerBuf, 5, ct)) break;
-
-                    byte type = headerBuf[0];
-                    int len = BitConverter.ToInt32(headerBuf, 1);
-
-                    if (len <= 0 || len > payloadBuf.Length)
+                    msgStream.SetLength(0);
+                    WebSocketReceiveResult result;
+                    do
                     {
-                        _logger($"[WanStream] Invalid packet length: {len}");
+                        result = await _ws.ReceiveAsync(new ArraySegment<byte>(chunk), ct);
+                        if (result.MessageType == WebSocketMessageType.Close) goto done;
+                        if (result.Count > 0)
+                            msgStream.Write(chunk, 0, result.Count);
+                    }
+                    while (!result.EndOfMessage && _ws.State == WebSocketState.Open);
+
+                    long msgLen = msgStream.Length;
+                    if (msgLen < 5) continue;
+
+                    byte[] msgBytes = msgStream.GetBuffer();
+                    byte type = msgBytes[0];
+                    int dataLen = BitConverter.ToInt32(msgBytes, 1);
+
+                    // Dynamic header length: 9 bytes for raw video types (1 or 4), 5 bytes for audio/mic/jpeg
+                    int headerLen = (type == 1 || type == 4) ? 9 : 5;
+                    if (msgLen < headerLen || dataLen <= 0 || dataLen > msgLen - headerLen)
+                    {
+                        _logger($"[WanStream] Invalid packet: type={type} declaredLen={dataLen} msgLen={msgLen}");
                         continue;
                     }
 
-                    // 2. Read 'len' bytes payload
-                    if (!await ReadExactAsync(_ws, payloadBuf, len, ct)) break;
+                    if (type == 1 || type == 4) // Raw Video (1 = H264, 4 = H265)
+                    {
+                        ushort w = BitConverter.ToUInt16(msgBytes, 5);
+                        ushort h = BitConverter.ToUInt16(msgBytes, 7);
 
-                    // 3. Process Payload
-                    if (type == 1) // Video (JPEG)
-                    {
-                        RenderJpegToHwnd(payloadBuf, len);
+                        byte[] frameData = new byte[dataLen];
+                        Buffer.BlockCopy(msgBytes, headerLen, frameData, 0, dataLen);
+                        int fc = Interlocked.Increment(ref _frameRxCount);
+
+                        if (fc <= 10)
+                            _logger($"[WanStream] Frame#{fc} rx type={type} len={dataLen} {w}x{h}");
+                        QueueVideoFrame(frameData, w, h, isH265: (type == 4));
                     }
-                    else if (type == 2) // Audio (G.711) - TODO: Play via NAudio if needed
+                    else if (type == 7)
                     {
-                        // Audio processing would go here
+                        byte[] jpegData = new byte[dataLen];
+                        Buffer.BlockCopy(msgBytes, headerLen, jpegData, 0, dataLen);
+                        int fc = Interlocked.Increment(ref _frameRxCount);
+                        if (fc <= 10)
+                            _logger($"[WanStream] Frame#{fc} rx type=7 len={dataLen} JPEG");
+                        QueueJpegFrame(jpegData);
+                    }
+                    else if (type == 2)
+                    {
+                        byte[] audioData = new byte[dataLen];
+                        Buffer.BlockCopy(msgBytes, headerLen, audioData, 0, dataLen);
+                        _logger($"[WanStream] Audio packet rx: len={dataLen} (IsMuted={_isMuted})");
+                        PlayAudioFrame(audioData);
                     }
                 }
+
+                done:;
+            }
+            catch (OperationCanceledException)
+            {
+                // Normal cancellation
             }
             catch (Exception ex)
             {
@@ -86,57 +184,379 @@ namespace Vms.Desktop.Wan
             }
         }
 
-        private async Task<bool> ReadExactAsync(ClientWebSocket ws, byte[] buffer, int count, CancellationToken ct)
+        private void QueueVideoFrame(byte[] data, int w, int h, bool isH265)
         {
-            int totalRead = 0;
-            while (totalRead < count)
+            lock (_renderLock)
             {
-                var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer, totalRead, count - totalRead), ct);
-                if (result.MessageType == WebSocketMessageType.Close) return false;
-                totalRead += result.Count;
+                _pendingFrame = new PendingVideoFrame(data, w, h, isH265);
+                if (!_isRenderingActive)
+                {
+                    _isRenderingActive = true;
+                    Task.Run(RenderLoopAsync);
+                }
             }
+        }
+
+        private void QueueJpegFrame(byte[] jpegData)
+        {
+            lock (_renderLock)
+            {
+                _pendingFrame = new PendingVideoFrame(jpegData);
+                if (!_isRenderingActive)
+                {
+                    _isRenderingActive = true;
+                    Task.Run(RenderLoopAsync);
+                }
+            }
+        }
+
+        public bool IsMuted
+        {
+            get => _isMuted;
+            set
+            {
+                _isMuted = value;
+                SyncAudioPlayerState();
+            }
+        }
+
+        private void SyncAudioPlayerState()
+        {
+            try
+            {
+                if (_audioPlayer != null)
+                {
+                    if (_isMuted)
+                    {
+                        _audioPlayer.Pause();
+                    }
+                    else
+                    {
+                        _audioPlayer.Play();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger($"[WanStream] SyncAudioPlayerState failed: {ex.Message}");
+            }
+        }
+
+         private void PlayAudioFrame(byte[] g711Data)
+        {
+            try
+            {
+                if (_isMuted) return;
+
+                if (_audioBuffer == null)
+                {
+                    _logger($"[WanStream] Creating NAudio BufferedWaveProvider...");
+                    var format = new NAudio.Wave.WaveFormat(8000, 16, 1);
+                    _audioBuffer = new NAudio.Wave.BufferedWaveProvider(format)
+                    {
+                        DiscardOnBufferOverflow = true,
+                        BufferLength = 32000
+                    };
+                }
+
+                if (_audioPlayer == null)
+                {
+                    _logger($"[WanStream] Creating NAudio WaveOutEvent...");
+                    _audioPlayer = new NAudio.Wave.WaveOutEvent();
+                    _audioPlayer.Init(_audioBuffer);
+                    _audioPlayer.Play();
+                    _logger($"[WanStream] NAudio WaveOutEvent started successfully.");
+                }
+
+                int samplesCount = g711Data.Length;
+                byte[] pcmBytes = new byte[samplesCount * 2];
+                for (int i = 0; i < samplesCount; i++)
+                {
+                    short sample = NAudio.Codecs.ALawDecoder.ALawToLinearSample(g711Data[i]);
+                    pcmBytes[i * 2] = (byte)(sample & 0xFF);
+                    pcmBytes[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+                }
+
+                _audioBuffer.AddSamples(pcmBytes, 0, pcmBytes.Length);
+            }
+            catch (Exception ex)
+            {
+                _logger($"[WanStream] PlayAudioFrame failed: {ex.Message}\n{ex.StackTrace}");
+            }
+        }
+
+        private async Task RenderLoopAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    PendingVideoFrame? frameToRender = null;
+                    lock (_renderLock)
+                    {
+                        frameToRender = _pendingFrame;
+                        _pendingFrame = null;
+                        if (frameToRender == null)
+                        {
+                            _isRenderingActive = false;
+                            break;
+                        }
+                    }
+
+                    ProcessVideoFrame(frameToRender);
+                    await Task.Yield();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger($"[WanStream] Render loop exception: {ex.Message}");
+                lock (_renderLock)
+                {
+                    _isRenderingActive = false;
+                }
+            }
+        }
+
+        private string? _snapshotRequestPath;
+
+        public bool CaptureSnapshot(string filePath)
+        {
+            _snapshotRequestPath = filePath;
             return true;
         }
 
-        private void RenderJpegToHwnd(byte[] jpegData, int length)
+        private void ProcessVideoFrame(PendingVideoFrame frame)
         {
             if (_hwnd == IntPtr.Zero) return;
 
             try
             {
-                using var ms = new System.IO.MemoryStream(jpegData, 0, length);
-                using var bmp = new Bitmap(ms);
+                if (frame.IsJpeg)
+                {
+                    RenderJpegFrame(frame.Data);
+                    return;
+                }
 
-                GetWindowRect(_hwnd, out var rect);
-                int w = rect.Right - rect.Left;
-                int h = rect.Bottom - rect.Top;
-                if (w <= 0 || h <= 0) return;
+                int codecType = frame.IsH265 ? 1 : 0;
+                if (EnsureDecoder(codecType))
+                {
+                    int w = frame.Width;
+                    int h = frame.Height;
+                    int bufSize = w * h * 3 / 2;
+                    if (_yuvBuffer == null || _yuvBuffer.Length < bufSize)
+                        _yuvBuffer = new byte[bufSize];
 
-                if (!IsWindow(_hwnd)) return;
-                using var g = Graphics.FromHwnd(_hwnd);
-                // DrawImage scales automatically to fit the tile
-                g.DrawImage(bmp, 0, 0, w, h);
+                    int outLen = _yuvBuffer.Length;
+                    unsafe
+                    {
+                        fixed (byte* pIn = frame.Data)
+                        fixed (byte* pOut = _yuvBuffer)
+                        {
+                            int r = NativePlayerSdk.VA_Dec_DecodeVideo(_decoderId, (IntPtr)pIn, frame.Data.Length, (IntPtr)pOut, ref outLen);
+                            _logger($"[WanStream] Frame decode result: r={r}, outLen={outLen} (inLen={frame.Data.Length}) YUV[0-5]: {_yuvBuffer?[0]},{_yuvBuffer?[1]},{_yuvBuffer?[2]},{_yuvBuffer?[3]},{_yuvBuffer?[4]},{_yuvBuffer?[5]}");
+                            if (r != 0 && r != -103)
+                            {
+                                _logger($"[WanStream] Decode failed! r={r}, inLen={frame.Data.Length}");
+                            }
+                            else if (outLen == 0)
+                            {
+                                // normal for SPS/PPS or some frames
+                                // _logger($"[WanStream] Decode success but outLen=0 (inLen={frame.Data.Length})");
+                            }
+                            else if ((r == 0 || r == -103) && outLen > 0)
+                            {
+                                // Capture snapshot on demand
+                                if (!string.IsNullOrEmpty(_snapshotRequestPath))
+                                {
+                                    try
+                                    {
+                                        using var bmp = Yuv420pToBitmap(_yuvBuffer, w, h);
+                                        bmp.Save(_snapshotRequestPath, ImageFormat.Jpeg);
+                                        _logger($"[WanStream] Snapshot saved: {_snapshotRequestPath}");
+                                    }
+                                    catch (Exception snapEx)
+                                    {
+                                        _logger($"[WanStream] Snapshot capture error: {snapEx.Message}");
+                                    }
+                                    _snapshotRequestPath = null;
+                                }
+
+                                // D3D11 hardware-accelerated video rendering using systems graphics card
+                                int displayRes = NativePlayerSdk.DISPLAY_VideoOut(_displayPort, (IntPtr)pOut, outLen, w, h, 1);
+                                if (displayRes != 0)
+                                {
+                                    // Fallback to GDI rendering if hardware display port fails or is not bound
+                                    try
+                                    {
+                                        using var bmp = Yuv420pToBitmap(_yuvBuffer, w, h);
+                                        GetClientRect(_hwnd, out var rect);
+                                        int width = Math.Max(1, rect.Right - rect.Left);
+                                        int height = Math.Max(1, rect.Bottom - rect.Top);
+                                        using var g = Graphics.FromHwnd(_hwnd);
+                                        g.DrawImage(bmp, 0, 0, width, height);
+                                    }
+                                    catch (Exception renderEx)
+                                    {
+                                        _logger($"[WanStream] GDI fallback render failed: {renderEx.Message}");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            catch { /* Ignore draw errors */ }
+            catch (Exception ex)
+            {
+                _logger($"[WanStream] ProcessVideoFrame exception: {ex.Message}");
+            }
+        }
+
+        private void RenderJpegFrame(byte[] jpegData)
+        {
+            try
+            {
+                using var ms = new System.IO.MemoryStream(jpegData, writable: false);
+                using var image = Image.FromStream(ms, useEmbeddedColorManagement: false, validateImageData: false);
+                GetClientRect(_hwnd, out var rect);
+                int width = Math.Max(1, rect.Right - rect.Left);
+                int height = Math.Max(1, rect.Bottom - rect.Top);
+
+#pragma warning disable CA1416
+                using var g = Graphics.FromHwnd(_hwnd);
+                g.DrawImage(image, 0, 0, width, height);
+#pragma warning restore CA1416
+
+                if (!string.IsNullOrEmpty(_snapshotRequestPath))
+                {
+                    try
+                    {
+                        System.IO.File.WriteAllBytes(_snapshotRequestPath, jpegData);
+                        _logger($"[WanStream] Snapshot saved: {_snapshotRequestPath}");
+                    }
+                    catch (Exception snapEx)
+                    {
+                        _logger($"[WanStream] Snapshot capture error: {snapEx.Message}");
+                    }
+
+                    _snapshotRequestPath = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger($"[WanStream] JPEG render failed: {ex.Message}");
+            }
+        }
+
+
+        private bool EnsureDecoder(int codecType)
+        {
+            if (_decoderId >= 0 && _codecType == codecType) return true;
+            if (_decoderId >= 0)
+            {
+                try { NativePlayerSdk.VA_Dec_DestroyDecoder(_decoderId); } catch {}
+            }
+            _decoderId = -1;
+            int id = -1;
+            try { NativePlayerSdk.VA_Dec_Init(); } catch { }
+            int r = NativePlayerSdk.VA_Dec_CreateDecoder(ref id, codecType);
+            if ((r == 0 || r == -103) && id >= 0)
+            {
+                _decoderId = id;
+                _codecType = codecType;
+                _logger($"[WanStream] VA_Dec_CreateDecoder OK (r={r}): id={id} codec={(codecType == 0 ? "H264" : "H265")}");
+                return true;
+            }
+            _logger($"[WanStream] VA_Dec_CreateDecoder FAILED: r={r} codec={codecType}");
+            if (!_decoderFailureNotified)
+            {
+                _decoderFailureNotified = true;
+                try { _onDecoderCreateFailed?.Invoke(codecType); } catch { }
+            }
+            return false;
+        }
+
+        private static Bitmap Yuv420pToBitmap(byte[] yuv, int width, int height)
+        {
+            var bmp = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+            var bmpData = bmp.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                int ySize = width * height;
+                int uvSize = ySize / 4;
+                unsafe
+                {
+                    byte* pBmp = (byte*)bmpData.Scan0;
+                    fixed (byte* pYuv = yuv)
+                    {
+                        for (int y = 0; y < height; y++)
+                        {
+                            int yRowOffset = y * width;
+                            int uvRowOffset = (y / 2) * (width / 2);
+                            byte* pRow = pBmp + y * bmpData.Stride;
+
+                            for (int x = 0; x < width; x++)
+                            {
+                                int Y = pYuv[yRowOffset + x];
+                                int U = pYuv[ySize + uvRowOffset + (x / 2)] - 128;
+                                int V = pYuv[ySize + uvSize + uvRowOffset + (x / 2)] - 128;
+
+                                int r = (int)(Y + 1.402 * V);
+                                int g = (int)(Y - 0.344 * U - 0.714 * V);
+                                int b = (int)(Y + 1.772 * U);
+
+                                pRow[x * 3] = (byte)Math.Clamp(b, 0, 255);     // Blue
+                                pRow[x * 3 + 1] = (byte)Math.Clamp(g, 0, 255); // Green
+                                pRow[x * 3 + 2] = (byte)Math.Clamp(r, 0, 255); // Red
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                bmp.UnlockBits(bmpData);
+            }
+            return bmp;
         }
 
         public void Stop()
         {
             _cts?.Cancel();
             _ws?.Dispose();
+
+            if (_decoderId >= 0)
+            {
+                try { NativePlayerSdk.VA_Dec_DestroyDecoder(_decoderId); } catch {}
+                _decoderId = -1;
+            }
+            if (_displayPort >= 0)
+            {
+                try { NativePlayerSdk.DISPLAY_Stop(_displayPort); } catch {}
+                _displayPort = -1;
+            }
+
+            if (_audioPlayer != null)
+            {
+                try { _audioPlayer.Stop(); } catch {}
+                try { _audioPlayer.Dispose(); } catch {}
+                _audioPlayer = null;
+            }
+            _audioBuffer = null;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
         }
 
         public void Dispose() => Stop();
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool IsWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-
-        [StructLayout(LayoutKind.Sequential)]
-        public struct RECT { public int Left, Top, Right, Bottom; }
     }
 }

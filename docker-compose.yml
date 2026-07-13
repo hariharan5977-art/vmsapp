@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  tvtbridge:
+    build:
+      context: .
+      dockerfile: TvtBridge/Dockerfile
+    ports:
+      - "5001:5001"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+    restart: always
+
+  wangateway:
+    build:
+      context: .
+      dockerfile: VmsWanGateway/Dockerfile
+    ports:
+      - "5002:5002"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - TvtBridge__BaseUrl=http://tvtbridge:5001
+    depends_on:
+      - tvtbridge
+    restart: always

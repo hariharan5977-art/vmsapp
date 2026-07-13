@@ -23,6 +23,7 @@ if (Test-Path "$PublishDir\publish_run") { Remove-Item -Recurse -Force "$Publish
 Write-Host "Integrating Native SDK dependencies..." -ForegroundColor Green
 if (Test-Path $SdkPath) {
     Get-ChildItem -Path $SdkPath -Filter *.dll | Copy-Item -Destination $PublishDir -Force
+    Get-ChildItem -Path $SdkPath -Filter *.drv | Copy-Item -Destination $PublishDir -Force
 }
 
 # Generate WiX fragment for all files in PublishDir (except the main exe)

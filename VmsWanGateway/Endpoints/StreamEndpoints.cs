@@ -5,7 +5,7 @@ using VmsWanGateway.Relay;
 
 namespace VmsWanGateway.Endpoints;
 
-public record StartLiveRequest(string DeviceId, int ChannelId, int StreamType = 0);
+public record StartLiveRequest(string DeviceId, int ChannelId, int StreamType = 0, bool PreferRaw = true);
 
 public static class StreamEndpoints
 {
@@ -23,7 +23,7 @@ public static class StreamEndpoints
             var userId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
             try
             {
-                var sessionId = await relay.StartAsync(userId, req.DeviceId, req.ChannelId, req.StreamType, ct);
+                var sessionId = await relay.StartAsync(userId, req.DeviceId, req.ChannelId, req.StreamType, req.PreferRaw, ct);
 
                 return Results.Ok(new
                 {
@@ -47,6 +47,43 @@ public static class StreamEndpoints
         {
             await relay.StopAsync(sessionId);
             return Results.Ok(new { stopped = true, sessionId });
+        });
+
+        // POST /wan/stream/live/prewarm/{deviceId}
+        // Proactively pre-warms the bridge SDK session for a device.
+        // Fire-and-forget from the client — returns immediately after triggering.
+        group.MapPost("/live/prewarm/{deviceId}", async (
+            string deviceId,
+            TvtBridgeClient bridge,
+            CancellationToken ct) =>
+        {
+            // Forward to bridge — don't await completion; respond immediately so the
+            // client UI is never blocked. The bridge handles the actual login async.
+            _ = bridge.PostAsync<object>($"/api/livestream/prewarm/{Uri.EscapeDataString(deviceId)}", new { }, ct);
+            return Results.Accepted(null, new { queued = true, deviceId });
+        });
+
+        // GET /wan/stream/diagnostics/{sessionId}
+        group.MapGet("/diagnostics/{sessionId}", (
+            string sessionId,
+            RelaySessionStore store) =>
+        {
+            var relay = store.Get(sessionId);
+            if (relay == null) return Results.NotFound(new { error = "Session not found" });
+
+            return Results.Ok(new
+            {
+                relay.SessionId,
+                relay.DeviceId,
+                relay.Type,
+                relay.BridgeState,
+                relay.BytesTransferred,
+                UptimeSeconds = (DateTime.UtcNow - relay.CreatedAt).TotalSeconds,
+                TimeSinceFirstFrame = relay.FirstFrameReceivedAt.HasValue 
+                    ? (DateTime.UtcNow - relay.FirstFrameReceivedAt.Value).TotalSeconds 
+                    : 0,
+                HasRemoteWebSocket = relay.RemoteWebSocket?.State == System.Net.WebSockets.WebSocketState.Open
+            });
         });
 
         // WebSocket — WS fallback (for clients that don't support WebRTC)

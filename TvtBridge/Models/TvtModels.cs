@@ -168,9 +168,10 @@ namespace TvtBridge.Models
     {
         public string? DeviceId { get; set; }
         public int ChannelId { get; set; }
-        public PtzCommand Command { get; set; }
+        public string? Command { get; set; }
         public int Speed { get; set; } = 5; // 1-7
         public int Duration { get; set; } = 500; // milliseconds for continuous commands
+        public string? Action { get; set; }
     }
 
     public enum PtzCommand

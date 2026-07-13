@@ -69,10 +69,12 @@ namespace Vms.Desktop.ViewModels
 
         private bool FilterDevices(object obj)
         {
-            if (SelectedDeviceFilter == "All") return true;
             if (obj is not DeviceNodeViewModel node) return false;
+            if (node.Id == "loading") return false; // Hide placeholder loading/empty nodes from the Devices page list
+
+            if (SelectedDeviceFilter == "All") return true;
             bool isNvr = node.Type?.ToLower().Contains("nvr") == true || node.Type?.ToLower().Contains("dvr") == true;
-            bool isCamera = node.Type?.ToLower().Contains("camera") == true;
+            bool isCamera = node.Type?.ToLower().Contains("camera") == true || node.Type?.ToLower().Contains("ipc") == true || node.Type?.ToLower().Contains("ptz") == true;
             if (SelectedDeviceFilter == "NVR") return isNvr;
             if (SelectedDeviceFilter == "Camera") return isCamera;
             return true;
@@ -87,7 +89,13 @@ namespace Vms.Desktop.ViewModels
         private int _offlineDevicesCount;
         public int OfflineDevicesCount { get => _offlineDevicesCount; set { _offlineDevicesCount = value; OnPropertyChanged(); } }
 
-        private void UpdateCounts() { TotalDevicesCount = Devices.Count; OnlineDevicesCount = Devices.Count(d => d.IsOnline); OfflineDevicesCount = TotalDevicesCount - OnlineDevicesCount; }
+        private void UpdateCounts()
+        {
+            var realDevices = Devices.Where(d => d.Id != "loading").ToList();
+            TotalDevicesCount = realDevices.Count;
+            OnlineDevicesCount = realDevices.Count(d => d.IsOnline);
+            OfflineDevicesCount = TotalDevicesCount - OnlineDevicesCount;
+        }
 
         public ObservableCollection<NotificationItem> Notifications { get; } = new();
         public int RemainingNotificationsCount => Math.Max(0, Notifications.Count - 3);
@@ -102,7 +110,9 @@ namespace Vms.Desktop.ViewModels
         private readonly UserManagementView _usersView;
         private readonly DashboardView _dashboardView;
         private readonly DevicesView _devicesView;
+        private readonly SettingsView _settingsView;
         public PlaybackViewModel PlaybackViewModel { get; }
+        public SettingsViewModel SettingsViewModel { get; } = new SettingsViewModel();
         private readonly AlarmsViewModel _alarmViewModel = new AlarmsViewModel();
         private readonly UserManagementViewModel _usersViewModel = new UserManagementViewModel();
         private readonly DashboardViewModel _dashboardViewModel;
@@ -150,10 +160,21 @@ namespace Vms.Desktop.ViewModels
             _usersView = new UserManagementView { DataContext = _usersViewModel };
             _dashboardView = new DashboardView { DataContext = _dashboardViewModel };
             _devicesView = new DevicesView { DataContext = this };
+            _settingsView = new SettingsView { DataContext = SettingsViewModel };
 
             LoginViewModel.OnLoginSuccess += (user, apiService) =>
             {
                 ServiceLocator.ApiService = apiService;
+                
+                if (apiService.IsRemoteMode)
+                {
+                    Vms.Desktop.Entry.App.EnableRemoteServices(apiService);
+                }
+                else
+                {
+                    Vms.Desktop.Entry.App.EnableLocalServices();
+                }
+
                 IsLoggedIn = true;
                 IsAppInitialized = false;
 
@@ -206,6 +227,24 @@ namespace Vms.Desktop.ViewModels
                         var node = Devices.FirstOrDefault(d => d.Id == statusDto.DeviceId);
                         if (node != null)
                         {
+                            bool isOfflineUpdate = statusDto.Status?.ToLower() == "offline";
+                            bool isCameraType = node.Type?.ToLower().Contains("camera") == true ||
+                                                node.Type?.ToLower().Contains("ipc") == true ||
+                                                node.Type?.ToLower().Contains("ptz") == true;
+
+                            if (isOfflineUpdate && isCameraType)
+                            {
+                                bool localOnlineConfirmed = (node.ParentDevice != null && 
+                                                             (node.ParentDevice.SdkSessionId > 0 || 
+                                                              node.ParentDevice.SdkSessionId == -3)) || 
+                                                            node.IsLivePlaying;
+                                if (localOnlineConfirmed)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"[StatusChanged] Suppressed offline status change for camera {node.Name} because local connection/streaming is online.");
+                                    return;
+                                }
+                            }
+
                             node.IsOnline = statusDto.Status?.ToLower() == "online";
                             UpdateCounts();
                             if (!node.IsOnline)
@@ -226,6 +265,50 @@ namespace Vms.Desktop.ViewModels
                         var node = Devices.FirstOrDefault(d => d.Id == updatedDev.Id);
                         if (node != null)
                         {
+                            bool isOfflineUpdate = updatedDev.Status?.ToLower() == "offline";
+                            bool isCameraType = node.Type?.ToLower().Contains("camera") == true ||
+                                                node.Type?.ToLower().Contains("ipc") == true ||
+                                                node.Type?.ToLower().Contains("ptz") == true;
+
+                            if (isOfflineUpdate && isCameraType)
+                            {
+                                bool localOnlineConfirmed = (node.ParentDevice != null && 
+                                                             (node.ParentDevice.SdkSessionId > 0 || 
+                                                              node.ParentDevice.SdkSessionId == -3)) || 
+                                                            node.IsLivePlaying;
+                                if (localOnlineConfirmed)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"[DeviceUpdated] Suppressed offline status change for camera {node.Name} because local connection/streaming is online.");
+                                    
+                                    // Update individual channel statuses but force them online
+                                    if (updatedDev.ChannelsList != null)
+                                    {
+                                        foreach (var chData in updatedDev.ChannelsList)
+                                        {
+                                            var channelNode = node.Channels.FirstOrDefault(c => c.ChannelIndex == chData.ChannelIndex);
+                                            if (channelNode != null)
+                                            {
+                                                channelNode.IsOnline = true;
+                                                channelNode.Name = chData.Name;
+                                            }
+                                            else
+                                            {
+                                                node.Channels.Add(new ChannelNodeViewModel
+                                                {
+                                                    Name = chData.Name,
+                                                    DeviceId = node.Id,
+                                                    ChannelIndex = chData.ChannelIndex,
+                                                    Id = chData.Id,
+                                                    IsOnline = true,
+                                                    ParentDevice = node.ParentDevice
+                                                });
+                                            }
+                                        }
+                                    }
+                                    return;
+                                }
+                            }
+
                             node.IsOnline = updatedDev.Status?.ToLower() == "online";
                             
                             // Update individual channel statuses
@@ -238,6 +321,18 @@ namespace Vms.Desktop.ViewModels
                                     {
                                         channelNode.IsOnline = chData.IsOnline;
                                         channelNode.Name = chData.Name;
+                                    }
+                                    else
+                                    {
+                                        node.Channels.Add(new ChannelNodeViewModel
+                                        {
+                                            Name = chData.Name,
+                                            DeviceId = node.Id,
+                                            ChannelIndex = chData.ChannelIndex,
+                                            Id = chData.Id,
+                                            IsOnline = chData.IsOnline,
+                                            ParentDevice = node.ParentDevice
+                                        });
                                     }
                                 }
                             }
@@ -333,8 +428,13 @@ namespace Vms.Desktop.ViewModels
 
         public void LoadRealDevices()
         {
+            LogToFile($"LoadRealDevices: START (UserId={_currentUserId ?? "null"}, RemoteMode={ServiceLocator.ApiService.IsRemoteMode})");
             var dispatcher = global::System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher == null) return;
+            if (dispatcher == null)
+            {
+                LogToFile("LoadRealDevices: Dispatcher is null!");
+                return;
+            }
 
             // Show loading state
             dispatcher.Invoke(() =>
@@ -347,9 +447,19 @@ namespace Vms.Desktop.ViewModels
             Task.Run(async () =>
             {
                 List<Vms.Core.Models.DeviceInfo> devicesToLoad = new();
+                List<Vms.Desktop.ViewModels.BridgeDeviceStatusDto>? bridgeDevices = null;
                 try
                 {
-                    var bridgeDevices = await ServiceLocator.ApiService.GetDevices<Vms.Desktop.ViewModels.BridgeDeviceStatusDto>(_currentUserId);
+                    LogToFile("LoadRealDevices: Fetching from ApiService...");
+                    bridgeDevices = await ServiceLocator.ApiService.GetDevices<Vms.Desktop.ViewModels.BridgeDeviceStatusDto>(_currentUserId);
+                    LogToFile($"LoadRealDevices: Fetched {bridgeDevices?.Count ?? 0} devices from API.");
+                    if (bridgeDevices != null)
+                    {
+                        foreach (var d in bridgeDevices)
+                        {
+                            LogToFile($"  Device: ID={d.Id}, Name={d.Name}, Type={d.Type}, Status={d.Status}");
+                        }
+                    }
 
                     devicesToLoad = bridgeDevices?.Select(d =>
                         {
@@ -378,11 +488,13 @@ namespace Vms.Desktop.ViewModels
                 }
                 catch (Exception ex)
                 {
+                    LogToFile($"LoadRealDevices: EXCEPTION: {ex}");
                     System.Diagnostics.Debug.WriteLine($"[Bridge] Error loading devices: {ex.Message}");
                     Console.WriteLine($"[CRITICAL] Error loading/deserializing devices: {ex}");
                     try { System.IO.File.WriteAllText(@"d:\project - Copy\desktop_deserialize_error.txt", ex.ToString()); } catch { }
                 }
 
+                // ── INSTANT UI UPDATE: Render device list immediately, don't block on sync ──
                 dispatcher.Invoke(() =>
                 {
                     Devices.Clear();
@@ -396,33 +508,83 @@ namespace Vms.Desktop.ViewModels
                             Devices.Add(node);
                         }
                     }
-                    else
-                    {
-                        Devices.Add(new DeviceNodeViewModel { Name = "No devices found on Bridge.", Id = "loading", IsOnline = false });
-                    }
                     _devicesViewSource?.Refresh();
                     UpdateCounts();
 
                     _dashboardViewModel.LoadDataCommand.Execute(_currentUserId);
 
-                    // PROACTIVE WARMUP: Start background logins for all devices reported as online 
-                    // This makes the first Live View play instant and enables early notifications.
-                    _ = WarmupDevicesAsync().ContinueWith(_ => 
+                    // AUTO-START: Only start the FIRST online device, not all devices at once.
+                    // Starting all devices simultaneously overwhelms the bridge with SDK logins.
+                    // User can double-click or drag any other device to add more streams.
+                    if (LiveViewModel.LiveTiles.All(t => t.ActiveChannel == null))
                     {
-                        // USER REQUEST: Auto-start first device in the list
-                        dispatcher.BeginInvoke(new Action(() => 
+                        dispatcher.BeginInvoke(new Action(() =>
                         {
-                            var firstDevice = Devices.FirstOrDefault(d => d.Id != "loading");
-                            if (firstDevice != null && LiveViewModel.LiveTiles.All(t => t.ActiveChannel == null))
-                            {
-                                System.Diagnostics.Debug.WriteLine($"[AutoStart] Triggering play for first device: {firstDevice.Name}");
-                                Navigate("Live");
-                                LiveViewModel.PlayDeviceChannelsCommand.Execute(firstDevice);
-                            }
+                            AutoStartFirstDevice();
                         }), System.Windows.Threading.DispatcherPriority.Background);
-                    });
+                    }
                 });
+
+                // ── BACKGROUND SYNC: Run AFTER devices are already visible in the UI ──
+                if (bridgeDevices != null && ServiceLocator.ApiService.IsRemoteMode)
+                {
+                    try { await ServiceLocator.ApiService.SyncDevicesToLocalBridgeAsync(bridgeDevices); }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Sync] Background sync failed: {ex.Message}"); }
+                }
+
+                // ── LAN WARMUP: Background SDK pre-logins after the list is already visible ──
+                if (!ServiceLocator.ApiService.IsRemoteMode)
+                {
+                    _ = WarmupDevicesAsync();
+                }
             });
+        }
+
+        /// <summary>
+        /// Auto-starts a stream for the FIRST available online device only.
+        /// Skips offline devices in order, falling back to first in list if all are offline.
+        /// </summary>
+        private void AutoStartFirstDevice()
+        {
+            // Find first online device (skip placeholder loading entries)
+            var firstDevice = Devices.FirstOrDefault(d => d.Id != "loading" && d.IsOnline);
+
+            // No online device found — try next device in list until one works
+            if (firstDevice == null)
+            {
+                firstDevice = Devices.FirstOrDefault(d => d.Id != "loading");
+            }
+
+            if (firstDevice == null) return;
+
+            System.Diagnostics.Debug.WriteLine($"[AutoStart] Starting stream for first device: {firstDevice.Name} (online={firstDevice.IsOnline})");
+            Navigate("Live");
+
+            ChannelNodeViewModel? channelToPlay = null;
+
+            if (firstDevice.Channels.Count > 0)
+            {
+                // NVR/DVR — pick first online channel, fall back to first channel
+                channelToPlay = firstDevice.Channels.FirstOrDefault(c => c.IsOnline)
+                             ?? firstDevice.Channels.FirstOrDefault();
+            }
+            else if (firstDevice.ParentDevice != null)
+            {
+                // Standalone camera — create channel wrapper
+                channelToPlay = new ChannelNodeViewModel
+                {
+                    Name = firstDevice.Name,
+                    ChannelIndex = 0,
+                    ParentDevice = firstDevice.ParentDevice,
+                    DeviceId = firstDevice.Id,
+                    IsOnline = firstDevice.IsOnline
+                };
+            }
+
+            if (channelToPlay != null)
+            {
+                LiveViewModel.PlayChannelCommand.Execute(channelToPlay);
+            }
         }
 
         private async Task WarmupDevicesAsync()
@@ -479,7 +641,7 @@ namespace Vms.Desktop.ViewModels
                 // We rely strictly on the Bridge-filtered channel list or the background sync to populate this.
                 // This prevents the UI from showing 32 generic offline slots.
             }
-            else if (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc")
+            else if (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc" || device.Type?.ToLower() == "ptz")
             {
                 // IPCs: Don't add a sub-child if it's the only channel, so the node stays as a leaf.
                 // The parent node itself will be used for Live View.
@@ -518,6 +680,7 @@ namespace Vms.Desktop.ViewModels
 
                 bool isCamera = node.Type?.ToLower().Contains("camera") == true ||
                                 node.Type?.ToLower().Contains("ipc") == true ||
+                                node.Type?.ToLower().Contains("ptz") == true ||
                                 device.Port == 9008;
 
                 bool isP2pConnection = device.IpAddress?.ToLower().Contains("p2p") == true;
@@ -540,34 +703,38 @@ namespace Vms.Desktop.ViewModels
                     if (isOnvifOk) { isOnline = true; device.SdkSessionId = -3; }
                 }
 
-                // Real-time probing logic continues...
                 dispatcher.Invoke(() =>
                 {
-                    // RULE: If the Bridge already reported the device as ONLINE, we trust it for the UI.
-                    // We only update to OFFLINE if it's a LAN device (where we have direct visibility) 
-                    // or if the Bridge also thinks it's offline.
                     bool isP2p = device.IpAddress?.ToLower().Contains("p2p") == true || !string.IsNullOrEmpty(device.CloudId);
-                    
+                    bool bridgeReportedOnline = node.IsOnline; // capture what Bridge told us on load
+                    bool isCameraType = node.Type?.ToLower().Contains("camera") == true ||
+                                        node.Type?.ToLower().Contains("ipc") == true ||
+                                        node.Type?.ToLower() == "ptz";
+
                     if (isOnline)
                     {
+                        // SDK or ONVIF probe confirmed online — always trust this
                         node.IsOnline = true;
                     }
-                    else if (!isP2p)
+                    else if (isP2p || isCameraType)
                     {
-                        // For LAN devices, our local probe is authoritative
+                        // For P2P devices and IP cameras: do NOT downgrade status based on a failed
+                        // SDK/ONVIF probe. These cameras may stream via RTSP without SDK support.
+                        // Keep whatever status the Bridge last reported.
+                        // node.IsOnline stays as-is (Bridge value)
+                    }
+                    else
+                    {
+                        // For LAN NVR/DVR devices, our local SDK probe is authoritative
                         node.IsOnline = false;
                     }
-                    // Else: keep the status from the Bridge (likely online)
 
                     node.Ip = device.IpAddress ?? "";
 
-                    // Removed hardcoded name-mangling logic. 
-                    // Status is now displayed via IsOnline property and XAML triggers.
-                    
                     // Sync the single channel sub-node status for standalone IPCs
-                    if (node.Channels.Count == 1 && (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc"))
+                    if (node.Channels.Count == 1 && (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc" || device.Type?.ToLower() == "ptz"))
                     {
-                        node.Channels[0].IsOnline = isOnline;
+                        node.Channels[0].IsOnline = node.IsOnline;
                         node.Channels[0].Name = node.Name;
                     }
                 });
@@ -608,6 +775,7 @@ namespace Vms.Desktop.ViewModels
             else if (target == "Alarms") { CurrentView = _alarmsView; CurrentPageTitle = "Real-time Alarms"; }
             else if (target == "Users") { CurrentView = _usersView; CurrentPageTitle = "User Management"; }
             else if (target == "Devices") { CurrentView = _devicesView; CurrentPageTitle = "Device Management"; }
+            else if (target == "Settings") { SettingsViewModel.LoadSettings(); CurrentView = _settingsView; CurrentPageTitle = "Settings"; }
         }
 
         public async Task AddDevice()
@@ -690,6 +858,10 @@ namespace Vms.Desktop.ViewModels
                     // Let's add UpdateDeviceAsync to ApiService later if needed.
                     // Actually, I'll just fix the URL here to use ServiceLocator.ApiService's base
                     using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
+                    if (ServiceLocator.ApiService.IsRemoteMode)
+                    {
+                        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServiceLocator.ApiService.AccessToken);
+                    }
                     var json = System.Text.Json.JsonSerializer.Serialize(dto);
                     var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
                     var response = await http.PutAsync($"device/{d.Id}", content);
@@ -730,6 +902,10 @@ namespace Vms.Desktop.ViewModels
                 try
                 {
                     using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
+                    if (ServiceLocator.ApiService.IsRemoteMode)
+                    {
+                        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServiceLocator.ApiService.AccessToken);
+                    }
                     var response = await http.DeleteAsync($"device/{node.ParentDevice.Id}");
 
                     if (response.IsSuccessStatusCode)
@@ -760,7 +936,11 @@ namespace Vms.Desktop.ViewModels
             try
             {
                 using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
-                http.Timeout = TimeSpan.FromSeconds(15);
+                if (ServiceLocator.ApiService.IsRemoteMode)
+                {
+                    http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServiceLocator.ApiService.AccessToken);
+                }
+                http.Timeout = TimeSpan.FromSeconds(60);
                 var url = $"device/{node.ParentDevice.Id}/sync";
 
                 System.Diagnostics.Debug.WriteLine($"[Bridge] Syncing device {node.ParentDevice.Id}: {url}");
@@ -785,7 +965,12 @@ namespace Vms.Desktop.ViewModels
         public void QuickPlayDevice(DeviceNodeViewModel node)
         {
             if (node == null) return;
-            ChannelNodeViewModel? ch = node.Type?.ToLower().Contains("camera") == true ? new ChannelNodeViewModel { Name = node.Name, ChannelIndex = 0, ParentDevice = node.ParentDevice } : node.Channels.FirstOrDefault();
+            bool isStandalone = node.Type?.ToLower().Contains("camera") == true || 
+                                node.Type?.ToLower().Contains("ipc") == true || 
+                                node.Type?.ToLower().Contains("ptz") == true;
+            ChannelNodeViewModel? ch = isStandalone 
+                ? new ChannelNodeViewModel { Name = node.Name, ChannelIndex = 0, ParentDevice = node.ParentDevice, DeviceId = node.Id, IsOnline = node.IsOnline } 
+                : node.Channels.FirstOrDefault();
             if (ch != null) { Navigate("Live"); global::System.Windows.Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => LiveViewModel.PlayChannel(ch))); }
         }
 
@@ -864,7 +1049,9 @@ namespace Vms.Desktop.ViewModels
 
             // Find the channel
             var channel = deviceNode.Channels.FirstOrDefault(c => c.ChannelIndex == notification.ChannelIndex);
-            if (channel == null && (deviceNode.Type?.ToLower().Contains("camera") == true || deviceNode.Type?.ToLower().Contains("ipc") == true))
+            if (channel == null && (deviceNode.Type?.ToLower().Contains("camera") == true || 
+                                    deviceNode.Type?.ToLower().Contains("ipc") == true || 
+                                    deviceNode.Type?.ToLower().Contains("ptz") == true))
                 channel = deviceNode.Channels.FirstOrDefault() ?? new ChannelNodeViewModel { Name = deviceNode.Name, ChannelIndex = 0, ParentDevice = deviceNode.ParentDevice };
 
             if (channel != null)
@@ -966,6 +1153,10 @@ namespace Vms.Desktop.ViewModels
             {
                 // 1. Fetch current device data from Bridge to get existing whitelist
                 using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
+                if (ServiceLocator.ApiService.IsRemoteMode)
+                {
+                    http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServiceLocator.ApiService.AccessToken);
+                }
                 var getResponse = await http.GetAsync($"device/{node.ParentDevice.Id}");
                 if (!getResponse.IsSuccessStatusCode)
                 {

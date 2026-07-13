@@ -136,6 +136,10 @@ namespace Vms.Desktop.Views
             {
                 global::Vms.Desktop.ServiceLocator.LiveService.RequestStopLive(tileVm.SessionKey);
                 tileVm.SessionKey = string.Empty;
+
+                // Sync indicator state: stream stopped, so clear live-playing flags
+                var liveVm = FindParentLiveViewModel();
+                liveVm?.UpdatePlayingStates();
             }
         }
 
@@ -177,13 +181,25 @@ namespace Vms.Desktop.Views
             // message pump inside WindowsFormsHost, which prevents the SDK from rendering to the HWND.
             _ = Task.Run(() =>
             {
-                System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] Starting live stream for {channel.Name} (primary={primaryType})...");
-                string sessionKey = ServiceLocator.LiveService.StartLive(channel.ParentDevice, channel.ChannelIndex, primaryType, hwnd);
-                
-                if (string.IsNullOrEmpty(sessionKey))
+                string sessionKey = string.Empty;
+                try
                 {
-                    System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] Primary ({primaryType}) failed, trying {secondaryType}...");
-                    sessionKey = ServiceLocator.LiveService.StartLive(channel.ParentDevice, channel.ChannelIndex, secondaryType, hwnd);
+                    System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] Starting live stream for {channel.Name} (primary={primaryType})...");
+                    sessionKey = ServiceLocator.LiveService.StartLive(channel.ParentDevice, channel.ChannelIndex, primaryType, hwnd);
+                    
+                    if (string.IsNullOrEmpty(sessionKey))
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] Primary ({primaryType}) failed, trying {secondaryType}...");
+                        sessionKey = ServiceLocator.LiveService.StartLive(channel.ParentDevice, channel.ChannelIndex, secondaryType, hwnd);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] Exception starting stream for {channel.Name}: {ex.Message}\n{ex.StackTrace}");
+                    try {
+                        System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_debug.log"), 
+                            $"[{DateTime.Now:HH:mm:ss.fff}] [LiveTile][BG] Exception starting stream for {channel.Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}");
+                    } catch { }
                 }
 
                 // Marshal result back to UI thread
@@ -195,6 +211,7 @@ namespace Vms.Desktop.Views
                         vm.SessionKey = sessionKey;
                         if (!string.IsNullOrEmpty(sessionKey))
                         {
+                            ServiceLocator.LiveService.SetAudio(sessionKey, !vm.IsMuted, 100);
                             System.Diagnostics.Debug.WriteLine($"[LiveTile] Started! Key={sessionKey} HWND={hwnd}");
 
                             // SYNC STATUS: If the stream started, the device/channel is definitely ONLINE.

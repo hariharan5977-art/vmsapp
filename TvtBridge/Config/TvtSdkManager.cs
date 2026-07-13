@@ -45,8 +45,8 @@ namespace TvtBridge.Config
                     
                     if (result)
                     {
-                        // Increase stability: Set connect timeout to 30s for reliable P2P/NAT handshakes, with 5 retries
-                        DevSdkHelper.NET_SDK_SetConnectTime(30000, 5);
+                        // Shorten timeouts to prevent long hangs on unreachable P2P/NAT devices
+                        DevSdkHelper.NET_SDK_SetConnectTime(8000, 2);
                         // Enable auto-reconnect with 5s interval
                         DevSdkHelper.NET_SDK_SetReconnect(5000, true);
 

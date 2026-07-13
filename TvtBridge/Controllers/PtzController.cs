@@ -39,13 +39,38 @@ namespace TvtBridge.Controllers
             if (string.IsNullOrWhiteSpace(finalSessionId))
                 return Unauthorized(ApiResponse<object>.Error("Session ID or Device ID is required"));
 
+            PtzCommand cmd = PtzCommand.Stop;
+            if (request.Action != "stop")
+            {
+                cmd = MapStringToPtzCommand(request.Command);
+            }
+
             var (success, message) = await _ptzService.ControlPtzAsync(
-                finalSessionId, request.ChannelId, request.Command, request.Speed);
+                finalSessionId, request.ChannelId, cmd, request.Speed);
 
             if (!success)
                 return BadRequest(ApiResponse<object>.Error(message));
 
             return Ok(ApiResponse<object>.Ok(new { Command = request.Command }, message));
+        }
+
+        private PtzCommand MapStringToPtzCommand(string? cmdStr)
+        {
+            if (string.IsNullOrEmpty(cmdStr)) return PtzCommand.Stop;
+            return cmdStr.ToLowerInvariant() switch
+            {
+                "up" => PtzCommand.Up,
+                "down" => PtzCommand.Down,
+                "left" => PtzCommand.Left,
+                "right" => PtzCommand.Right,
+                "zoom_in" or "zoomin" => PtzCommand.ZoomIn,
+                "zoom_out" or "zoomout" => PtzCommand.ZoomOut,
+                "focus_near" or "focusnear" => PtzCommand.FocusNear,
+                "focus_far" or "focusfar" => PtzCommand.FocusFar,
+                "iris_open" or "irisopen" => PtzCommand.IrisOpen,
+                "iris_close" or "irisclose" => PtzCommand.IrisClose,
+                _ => PtzCommand.Stop
+            };
         }
 
         /// <summary>

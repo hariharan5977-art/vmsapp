@@ -5,8 +5,8 @@
         WindowStartupLocation="CenterOwner"
         AllowsTransparency="False"
         WindowStyle="SingleBorderWindow"
-        Background="#0F172A"
-        Foreground="White">
+        Background="{DynamicResource BgDarkBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
 
     <Grid Margin="20">
         <Grid.RowDefinitions>
@@ -19,7 +19,7 @@
 
         <!-- Header -->
         <StackPanel Margin="0,0,0,10">
-            <TextBlock Text="Discover LAN Devices" Foreground="White" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="Discover LAN Devices" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" FontWeight="Bold"/>
             <TextBlock Text="Scans your local network for TVT NVRs and IP Cameras (port 6036 / 9008)" 
                        Foreground="#94A3B8" FontSize="12" Margin="0,4,0,0"/>
         </StackPanel>
@@ -32,13 +32,13 @@
         <!-- Filter buttons -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
             <RadioButton x:Name="FilterAll" Content="All Devices" IsChecked="True"
-                         Foreground="White" FontSize="12" Margin="0,0,20,0"
+                         Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" Margin="0,0,20,0"
                          Checked="Filter_Changed"/>
             <RadioButton x:Name="FilterNvr" Content="NVR Only"
-                         Foreground="White" FontSize="12" Margin="0,0,20,0"
+                         Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" Margin="0,0,20,0"
                          Checked="Filter_Changed"/>
             <RadioButton x:Name="FilterIpc" Content="IPC Cameras Only"
-                         Foreground="White" FontSize="12"
+                         Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
                          Checked="Filter_Changed"/>
             <TextBlock x:Name="CountLabel" Foreground="#64748B" FontSize="12"
                        VerticalAlignment="Center" Margin="20,0,0,0"/>
@@ -46,9 +46,9 @@
 
         <!-- Device list -->
         <ListView x:Name="DeviceList" Grid.Row="3"
-                  Background="#1E293B" 
-                  BorderBrush="#334155" BorderThickness="1"
-                  Foreground="White"
+                  Background="{DynamicResource CardBgBrush}" 
+                  BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                  Foreground="{DynamicResource TextPrimaryBrush}"
                   Margin="0,0,0,14"
                   SelectionChanged="DeviceList_SelectionChanged">
             <ListView.View>
@@ -64,7 +64,7 @@
             </ListView.View>
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
-                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                     <Setter Property="Background" Value="Transparent"/>
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Style.Triggers>
@@ -94,17 +94,17 @@
 
             <Button x:Name="SearchBtn" Click="Search_Click"
                     Content="Scan Network" Width="130" Height="36"
-                    Background="#2563EB" Foreground="White" BorderThickness="0"
+                    Background="#2563EB" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="0"
                     Cursor="Hand" FontWeight="SemiBold"/>
 
             <Button Grid.Column="2" Click="Cancel_Click"
                     Content="Cancel" Width="90" Height="36"
-                    Background="#374151" Foreground="White" BorderThickness="0"
+                    Background="#374151" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="0"
                     Cursor="Hand" Margin="0,0,10,0"/>
 
             <Button x:Name="SelectBtn" Grid.Column="3" Click="Select_Click"
                     Content="Select Device" Width="130" Height="36"
-                    Background="#2563EB" Foreground="White" BorderThickness="0"
+                    Background="#2563EB" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="0"
                     Cursor="Hand" FontWeight="SemiBold" IsEnabled="False"/>
         </Grid>
     </Grid>

@@ -7,11 +7,12 @@ using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Diagnostics;
 using TvtBridge.Helpers;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.Threading;
 using System.Linq;
 using System.Text;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Formats.Jpeg;
 
 namespace TvtBridge.Services
 {
@@ -22,7 +23,7 @@ namespace TvtBridge.Services
         Task StopNativeStreamAsync(string tileId);
         Task StopAllNativeStreamsAsync();
         Task HandleVoiceWebSocketAsync(WebSocket webSocket, string sessionId, int channelId);
-        Task HandleLiveWebSocketAsync(System.Net.WebSockets.WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamType);
+        Task HandleLiveWebSocketAsync(System.Net.WebSockets.WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamType, bool preferRaw = false);
         Task StopStreamSessionAsync(string sessionId);
         Task SetVolumeAsync(string tileId, int volume, string track = "main");
         Task<(bool Success, string Message)> StartTalkAsync(string tileId);
@@ -34,6 +35,9 @@ namespace TvtBridge.Services
         Task SetSpeedPlaybackAsync(string tileId, int speed);
         Task UpdateLayoutAsync(List<TileLayout> layouts);
         Task<List<ChannelInfo>> GetChannelsForSessionOrDeviceAsync(string sessionId, string deviceId = "");
+        /// <summary>Pre-warms the SDK session for a device so first-frame latency is minimized.</summary>
+        Task<bool> PreWarmSessionAsync(string deviceId);
+        bool HasActiveStreams(string deviceId);
     }
 
     public class TvtLiveStreamService : ITvtLiveStreamService
@@ -47,21 +51,29 @@ namespace TvtBridge.Services
         private LIVE_DATA_CALLBACK _liveDataCallback;
 
         private readonly ConcurrentDictionary<string, long> _windowHandles = new();
-        private readonly ConcurrentDictionary<string, Process> _gstProcesses = new();
+        private readonly ConcurrentDictionary<string, Process> _gstProcesses = new(); // legacy GStreamer/FFplay RTSP tile rendering
         private readonly ConcurrentDictionary<string, string> _tileSessionIds = new();
         private readonly ConcurrentDictionary<string, int> _tileChannels = new();
         private readonly ITvtTalkService _talkService;
         private readonly ITvtPlaybackService _playbackService;
 
-        // Per-stream software decoder state
-        private readonly ConcurrentDictionary<long, StreamDecoder> _decoders = new();
         // Shared stream table keyed by "deviceId_channel_streamType"
         private readonly ConcurrentDictionary<string, SharedStream> _sharedStreams = new();
         // Frame counters for debug logging
         private readonly ConcurrentDictionary<long, int> _frameCounters = new();
+        // Cached codec mapping per live handle
+        private readonly ConcurrentDictionary<long, bool> _isH265Map = new();
 
         private readonly ConcurrentDictionary<string, string> _tileAudioTracks = new(); 
-        private static readonly SemaphoreSlim _sdkStreamLock = new(1, 1);
+        // ⚡ PERFORMANCE: Per-stream-key locks instead of one global lock.
+        // NET_SDK_LivePlay can run concurrently for different device+channel+type combos.
+        // Only the exact same stream needs serialization (to prevent double-start).
+        private readonly ConcurrentDictionary<string, SemaphoreSlim> _streamLocks = new();
+        private SemaphoreSlim GetStreamLock(string streamKey) =>
+            _streamLocks.GetOrAdd(streamKey, _ => new SemaphoreSlim(1, 1));
+        private readonly ConcurrentDictionary<string, SemaphoreSlim> _deviceStreamLocks = new();
+        private SemaphoreSlim GetDeviceStreamLock(string deviceId) =>
+            _deviceStreamLocks.GetOrAdd(deviceId, _ => new SemaphoreSlim(1, 1));
         private readonly ConcurrentDictionary<long, string> _handleToStreamKey = new();
 
         public TvtLiveStreamService(
@@ -121,53 +133,6 @@ namespace TvtBridge.Services
             return null;
         }
 
-        // ─────────────────────────────────────────────────────────
-        // Software H.264/H.265 Decoder (wraps VADecoder.dll)
-        // ─────────────────────────────────────────────────────────
-        private class StreamDecoder : IDisposable
-        {
-            private int _decoderId = -1;
-            private int _codecType = -1; // 0=H264, 1=H265
-            private byte[]? _yuvBuffer;
-            private readonly ILogger _log;
-
-            public StreamDecoder(ILogger log) { _log = log; }
-
-            public bool EnsureDecoder(int codecType)
-            {
-                if (_decoderId >= 0 && _codecType == codecType) return true;
-                if (_decoderId >= 0) TvtBridge.Sdk.NativePlayerSDK.VA_Dec_DestroyDecoder(_decoderId);
-                _decoderId = -1;
-                int id = -1;
-                int r = TvtBridge.Sdk.NativePlayerSDK.VA_Dec_CreateDecoder(ref id, codecType);
-                if (r == 0) { _decoderId = id; _codecType = codecType; return true; }
-                _log.LogWarning($"[Decoder] VA_Dec_CreateDecoder returned {r}. VA SDK may not be initialised – falling back to passthrough.");
-                return false;
-            }
-
-            public byte[]? DecodeFrame(byte[] data, int width, int height)
-            {
-                if (_decoderId < 0) return null;
-                int bufSize = Math.Max(width * height * 3 / 2, 921600 /* fallback 1280×480 */);
-                if (_yuvBuffer == null || _yuvBuffer.Length < bufSize) _yuvBuffer = new byte[bufSize];
-                int outLen = _yuvBuffer.Length;
-                unsafe
-                {
-                    fixed (byte* pIn = data)
-                    fixed (byte* pOut = _yuvBuffer)
-                    {
-                        int r = TvtBridge.Sdk.NativePlayerSDK.VA_Dec_DecodeVideo(_decoderId, (IntPtr)pIn, data.Length, (IntPtr)pOut, ref outLen);
-                        if (r != 0 || outLen <= 0) return null;
-                        return _yuvBuffer[..outLen];
-                    }
-                }
-            }
-
-            public void Dispose()
-            {
-                if (_decoderId >= 0) { TvtBridge.Sdk.NativePlayerSDK.VA_Dec_DestroyDecoder(_decoderId); _decoderId = -1; }
-            }
-        }
 
         // ─────────────────────────────────────────────────────────
         // Shared Stream
@@ -175,11 +140,12 @@ namespace TvtBridge.Services
         private class SharedStream
         {
             public long Handle { get; set; }
-            public int Width { get; set; } = 1280;
-            public int Height { get; set; } = 720;
+            public int Width { get; set; } = 640;
+            public int Height { get; set; } = 360;
             public ConcurrentDictionary<string, WebSocket> Sockets { get; } = new();
             private readonly ILogger _log;
             public SharedStream(ILogger log) { _log = log; }
+            public bool IsRawPassthroughPreferred { get; set; }
 
             // Pre-buffer for NAT/P2P streams: hold up to 30 frames while WebSocket connects
             private readonly System.Collections.Generic.Queue<ArraySegment<byte>> _preBuffer = new();
@@ -243,97 +209,405 @@ namespace TvtBridge.Services
                     }
                 });
             }
+
+
+
+            private FfmpegEncoder? _ffmpegEncoder;
+            private readonly object _ffmpegLock = new object();
+
+            // Cached VPS/SPS/PPS Annex B bytes extracted from the codec "format" frame (type=5).
+            // These are prepended to the first IDR keyframe so FFmpeg has the codec context.
+            private byte[]? _cachedParamSets;
+            public byte[]? CachedParamSets => _cachedParamSets;
+
+            public void StoreParameterSets(byte[] annexBParamNalus)
+            {
+                _cachedParamSets = annexBParamNalus;
+                // If encoder already exists, push updated params so it restarts the injection
+                lock (_ffmpegLock)
+                {
+                    _ffmpegEncoder?.SetParameterSets(annexBParamNalus);
+                }
+            }
+
+            public void EnableJpegFallback(bool isH265)
+            {
+                lock (_ffmpegLock)
+                {
+                    if (_ffmpegEncoder == null || _ffmpegEncoder.HasExited)
+                    {
+                        _ffmpegEncoder?.Dispose();
+                        _ffmpegEncoder = new FfmpegEncoder(
+                            isH265,
+                            jpegBytes =>
+                            {
+                                byte[] packet = BuildPacket(7, jpegBytes);
+                                Broadcast(new ArraySegment<byte>(packet));
+                            },
+                            _log,
+                            Width > 0 ? Width : 640,
+                            Height > 0 ? Height : 360
+                        );
+                        // Inject any already-cached parameter sets into the new encoder
+                        if (_cachedParamSets != null)
+                            _ffmpegEncoder.SetParameterSets(_cachedParamSets);
+                    }
+                }
+            }
+
+            public void WriteFallbackFrame(byte[] annexBPayload)
+            {
+                lock (_ffmpegLock)
+                {
+                    _ffmpegEncoder?.WriteFrame(annexBPayload);
+                }
+            }
+
+            public void Dispose()
+            {
+                lock (_ffmpegLock)
+                {
+                    _ffmpegEncoder?.Dispose();
+                    _ffmpegEncoder = null;
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────
+        // Pre-warm: establish SDK session before streaming starts
+        // ─────────────────────────────────────────────────────────
+        public async Task<bool> PreWarmSessionAsync(string deviceId)
+        {
+            _logger.LogInformation($"[PRE-WARM] Warming up SDK session for device {deviceId}...");
+            int handle = await _sessionManager.EnsureSessionAsync(deviceId);
+            if (handle > 0)
+            {
+                _logger.LogInformation($"[PRE-WARM] ✅ Session ready for {deviceId} (Handle={handle})");
+                return true;
+            }
+            _logger.LogWarning($"[PRE-WARM] ⚠️ Could not establish session for {deviceId}");
+            return false;
+        }
+
+        public bool HasActiveStreams(string deviceId)
+        {
+            string prefix = deviceId + "_";
+            return _sharedStreams.Any(kvp => kvp.Key.StartsWith(prefix) && !kvp.Value.Sockets.IsEmpty);
         }
 
         // ─────────────────────────────────────────────────────────
         // Start live WebSocket stream
         // ─────────────────────────────────────────────────────────
-                public async Task HandleLiveWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamTypeInt)
+        public async Task HandleLiveWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamTypeInt, bool preferRaw = false)
         {
-            _logger.LogInformation($"[LIVE-STREAM] Request: Device={deviceId} Ch={channelId} Quality={streamTypeInt}");
+            _logger.LogInformation($"[LIVE-STREAM] Request: Device={deviceId} Ch={channelId} Quality={streamTypeInt} PreferRaw={preferRaw}");
             string streamKey = $"{deviceId}_{channelId}_{streamTypeInt}";
 
             var sharedStream = _sharedStreams.GetOrAdd(streamKey, k => new SharedStream(_logger));
+            sharedStream.IsRawPassthroughPreferred = preferRaw;
             sharedStream.Sockets[sessionId] = webSocket;
 
             if (sharedStream.Handle == 0)
             {
-                // Rule 10: Bridge resolves existing session or creates P2P session
+                // ⚡ PERFORMANCE: Resolve SDK session BEFORE acquiring the global stream lock.
+                // Login (especially P2P/NAT) can take several seconds — doing it inside the lock
+                // would serialize ALL concurrent stream starts. Resolving first allows parallel logins.
+                bool isCachedSession = _sessionManager.GetSessionHandle(deviceId) > 0;
                 int loginHandle = await _sessionManager.EnsureSessionAsync(deviceId);
 
                 if (loginHandle <= 0)
                 {
                     _logger.LogError($"[LIVE-STREAM] ❌ ACCESS DENIED for {streamKey}: No valid SDK session found for device.");
-                    await webSocket.CloseAsync(WebSocketCloseStatus.InternalServerError, "DEVICE_OFFLINE or AUTH_FAILED", CancellationToken.None);
+                    sharedStream.Sockets.TryRemove(sessionId, out _);
+                    if (sharedStream.Sockets.IsEmpty) _ = CheckAndCleanupAsync(streamKey);
+                    // Use PolicyViolation so the gateway relay knows this is a permanent auth/connectivity failure
+                    // and stops retrying. InternalServerError is used for transient failures only.
+                    await webSocket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "DEVICE_UNREACHABLE", CancellationToken.None);
                     return;
                 }
 
                 var device = _deviceManager.GetById(deviceId);
-                bool isP2P = device != null && device.ConnectionMode.ToLower() == "p2p";
+                bool isCloud = IsCloudDeployment();
+                // A device is treated as P2P/NAT if:
+                // 1. Explicitly marked as p2p, OR
+                // 2. Has no IP address (cloud-only) or starts with a colon (e.g. :6036), OR
+                // 3. Has a CloudId (serial) AND we are deployed in the cloud, OR
+                // 4. Has a CloudId (serial) AND last login was via NAT (LAN→P2P fallback occurred)
+                bool isP2P = device != null && (
+                    device.ConnectionMode?.ToLower() == "p2p" ||
+                    ((string.IsNullOrEmpty(device.IpAddress) || device.IpAddress.StartsWith(":")) && !string.IsNullOrEmpty(device.CloudId)) ||
+                    (isCloud && !string.IsNullOrEmpty(device.CloudId)) ||
+                    (!string.IsNullOrEmpty(device.CloudId) && (device.LastLoginMode?.Contains("NAT") == true || device.NatStatus == "Connected")));
                 
                 // Rule 10.4: Map UI channel to SDK channel
                 int sdkChannel = channelId;
-
-                var clientInfo = new NET_SDK_CLIENTINFO
+                bool isIpc = device != null && 
+                             !string.IsNullOrEmpty(device.Type) && 
+                             (device.Type.Contains("camera", StringComparison.OrdinalIgnoreCase) || 
+                              device.Type.Contains("ipc", StringComparison.OrdinalIgnoreCase));
+                if (isIpc)
                 {
-                    lChannel = sdkChannel,
-                    streamType = streamTypeInt,
-                    hPlayWnd = IntPtr.Zero,
-                    bNoDecode = 1,
-                    // Rule 10: For P2P sessions, force Protocol 2 (Relay) for remote stability
-                    lProtocolType = isP2P ? 2 : 0
-                };
-
-                _logger.LogInformation($"[LIVE-STREAM] Starting SDK Play: Handle={loginHandle} Ch={sdkChannel} Proto={(isP2P ? "Relay" : "TCP")}");
+                    int camIdx = (channelId <= 0) ? 1 : channelId;
+                    sdkChannel = (camIdx * 100) + (streamTypeInt == 0 ? 1 : 2);
+                    _logger.LogInformation($"[LIVE-STREAM] IP Camera detected. Remapping {channelId} -> {sdkChannel}");
+                }
 
                 long streamHandle = 0;
-                await _sdkStreamLock.WaitAsync();
-                try
+                // We wrap the stream start in a loop of up to 2 attempts (first using default protocol, then fallback).
+                // Default is isP2P ? 2 : 0. Fallback is the opposite.
+                int attemptProto = isP2P ? 2 : 0;
+                bool streamSucceeded = false;
+                
+                for (int attempt = 1; attempt <= 2; attempt++)
                 {
-                    streamHandle = DevSdkHelper.NET_SDK_LivePlay(loginHandle, ref clientInfo, _liveDataCallback, IntPtr.Zero);
-                    
-                    if (streamHandle <= 0)
+                    var clientInfo = new NET_SDK_CLIENTINFO
                     {
-                        uint sdkErr = DevSdkHelper.NET_SDK_GetLastError();
-                        _logger.LogError($"[LIVE-STREAM] ❌ SDK_LivePlay FAILED. Error={sdkErr} (0x{sdkErr:X})");
-                        
-                        // Rule 5: Fallback logic for P2P protocol steering
-                        if (isP2P)
-                        {
-                            _logger.LogWarning($"[LIVE-STREAM] Retrying P2P stream with Protocol 0 fallback...");
-                            clientInfo.lProtocolType = 0;
-                            streamHandle = DevSdkHelper.NET_SDK_LivePlay(loginHandle, ref clientInfo, _liveDataCallback, IntPtr.Zero);
-                        }
+                        lChannel = sdkChannel,
+                        streamType = streamTypeInt,
+                        hPlayWnd = IntPtr.Zero,
+                        bNoDecode = 1, // Headless environment: DO NOT decode locally. This avoids decoder thread deadlocks on AWS Fargate.
+                        lProtocolType = attemptProto
+                    };
+
+                    _logger.LogInformation($"[LIVE-STREAM] Starting SDK Play (Attempt {attempt}): Handle={loginHandle} Ch={sdkChannel} Proto={clientInfo.lProtocolType} bNoDecode={clientInfo.bNoDecode} isP2P={isP2P}");
+
+                    // For P2P/NAT devices, allow the tunnel to stabilize before calling RealPlay
+                    if (isP2P && !isCachedSession && attempt == 1)
+                    {
+                        _logger.LogInformation($"[LIVE-STREAM] Fresh P2P login — waiting 2500ms for NAT tunnel to stabilize before RealPlay...");
+                        await Task.Delay(2500);
                     }
 
+                    var streamLock = GetStreamLock(streamKey);
+                    var deviceStreamLock = GetDeviceStreamLock(deviceId);
+                    TimeSpan p2pDeviceLockTimeout = isP2P ? TimeSpan.FromSeconds(20) : TimeSpan.FromSeconds(5);
+                    int p2pRetryCount = isP2P ? 3 : 0;
+                    int p2pRetryDelayMs = isP2P ? 2000 : 200;
+                    int p2pStartSettleMs = isP2P ? 600 : 0;
+
+                    await streamLock.WaitAsync();
+                    try
+                    {
+                        uint sdkErr = 0;
+                        // Serialize stream play requests per device to avoid concurrent handshake collisions on NAT/P2P devices.
+                        _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} waiting for deviceStreamLock for {streamKey}");
+                        if (await deviceStreamLock.WaitAsync(p2pDeviceLockTimeout))
+                        {
+                            _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} acquired deviceStreamLock for {streamKey}");
+                            try
+                            {
+                                int livePlayTimeout = isP2P ? 30000 : 15000;
+                                streamHandle = await LivePlayWithTimeoutAsync(loginHandle, clientInfo, _liveDataCallback, livePlayTimeout);
+                                if (streamHandle <= 0)
+                                {
+                                    sdkErr = DevSdkHelper.NET_SDK_GetLastError();
+                                }
+                                else if (p2pStartSettleMs > 0)
+                                {
+                                    await Task.Delay(p2pStartSettleMs);
+                                }
+                            }
+                            finally
+                            {
+                                deviceStreamLock.Release();
+                                _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} released deviceStreamLock for {streamKey}");
+                            }
+                        }
+                        else
+                        {
+                            _logger.LogWarning($"[LIVE-STREAM] Timeout waiting for deviceStreamLock for {streamKey}");
+                            sdkErr = 9; // treat as channel busy / timeout
+                        }
+
+                        if (streamHandle <= 0)
+                        {
+                            _logger.LogError($"[LIVE-STREAM] ❌ SDK_LivePlay FAILED on Attempt {attempt}. Error={sdkErr} (0x{sdkErr:X})");
+                            
+                            // P2P/NAT devices often reject back-to-back LivePlay calls while the relay tunnel is still settling.
+                            if (isP2P && sdkErr == 9)
+                            {
+                                for (int retry = 0; retry < p2pRetryCount && streamHandle <= 0; retry++)
+                                {
+                                    _logger.LogWarning($"[LIVE-STREAM] P2P Error 9 (channel busy). Retry {retry + 1}/{p2pRetryCount} after {p2pRetryDelayMs}ms delay...");
+                                    await Task.Delay(p2pRetryDelayMs);
+
+                                    _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} waiting for deviceStreamLock in retry for {streamKey}");
+                                    if (await deviceStreamLock.WaitAsync(p2pDeviceLockTimeout))
+                                    {
+                                        _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} acquired deviceStreamLock in retry for {streamKey}");
+                                        try
+                                        {
+                                            // On last retry, try protocol 2 fallback
+                                            if (retry == p2pRetryCount - 1 && clientInfo.lProtocolType == 0)
+                                            {
+                                                clientInfo.lProtocolType = 2;
+                                                clientInfo.bNoDecode = 1;
+                                                _logger.LogWarning($"[LIVE-STREAM] Trying Protocol 2 (Relay) fallback...");
+                                            }
+                                            streamHandle = await LivePlayWithTimeoutAsync(loginHandle, clientInfo, _liveDataCallback);
+                                            if (streamHandle <= 0)
+                                            {
+                                                sdkErr = DevSdkHelper.NET_SDK_GetLastError();
+                                                _logger.LogWarning($"[LIVE-STREAM] Retry {retry+1} also failed. Error={sdkErr}");
+                                            }
+                                            else if (p2pStartSettleMs > 0)
+                                            {
+                                                await Task.Delay(p2pStartSettleMs);
+                                            }
+                                        }
+                                        finally
+                                        {
+                                            deviceStreamLock.Release();
+                                            _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} released deviceStreamLock in retry for {streamKey}");
+                                        }
+                                    }
+                                    else
+                                    {
+                                        _logger.LogWarning($"[LIVE-STREAM] Timeout waiting for deviceStreamLock in retry for {streamKey}");
+                                    }
+                                }
+                            }
+                            else if (isP2P)
+                            {
+                                // Fallback to Protocol 2 (Relay) if direct/TCP fails
+                                _logger.LogWarning($"[LIVE-STREAM] Retrying P2P stream with Protocol 2 (Relay) fallback...");
+                                clientInfo.lProtocolType = 2;
+                                clientInfo.bNoDecode = 1;
+
+                                _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} waiting for deviceStreamLock in fallback for {streamKey}");
+                                if (await deviceStreamLock.WaitAsync(p2pDeviceLockTimeout))
+                                {
+                                    _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} acquired deviceStreamLock in fallback for {streamKey}");
+                                    try
+                                    {
+                                        streamHandle = await LivePlayWithTimeoutAsync(loginHandle, clientInfo, _liveDataCallback);
+                                        if (streamHandle <= 0)
+                                        {
+                                            sdkErr = DevSdkHelper.NET_SDK_GetLastError();
+                                        }
+                                        else if (p2pStartSettleMs > 0)
+                                        {
+                                            await Task.Delay(p2pStartSettleMs);
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        deviceStreamLock.Release();
+                                        _logger.LogInformation($"[LIVE-STREAM] Thread {Thread.CurrentThread.ManagedThreadId} released deviceStreamLock in fallback for {streamKey}");
+                                    }
+                                }
+                            }
+                        }
+
+                        if (streamHandle <= 0 && isCachedSession)
+                        {
+                            _logger.LogWarning($"[LIVE-STREAM] Play failed with error {sdkErr} using cached session. Invalidating cache and retrying fresh login...");
+                            await _sessionManager.LogoutAsync(deviceId);
+                            loginHandle = await _sessionManager.EnsureSessionAsync(deviceId, forceFresh: true);
+                            isCachedSession = false;
+
+                            if (loginHandle > 0)
+                            {
+                                _logger.LogInformation($"[LIVE-STREAM] Retrying SDK Play with fresh login handle={loginHandle}...");
+                                if (await deviceStreamLock.WaitAsync(p2pDeviceLockTimeout))
+                                {
+                                    try
+                                    {
+                                        streamHandle = await LivePlayWithTimeoutAsync(loginHandle, clientInfo, _liveDataCallback);
+                                        if (streamHandle <= 0)
+                                        {
+                                            sdkErr = DevSdkHelper.NET_SDK_GetLastError();
+                                            _logger.LogError($"[LIVE-STREAM] ❌ SDK_LivePlay Retry also FAILED. Error={sdkErr}");
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        deviceStreamLock.Release();
+                                    }
+                                }
+                            }
+                        }
+
+                        // Additional stabilization delay after a successful start.
+                        if (streamHandle > 0 && isP2P)
+                        {
+                            await Task.Delay(1000);
+                        }
+
+                        if (streamHandle > 0)
+                        {
+                            sharedStream.Handle = streamHandle;
+                            _handleToStreamKey[streamHandle] = streamKey;
+                            _logger.LogInformation($"[LIVE-STREAM] ✅ SUCCESS: Stream started. Handle={streamHandle}");
+                            
+                            // Rule 8: Proactive keyframe request for P2P stability
+                            if (isP2P)
+                            {
+                                _ = Task.Run(async () => {
+                                    for(int i=0; i<5; i++) {
+                                        if (sharedStream.Handle <= 0) break;
+                                        DevSdkHelper.NET_SDK_MakeKeyFrameEx(loginHandle, sdkChannel, streamTypeInt);
+                                        await Task.Delay(2000);
+                                    }
+                                });
+                            }
+                        }
+                    }
+                    finally { streamLock.Release(); }
+
+                    // Verify if frames are actually arriving for this stream handle
                     if (streamHandle > 0)
                     {
-                        sharedStream.Handle = streamHandle;
-                        _handleToStreamKey[streamHandle] = streamKey;
-                        _logger.LogInformation($"[LIVE-STREAM] ✅ SUCCESS: Stream started. Handle={streamHandle}");
-                        
-                        // Rule 8: Proactive keyframe request for P2P stability
                         if (isP2P)
                         {
-                            _ = Task.Run(async () => {
-                                for(int i=0; i<5; i++) {
-                                    if (sharedStream.Handle <= 0) break;
-                                    DevSdkHelper.NET_SDK_MakeKeyFrameEx(loginHandle, sdkChannel, streamTypeInt);
-                                    await Task.Delay(2000);
-                                }
-                            });
-                        }
-                    }
-                }
-                finally { _sdkStreamLock.Release(); }
+                            _logger.LogInformation($"[LIVE-STREAM] Stream started. Waiting 3500ms to verify frame arrival for Handle={streamHandle}...");
+                            await Task.Delay(3500);
 
-                if (streamHandle <= 0)
+                            _frameCounters.TryGetValue(streamHandle, out int frameCount);
+                            if (frameCount < 2)
+                            {
+                                _logger.LogWarning($"[LIVE-STREAM] ⚠️ Zero frames received (count={frameCount}) after 3500ms using Protocol {attemptProto}. Stopping stream and switching protocol...");
+
+                                await streamLock.WaitAsync();
+                                try
+                                {
+                                    DevSdkHelper.NET_SDK_StopLivePlay(streamHandle);
+                                    _handleToStreamKey.TryRemove(streamHandle, out _);
+                                    _frameCounters.TryRemove(streamHandle, out _);
+                                    _isH265Map.TryRemove(streamHandle, out _);
+                                }
+                                finally
+                                {
+                                    streamLock.Release();
+                                }
+
+                                streamHandle = 0;
+                                sharedStream.Handle = 0;
+
+                                // Switch protocol and try next attempt
+                                attemptProto = (attemptProto == 0) ? 2 : 0;
+                                continue;
+                            }
+                        }
+
+                        streamSucceeded = true;
+                        break; // Succeeded! Break the attempts loop
+                    }
+
+                    // Toggle protocol for next attempt if first attempt failed to start
+                    attemptProto = (attemptProto == 0) ? 2 : 0;
+                }
+
+                if (!streamSucceeded || streamHandle <= 0)
                 {
-                    _logger.LogError($"[LIVE-STREAM] ❌ CRITICAL: Failed to start SDK stream for {streamKey}");
+                    _logger.LogError($"[LIVE-STREAM] ❌ CRITICAL: Failed to start SDK stream for {streamKey} after both protocol attempts.");
+                    sharedStream.Sockets.TryRemove(sessionId, out _);
+                    if (sharedStream.Sockets.IsEmpty) _ = CheckAndCleanupAsync(streamKey);
                     await webSocket.CloseAsync(WebSocketCloseStatus.InternalServerError, "SDK_STREAM_FAILED", CancellationToken.None);
                     return;
                 }
             }
+
             else
             {
                 _logger.LogInformation($"[LIVE-STREAM] Reusing existing stream handle={sharedStream.Handle} for {sessionId}");
@@ -355,6 +629,13 @@ namespace TvtBridge.Services
                 _logger.LogInformation($"[WS_CLOSE] {sessionId} remaining={sharedStream.Sockets.Count}");
                 if (sharedStream.Sockets.IsEmpty) _ = CheckAndCleanupAsync(streamKey);
             }
+        }
+
+        private bool IsCloudDeployment()
+        {
+            return Environment.GetEnvironmentVariable("AWS_EXECUTION_ENV") != null || 
+                   Environment.GetEnvironmentVariable("ECS_CONTAINER_METADATA_URI") != null ||
+                   Environment.GetEnvironmentVariable("ECS_CONTAINER_METADATA_URI_V4") != null;
         }
 
         private async Task<(int UserId, string SessionId)> ResolveUserIdExAsync(string sessionId, string deviceId, bool forceFresh = false)
@@ -414,28 +695,25 @@ namespace TvtBridge.Services
             {
                 if (stream.Handle > 0)
                 {
-                    await _sdkStreamLock.WaitAsync();
+                    var cleanupLock = GetStreamLock(streamKey);
+                    await cleanupLock.WaitAsync();
                     try {
                         DevSdkHelper.NET_SDK_StopLivePlay(stream.Handle);
                         _handleToStreamKey.TryRemove(stream.Handle, out _);
                         _logger.LogInformation($"[CLEANUP] SDK stream stopped: {streamKey}");
-                    } finally { _sdkStreamLock.Release(); }
+                    } finally { cleanupLock.Release(); }
                 }
-                if (_decoders.TryRemove(stream.Handle, out var dec)) dec.Dispose();
-                if (_ffmpegEncoders.TryRemove(stream.Handle, out var fenc)) fenc.Dispose();
                 _frameCounters.TryRemove(stream.Handle, out _);
+                _isH265Map.TryRemove(stream.Handle, out _);
+                stream.Dispose();
             }
         }
-
-        private readonly ConcurrentDictionary<long, FfmpegEncoder> _ffmpegEncoders = new();
 
         // ─────────────────────────────────────────────────────────
         // SDK Callback → decode → JPEG → WebSocket broadcast
         // ─────────────────────────────────────────────────────────
         private void LiveDataCallback(long lLiveHandle, NET_SDK_FRAME_INFO fi, IntPtr pBuffer, IntPtr pUser)
         {
-            _logger.LogInformation($"[CB] Handle={lLiveHandle} Type={fi.frameType} Len={fi.length}");
-
             if (fi.length <= 0 || fi.length > 20 * 1024 * 1024) return; // Ignore invalid frames
 
             // Debug: log first 5 packets per handle
@@ -451,23 +729,57 @@ namespace TvtBridge.Services
             // Allow pre-buffering even when no socket is connected yet (NAT race condition fix)
             if (target == null) return;
 
-    if (cnt <= 20 || cnt % 1000 == 0) 
-      _logger.LogInformation($"[CB] Handle={lLiveHandle} Type={fi.frameType} Len={fi.length} #{cnt}");
+            if (cnt <= 20 || cnt % 1000 == 0) 
+                _logger.LogInformation($"[CB] Handle={lLiveHandle} Type={fi.frameType} Len={fi.length} #{cnt}");
 
-    // Accept all frame types that aren't pure audio (type 2 / DD_FRAME_TYPE_AUDIO)
-    bool isAudio = fi.frameType == 2 || fi.frameType == 102; // TVT Audio types
-    bool isVideo = !isAudio && fi.length > 5;
+            // Accept all frame types that aren't pure audio (type 2 / DD_FRAME_TYPE_AUDIO)
+            bool isAudio = fi.frameType == 2 || fi.frameType == 102; // TVT Audio types
+            bool isVideo = !isAudio && fi.length > 5;
 
-    byte[] raw = new byte[fi.length];
-    Marshal.Copy(pBuffer, raw, 0, (int)fi.length);
+            byte[] raw = new byte[fi.length];
+            Marshal.Copy(pBuffer, raw, 0, (int)fi.length);
 
-    if (isAudio)
-    {
-        if (cnt % 500 == 0) _logger.LogInformation($"[Audio] Arrival for Handle={lLiveHandle}");
-        // Pass G.711 audio through raw: [ type=2 | 4B len | data ]
-        target.Broadcast(new ArraySegment<byte>(BuildPacket(2, raw)));
-        return;
-    }
+            if (isAudio)
+            {
+                if (cnt % 500 == 0) _logger.LogInformation($"[Audio] Arrival for Handle={lLiveHandle}");
+                // Pass G.711 audio through raw: [ type=2 | 4B len | data ]
+                target.Broadcast(new ArraySegment<byte>(BuildPacket(2, raw)));
+                return;
+            }
+
+            // Pure format/parameter frame handling (Type=5 / Video Format)
+            // For HEVC streams the SDK sends a dedicated "format" packet (type=5) containing
+            // the raw VPS/SPS/PPS NAL units in Annex B format before the first IDR frame.
+            // We cache these so FfmpegEncoder can prepend them to the first IDR keyframe,
+            // solving the "VPS/SPS 0 does not exist" error that causes FFmpeg to exit early.
+            if (fi.frameType == 5 || (fi.length <= 60 && fi.length > 5))
+            {
+                string rawString = Encoding.ASCII.GetString(raw, 0, Math.Min(raw.Length, 128));
+                string rawStringUpper = rawString.ToUpperInvariant();
+                bool fmtH265 = rawStringUpper.Contains("HEVC") || rawStringUpper.Contains("H265") || rawStringUpper.Contains("265");
+                bool fmtH264 = rawStringUpper.Contains("H264") || rawStringUpper.Contains("264");
+                
+                if (fmtH265)
+                {
+                    _isH265Map[lLiveHandle] = true;
+                    _logger.LogInformation($"[CODEC_DETECT] Cached H.265 for Handle={lLiveHandle} from format frame: '{rawString.Trim()}'");
+                }
+                else if (fmtH264)
+                {
+                    _isH265Map[lLiveHandle] = false;
+                    _logger.LogInformation($"[CODEC_DETECT] Cached H.264 for Handle={lLiveHandle} from format frame: '{rawString.Trim()}'");
+                }
+
+                // Extract Annex B NAL units from the format frame and cache them as parameter sets.
+                // The format frame from TVT SDK often contains the actual VPS/SPS/PPS bytes after
+                // a text header. We search for the first Annex B start code (00 00 01 or 00 00 00 01).
+                var paramNalus = ExtractAnnexBPayload(raw);
+                if (paramNalus != null && paramNalus.Length >= 4)
+                {
+                    target.StoreParameterSets(paramNalus);
+                    _logger.LogInformation($"[PARAM_SETS] Stored {paramNalus.Length}B parameter NALUs for Handle={lLiveHandle}");
+                }
+            }
 
             if (!isVideo) 
             {
@@ -475,101 +787,130 @@ namespace TvtBridge.Services
                 return;
             }
 
-            // ── Strip proprietary TVT header (be more aggressive) ──
-            int payOff = -1;
-            // Scan much deeper for start codes in NAT packets (00 00 01 or 00 00 00 01)
-            int limit = Math.Min(2048, raw.Length - 4); 
-            for (int i = 0; i < limit; i++)
+            // Strip proprietary TVT header and send clean Annex B bytes for native passthrough.
+            byte[] annexBPayload = ExtractAnnexBPayload(raw);
+            byte[] payload = (annexBPayload != null && annexBPayload.Length > 0) ? annexBPayload : raw;
+
+            // ── Detect codec (H.264 vs H.265) ──
+            bool isH265 = false;
+            bool detected = false;
+            if (_isH265Map.TryGetValue(lLiveHandle, out bool cachedIsH265))
             {
-                if (raw[i] == 0 && raw[i + 1] == 0)
+                isH265 = cachedIsH265;
+                detected = true;
+            }
+            else
+            {
+                // Search for codec identifier strings in the TVT header region
+                string rawString = Encoding.ASCII.GetString(raw, 0, Math.Min(raw.Length, 128));
+                isH265 = rawString.Contains("HEVC") || rawString.Contains("H265");
+                if (isH265)
                 {
-                    if (raw[i + 2] == 1) { payOff = i; break; }
-                    if (raw[i + 2] == 0 && raw[i + 3] == 1) { payOff = i; break; }
+                    detected = true;
+                }
+                else if (rawString.Contains("H264"))
+                {
+                    isH265 = false;
+                    detected = true;
+                }
+
+                // If still not detected, scan payload for Annex B NAL unit type
+                if (!detected)
+                {
+                    // Find first start code in the payload
+                    int limit = Math.Min(payload.Length - 4, 2048);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        if (payload[i] == 0 && payload[i + 1] == 0)
+                        {
+                            int scLen = -1;
+                            if (payload[i + 2] == 1) scLen = i + 3;
+                            else if (payload[i + 2] == 0 && payload[i + 3] == 1) scLen = i + 4;
+                            if (scLen >= 0 && scLen < payload.Length - 1)
+                            {
+                                byte b1 = payload[scLen];
+                                byte b2 = payload[scLen + 1];
+
+                                // Robust H.265 heuristic detection
+                                if (b2 == 0x01 && (b1 & 0x01) == 0 && b1 <= 0x50)
+                                {
+                                    isH265 = true;
+                                    detected = true;
+                                    break;
+                                }
+
+                                int naluHevc = (b1 >> 1) & 0x3F;
+                                int naluAvc  = b1 & 0x1F;
+                                if ((naluHevc >= 32 && naluHevc <= 34) || naluHevc == 19)
+                                {
+                                    isH265 = true; detected = true;
+                                    break;
+                                }
+                                else if (naluAvc == 7 || naluAvc == 8 || naluAvc == 5 || naluAvc == 1)
+                                {
+                                    isH265 = false; detected = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            if (cnt == 1 || cnt == 1000) 
+            // Always forward; drop only if we truly cannot detect codec after exhaustive search
+            if (!detected)
             {
-                Console.WriteLine($"[STRIP_DEBUG] Hand={lLiveHandle} RawLen={raw.Length} PayOff={payOff} Type={fi.frameType}");
-                if (cnt == 1) Console.WriteLine($"[STRIP_HEX_RAW] {BitConverter.ToString(raw[..Math.Min(64, raw.Length)])}");
+                // Last resort: treat anything from a known video frame type as H.264
+                if (fi.frameType == 1 || fi.frameType == 2 || fi.frameType == 3 || fi.frameType == 5)
+                    detected = true;
             }
 
-            byte[] payload;
-    if (payOff >= 0) { payload = raw[payOff..]; }
-    else 
-    {
-        if (raw.Length <= 40) return;
-        payload = raw[40..]; 
-    }
+            if (!detected) return;
+            _isH265Map[lLiveHandle] = isH265;
 
-    // ── Detect codec (H.264 vs H.265) and Create Encoder ──
-    if (_ffmpegEncoders.TryGetValue(lLiveHandle, out var enc))
-    {
-        if (enc.HasExited)
-        {
-            _ffmpegEncoders.TryRemove(lLiveHandle, out _);
-            enc.Dispose();
-            enc = null;
-        }
-    }
-
-    if (enc == null)
-    {
-        // Use raw data to check for codec strings (often in Type 5 header)
-        string rawString = Encoding.ASCII.GetString(raw, 0, Math.Min(raw.Length, 128));
-        bool isH265 = rawString.Contains("HEVC") || rawString.Contains("H265") || fi.frameType == 10;
-        bool isH264 = !isH265 && (rawString.Contains("H264") || fi.frameType == 1);
-
-        if (payOff >= 0)
-        {
-            int scLen = (payload.Length > 2 && payload[2] == 1) ? 3 : 4;
-            if (payload.Length > scLen)
+            if (!target.IsRawPassthroughPreferred)
             {
-                byte b1 = payload[scLen];
-                // HEVC NAL Unit Types: 32 (VPS), 33 (SPS), 34 (PPS), 19-21 (IDR)
-                int naluHevc = (b1 >> 1) & 0x3F;
-                int naluAvc  = b1 & 0x1F;
-
-                if (!isH265) isH265 = (naluHevc >= 32 && naluHevc <= 34) || naluHevc == 19 || b1 == 0x40;
-                if (!isH264) isH264 = !isH265 && (naluAvc == 7 || naluAvc == 8 || naluAvc == 5);
+                try
+                {
+                    target.Width = fi.width > 0 ? (int)fi.width : target.Width;
+                    target.Height = fi.height > 0 ? (int)fi.height : target.Height;
+                    if (annexBPayload != null && annexBPayload.Length > 0)
+                    {
+                        target.EnableJpegFallback(isH265);
+                        target.WriteFallbackFrame(annexBPayload);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (cnt % 500 == 0)
+                        _logger.LogError($"[LIVE-STREAM] JPEG fallback transcode error: {ex.Message}");
+                }
+                return;
             }
-        }
 
-        if (!isH265 && !isH264) return;
-
-        // IDR Gate: Only start encoder on a KEYFRAME
-        bool isKeyframe = (fi.frameType == 5 || fi.frameType == 16); // TVT Keyframe types
-        if (payOff >= 0)
-        {
-            int scLen = (payload.Length > 2 && payload[2] == 1) ? 3 : 4;
-            if (payload.Length > scLen)
+            // Pure Raw Passthrough (H.264 and H.265) — send directly to WebSocket, no FFmpeg.
+            try
             {
-                byte b1 = payload[scLen];
-                int naluHevc = (b1 >> 1) & 0x3F;
-                int naluAvc  = b1 & 0x1F;
-                isKeyframe |= (isH265 && ((naluHevc >= 16 && naluHevc <= 23) || naluHevc >= 32)) ||
-                             (isH264 && (naluAvc == 7 || naluAvc == 8 || naluAvc == 5));
+                int w = fi.width > 0 ? (int)fi.width : (target.Width > 0 ? target.Width : 640);
+                int h = fi.height > 0 ? (int)fi.height : (target.Height > 0 ? target.Height : 360);
+                byte packetType = isH265 ? (byte)4 : (byte)1;
+
+                // Prepend parameter sets (VPS/SPS/PPS) to keyframes so the client decoder can initialize
+                if (fi.keyFrame == 1 && target.CachedParamSets != null && target.CachedParamSets.Length > 0)
+                {
+                    byte[] temp = new byte[target.CachedParamSets.Length + payload.Length];
+                    Buffer.BlockCopy(target.CachedParamSets, 0, temp, 0, target.CachedParamSets.Length);
+                    Buffer.BlockCopy(payload, 0, temp, target.CachedParamSets.Length, payload.Length);
+                    payload = temp;
+                }
+
+                target.Broadcast(new ArraySegment<byte>(BuildVideoPacket(packetType, w, h, payload)));
             }
-        }
-
-        if (!isKeyframe)
-        {
-            if (cnt % 200 == 0) _logger.LogInformation($"[IDR_GATE] Waiting for keyframe for {lLiveHandle}.");
-            return;
-        }
-
-        _logger.LogInformation($"[CODEC] Creating {(isH265 ? "H.265" : "H.264")} encoder for Handle={lLiveHandle}");
-        enc = new FfmpegEncoder(
-            isH265,
-            (jpegFrame) => { target.Broadcast(new ArraySegment<byte>(BuildPacket(1, jpegFrame))); },
-            _logger,
-            target.Width > 0 ? target.Width : 1280,
-            target.Height > 0 ? target.Height : 720
-        );
-        _ffmpegEncoders.TryAdd(lLiveHandle, enc);
-    }
-
-    if (payload.Length > 0) enc.WriteFrame(payload);
+            catch (Exception ex)
+            {
+                if (cnt % 500 == 0)
+                    _logger.LogError($"[LIVE-STREAM] Passthrough error on handle {lLiveHandle}: {ex.Message}");
+            }
         }
 
         public static byte[] BuildPacket(byte type, byte[] data)
@@ -581,57 +922,48 @@ namespace TvtBridge.Services
             return pkt;
         }
 
-        private static byte[]? YuvToJpeg(byte[] yuv, int w, int h)
+        public static byte[] BuildVideoPacket(byte type, int w, int h, byte[] data)
         {
-            try
-            {
-                int ySize = w * h;
-                int uvSize = ySize / 4;
-                if (yuv.Length < ySize + uvSize * 2) return null;
-
-                using var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
-                var bd = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-                unsafe
-                {
-                    byte* b0 = (byte*)bd.Scan0;
-                    fixed (byte* pRaw = yuv)
-                    {
-                        byte* pY = pRaw;
-                        byte* pU = pRaw + ySize;
-                        byte* pV = pRaw + ySize + uvSize;
-                        int stride = bd.Stride;
-                        for (int row = 0; row < h; row++)
-                        {
-                            for (int col = 0; col < w; col++)
-                            {
-                                int Y = pY[row * w + col];
-                                int U = pU[(row / 2) * (w / 2) + (col / 2)] - 128;
-                                int V = pV[(row / 2) * (w / 2) + (col / 2)] - 128;
-                                int R = Clamp(Y + (int)(1.402 * V));
-                                int G = Clamp(Y - (int)(0.34414 * U) - (int)(0.71414 * V));
-                                int B = Clamp(Y + (int)(1.772 * U));
-                                int pos = row * stride + col * 3;
-                                b0[pos]     = (byte)B;
-                                b0[pos + 1] = (byte)G;
-                                b0[pos + 2] = (byte)R;
-                            }
-                        }
-                    }
-                }
-                bmp.UnlockBits(bd);
-
-                var jpegCodec = Array.Find(ImageCodecInfo.GetImageEncoders(),
-                    e => e.FormatID == ImageFormat.Jpeg.Guid)!;
-                var ep = new EncoderParameters(1);
-                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 72L);
-                using var ms = new System.IO.MemoryStream();
-                bmp.Save(ms, jpegCodec, ep);
-                return ms.ToArray();
-            }
-            catch { return null; }
+            byte[] pkt = new byte[9 + data.Length];
+            pkt[0] = type;
+            Buffer.BlockCopy(BitConverter.GetBytes(data.Length), 0, pkt, 1, 4);
+            Buffer.BlockCopy(BitConverter.GetBytes((ushort)w), 0, pkt, 5, 2);
+            Buffer.BlockCopy(BitConverter.GetBytes((ushort)h), 0, pkt, 7, 2);
+            Buffer.BlockCopy(data, 0, pkt, 9, data.Length);
+            return pkt;
         }
 
-        private static int Clamp(int v) => v < 0 ? 0 : v > 255 ? 255 : v;
+        private static byte[] ExtractAnnexBPayload(byte[] raw)
+        {
+            if (raw == null || raw.Length < 4) return Array.Empty<byte>();
+
+            // If it starts directly with Annex B start code, there is no TVT header to strip.
+            if ((raw[0] == 0 && raw[1] == 0 && raw[2] == 1) ||
+                (raw[0] == 0 && raw[1] == 0 && raw[2] == 0 && raw[3] == 1))
+            {
+                return raw;
+            }
+
+            if (raw.Length < 14) return Array.Empty<byte>();
+
+            int limit = Math.Min(raw.Length - 4, 4096);
+            for (int i = 10; i < limit; i++)
+            {
+                if (raw[i] != 0 || raw[i + 1] != 0) continue;
+
+                bool isShort = raw[i + 2] == 1;
+                bool isLong = raw[i + 2] == 0 && raw[i + 3] == 1;
+                if (!isShort && !isLong) continue;
+
+                byte[] payload = new byte[raw.Length - i];
+                Buffer.BlockCopy(raw, i, payload, 0, payload.Length);
+                return payload;
+            }
+
+            return Array.Empty<byte>();
+        }
+
+
 
         // ─────────────────────────────────────────────────────────
         // Voice / Talk
@@ -796,7 +1128,14 @@ namespace TvtBridge.Services
 
                 // Detect NAT/P2P status for remote streaming protocol
                 var devObj = _deviceManager.GetById(deviceId);
-                bool isRemoteP2P = devObj != null && (devObj.NatStatus == "Connected" || (devObj.LastLoginMode?.Contains("WAN") ?? false));
+                bool isCloud = IsCloudDeployment();
+                bool isRemoteP2P = devObj != null && (
+                    devObj.ConnectionMode?.ToLower() == "p2p" ||
+                    ((string.IsNullOrEmpty(devObj.IpAddress) || devObj.IpAddress.StartsWith(":")) && !string.IsNullOrEmpty(devObj.CloudId)) ||
+                    devObj.NatStatus == "Connected" || 
+                    (devObj.LastLoginMode?.Contains("WAN") ?? false) ||
+                    (isCloud && !string.IsNullOrEmpty(devObj.CloudId)) ||
+                    (devObj.LastLoginMode?.Contains("NAT") ?? false));
                 if (isRemoteP2P)
                 {
                     _logger.LogInformation($"[LiveStream] 🌐 Remote P2P mode detected for {deviceId} (Native). Setting protocol to NAT-Relay.");
@@ -807,16 +1146,26 @@ namespace TvtBridge.Services
                     lChannel = logicalChannel, 
                     streamType = streamType,
                     hPlayWnd = hwnd,
-                    bNoDecode = 0,
-                    lProtocolType = isRemoteP2P ? (int)2 : (int)0
+                    bNoDecode = hwnd == IntPtr.Zero ? 1 : 0,
+                    // Default to 2 (NAT-Relay) for remote P2P, otherwise 0 (TCP) for local auto negotiation.
+                    lProtocolType = isRemoteP2P ? 2 : 0
                 };
 
-                await _sdkStreamLock.WaitAsync();
+                var nativeLock = GetStreamLock($"{deviceId}_{logicalChannel}_{streamType}");
+                await nativeLock.WaitAsync();
                 try
                 {
                     _logger.LogInformation($"[LiveStream] StartNative for {deviceId} Ch={logicalChannel} Type={streamType}");
-                    handle = DevSdkHelper.NET_SDK_LivePlay(lUserID, ref clientInfo, null, IntPtr.Zero);
+                    handle = (int)await LivePlayWithTimeoutAsync(lUserID, clientInfo, null);
                     sdkErr = (int)DevSdkHelper.NET_SDK_GetLastError();
+
+                    if (handle <= 0 && isRemoteP2P)
+                    {
+                        _logger.LogWarning($"[LiveStream] Native LivePlay TCP failed (Err={sdkErr}). Trying Protocol 2 (Relay) fallback...");
+                        clientInfo.lProtocolType = 2;
+                        handle = (int)await LivePlayWithTimeoutAsync(lUserID, clientInfo, null);
+                        sdkErr = (int)DevSdkHelper.NET_SDK_GetLastError();
+                    }
 
                     if (handle <= 0)
                     {
@@ -824,7 +1173,7 @@ namespace TvtBridge.Services
                     }
                     await Task.Delay(50);
                 }
-                finally { _sdkStreamLock.Release(); }
+                finally { nativeLock.Release(); }
 
                 if (handle <= 0)
                 {
@@ -835,16 +1184,17 @@ namespace TvtBridge.Services
                          lUserID = retryRes.UserId;
                          _tileSessionIds[tileId] = retryRes.SessionId;
                          
-                         await _sdkStreamLock.WaitAsync();
+                         var retryLock = GetStreamLock($"{deviceId}_{logicalChannel}_{streamType}");
+                         await retryLock.WaitAsync();
                          try
                          {
                              clientInfo.lChannel = logicalChannel;
-                             handle = DevSdkHelper.NET_SDK_LivePlay(lUserID, ref clientInfo, null, IntPtr.Zero);
+                             handle = (int)await LivePlayWithTimeoutAsync(lUserID, clientInfo, null);
                              // Fallback removed
                              sdkErr = (int)DevSdkHelper.NET_SDK_GetLastError();
                              await Task.Delay(50);
                          }
-                         finally { _sdkStreamLock.Release(); }
+                         finally { retryLock.Release(); }
                     }
                 }
             }
@@ -1089,5 +1439,55 @@ namespace TvtBridge.Services
             }
             return channels ?? new List<ChannelInfo>();
         }
+
+        private class LivePlayWrapper
+        {
+            public int LoginHandle;
+            public NET_SDK_CLIENTINFO ClientInfo;
+            public LIVE_DATA_CALLBACK? Callback;
+            public long StreamHandle;
+
+            public void Run()
+            {
+                StreamHandle = DevSdkHelper.NET_SDK_LivePlay(LoginHandle, ref ClientInfo, Callback, IntPtr.Zero);
+            }
+        }
+
+        private async Task<long> LivePlayWithTimeoutAsync(int loginHandle, NET_SDK_CLIENTINFO clientInfo, LIVE_DATA_CALLBACK? callback, int timeoutMs = 15000)
+        {
+            // Use a dedicated STA thread so the native SDK callback pump works correctly
+            // for both LAN and NAT/P2P devices. Task.Run uses MTA thread-pool threads which
+            // can cause the SDK's internal Windows message routing for P2P callbacks to silently
+            // drop frames (callback registered but never fired).
+            var tcs = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    long handle = DevSdkHelper.NET_SDK_LivePlay(loginHandle, ref clientInfo, callback, IntPtr.Zero);
+                    tcs.TrySetResult(handle);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError($"[LIVE-STREAM] Exception in LivePlay STA thread: {ex.Message}");
+                    tcs.TrySetResult(-1);
+                }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+
+            // Wait with timeout; if the native call hangs, abandon and return -1
+            if (await Task.WhenAny(tcs.Task, Task.Delay(timeoutMs)) == tcs.Task)
+            {
+                return await tcs.Task;
+            }
+
+            _logger.LogWarning($"[LIVE-STREAM] Native LivePlay STA thread hung (Ch={clientInfo.lChannel}). Abandoning.");
+            return -1;
+        }
     }
+
+
 }

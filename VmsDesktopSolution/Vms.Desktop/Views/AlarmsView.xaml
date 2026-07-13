@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
-             Background="{StaticResource BgDarkBrush}">
+             Background="{DynamicResource BgDarkBrush}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -15,11 +15,11 @@
         <!-- Header -->
         <StackPanel Grid.Row="0" Margin="0,0,0,24">
             <TextBlock Text="Real-time Alarms" Style="{StaticResource TitleText}" FontSize="24"/>
-            <TextBlock Text="Monitor and manage active security events" Foreground="{StaticResource TextSecondaryBrush}"/>
+            <TextBlock Text="Monitor and manage active security events" Foreground="{DynamicResource TextSecondaryBrush}"/>
         </StackPanel>
 
         <!-- Toolbar -->
-        <Border Grid.Row="1" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" Padding="16" Margin="0,0,0,24" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+        <Border Grid.Row="1" Background="{DynamicResource SidebarBgBrush}" CornerRadius="12" Padding="16" Margin="0,0,0,24" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -27,14 +27,14 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal">
-                    <Border Background="#1C2130" CornerRadius="8" Padding="12,0" Height="36" Width="280">
+                    <Border Background="{DynamicResource InputBgBrush}" CornerRadius="8" Padding="12,0" Height="36" Width="280" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                         <Grid>
-                            <TextBlock Text="Search events..." Foreground="#4A5568" VerticalAlignment="Center" Visibility="{Binding ElementName=SearchBox, Path=Text.IsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                            <TextBox x:Name="SearchBox" Background="Transparent" Foreground="White" BorderThickness="0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Search events..." Foreground="{DynamicResource WatermarkBrush}" VerticalAlignment="Center" Visibility="{Binding ElementName=SearchBox, Path=Text.IsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <TextBox x:Name="SearchBox" Background="Transparent" Foreground="{DynamicResource InputForegroundBrush}" CaretBrush="{DynamicResource InputCaretBrush}" BorderThickness="0" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                     
-                    <Separator Width="1" Background="#2D3345" Margin="16,8"/>
+                    <Separator Width="1" Background="{DynamicResource BorderBrush}" Margin="16,8"/>
                     
                     <StackPanel Orientation="Horizontal">
                         <Button Content="All" Width="60" Style="{StaticResource SidebarButtonStyle}" Height="32" Padding="0" HorizontalContentAlignment="Center"/>
@@ -48,26 +48,26 @@
         </Border>
 
         <!-- Alarms List -->
-        <Border Grid.Row="2" Background="{StaticResource SidebarBgBrush}" CornerRadius="12" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
+        <Border Grid.Row="2" Background="{DynamicResource SidebarBgBrush}" CornerRadius="12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
             <DataGrid ItemsSource="{Binding AlarmLogs}" AutoGenerateColumns="False" Background="Transparent" BorderThickness="0"
-                      CanUserAddRows="False" RowBackground="Transparent" GridLinesVisibility="None" Foreground="#F1F5F9"
+                      CanUserAddRows="False" RowBackground="Transparent" GridLinesVisibility="None" Foreground="{DynamicResource TextPrimaryBrush}"
                       HeadersVisibility="Column" RowHeight="48" SelectionMode="Single" SelectionUnit="FullRow">
                 <DataGrid.Resources>
                     <Style TargetType="DataGridColumnHeader">
-                        <Setter Property="Background" Value="#1C2130"/>
-                        <Setter Property="Foreground" Value="#A0AEC0"/>
+                        <Setter Property="Background" Value="{DynamicResource TitleBarBgBrush}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
                         <Setter Property="Height" Value="40"/>
                         <Setter Property="Padding" Value="16,0"/>
                         <Setter Property="FontWeight" Value="SemiBold"/>
                         <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                        <Setter Property="BorderBrush" Value="#2D3345"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                     </Style>
                     <Style TargetType="DataGridRow">
                         <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                        <Setter Property="BorderBrush" Value="#05FFFFFF"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                         <Style.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#08FFFFFF"/>
+                                <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
                             </Trigger>
                         </Style.Triggers>
                     </Style>
@@ -104,7 +104,7 @@
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="VerticalAlignment" Value="Center"/>
-                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>

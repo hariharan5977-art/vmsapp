@@ -1,0 +1,110 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AWS CodeBuild Windows container builder in us-east-1 for VMS Bridge.
+
+Parameters:
+  TargetRegion:
+    Type: String
+    Default: ap-south-1
+    Description: The region where the ECS and ECR reside.
+  S3BucketName:
+    Type: String
+    Description: The name of the S3 deployment bucket in ap-south-1.
+
+Resources:
+  # ── S3 Deployment Bucket in us-east-1 ────────────────────────────────
+  VmsSourceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "vms-deployment-source-${AWS::AccountId}-${AWS::Region}"
+
+  CodeBuildRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: vms-bridge-codebuild-role-useast1
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: codebuild.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CodeBuildPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - ecr:GetAuthorizationToken
+                  - ecr:InitiateLayerUpload
+                  - ecr:UploadLayerPart
+                  - ecr:CompleteLayerUpload
+                  - ecr:PutImage
+                  - ecr:BatchCheckLayerAvailability
+                  - ecs:UpdateService
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: "*"
+
+  BridgeCodeBuild:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: vms-bridge-builder
+      ServiceRole: !GetAtt CodeBuildRole.Arn
+      Artifacts:
+        Type: NO_ARTIFACTS
+      Source:
+        Type: S3
+        Location: !Sub "${VmsSourceBucket}/vms-source.zip"
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              commands:
+                - echo Installing .NET 9.0 SDK...
+                - "$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri \"https://dot.net/v1/dotnet-install.ps1\" -OutFile dotnet-install.ps1"
+                - ./dotnet-install.ps1 -Channel 9.0 -InstallDir "C:\dotnet9"
+            pre_build:
+              commands:
+                - echo Setting up ECR registry authentication...
+                - $token = aws ecr get-login-password --region ${env:TARGET_REGION}; $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('AWS:' + $token)); $config = @{ auths = @{ "${env:ECR_REGISTRY}" = @{ auth = $auth } } }; $dockerDir = "$env:USERPROFILE\.docker"; if (-not (Test-Path $dockerDir)) { New-Item -ItemType Directory -Path $dockerDir -Force }; $config | ConvertTo-Json | Out-File -FilePath "$dockerDir\\config.json" -Encoding ascii -Force
+                - echo Cleaning up parent global.json if any...
+                - "$dir = Get-Item .; while ($dir -ne $null) { $g = Join-Path $dir.FullName 'global.json'; if (Test-Path $g) { Write-Output \"Found global.json at $g. Removing it...\"; Remove-Item -Force $g }; $dir = $dir.Parent }"
+                - echo Downloading FFmpeg...
+                - "$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri \"https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip\" -OutFile ffmpeg.zip"
+                - echo Extracting FFmpeg...
+                - Expand-Archive ffmpeg.zip -DestinationPath C:\
+                - Move-Item C:\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe TvtBridge\ffmpeg.exe
+                - Remove-Item -Recurse -Force C:\ffmpeg-master-latest-win64-gpl, ffmpeg.zip
+            build:
+              commands:
+                - echo Publishing and Pushing Bridge container using .NET SDK built-in container support...
+                - $env:PATH = "C:\dotnet9;" + $env:PATH; $env:DOTNET_ROOT = "C:\dotnet9"; $env:DOTNET_MULTILEVEL_LOOKUP = "0"; C:\dotnet9\dotnet.exe publish TvtBridge/TvtBridge.csproj -c Release -r win-x64 --self-contained true /t:PublishContainer -p:ContainerRegistry=${env:ECR_REGISTRY} -p:ContainerRepository=tvt-bridge -p:ContainerImageTag=latest -p:ContainerBaseImage=mcr.microsoft.com/dotnet/runtime:9.0-windowsservercore-ltsc2022
+            post_build:
+              commands:
+                - echo Deploying ECS Service...
+                - aws ecs update-service --cluster ${env:CLUSTER_NAME} --service ${env:SERVICE_NAME} --desired-count 1 --region ${env:TARGET_REGION} --force-new-deployment
+      Environment:
+        Type: WINDOWS_SERVER_2019_CONTAINER
+        ComputeType: BUILD_GENERAL1_MEDIUM
+        Image: aws/codebuild/windows-base:2019-3.0
+        EnvironmentVariables:
+          - Name: ECR_REPO_URL
+            Value: !Sub "${AWS::AccountId}.dkr.ecr.${TargetRegion}.amazonaws.com/tvt-bridge"
+          - Name: ECR_REGISTRY
+            Value: !Sub "${AWS::AccountId}.dkr.ecr.${TargetRegion}.amazonaws.com"
+          - Name: CLUSTER_NAME
+            Value: vms-cluster
+          - Name: SERVICE_NAME
+            Value: tvt-bridge-service
+          - Name: TARGET_REGION
+            Value: !Ref TargetRegion
+
+Outputs:
+  S3BucketName:
+    Description: S3 deployment source bucket in us-east-1.
+    Value: !Ref VmsSourceBucket
+

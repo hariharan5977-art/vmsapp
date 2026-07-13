@@ -75,19 +75,30 @@ builder.Services.AddAuthorization(opt =>
 // ── SignalR ───────────────────────────────────────────────────────
 builder.Services.AddSignalR(opt =>
 {
-    opt.KeepAliveInterval    = TimeSpan.FromSeconds(15);
-    opt.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
-    opt.HandshakeTimeout     = TimeSpan.FromSeconds(15);
-    opt.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    opt.KeepAliveInterval     = TimeSpan.FromSeconds(15);
+    opt.ClientTimeoutInterval  = TimeSpan.FromSeconds(60);
+    opt.HandshakeTimeout      = TimeSpan.FromSeconds(15);
+    opt.EnableDetailedErrors  = builder.Environment.IsDevelopment();
+    // Allow large video frames through SignalR (default 32KB is too small for video)
+    opt.MaximumReceiveMessageSize = 4 * 1024 * 1024; // 4 MB
 });
 
 // ── CORS ──────────────────────────────────────────────────────────
+// WPF desktop clients send null/custom-scheme origins, so we allow any origin.
+// Security is enforced via JWT authentication, not CORS.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(opt => opt.AddPolicy("WanPolicy", policy =>
-    policy.WithOrigins(allowedOrigins)
-          .AllowAnyHeader()
-          .AllowAnyMethod()
-          .AllowCredentials()));
+{
+    if (allowedOrigins.Length > 0)
+        policy.WithOrigins(allowedOrigins);
+    else
+        policy.AllowAnyOrigin();
+    policy.AllowAnyHeader()
+          .AllowAnyMethod();
+    // Note: AllowCredentials() cannot be combined with AllowAnyOrigin()
+    if (allowedOrigins.Length > 0)
+        policy.AllowCredentials();
+}));
 
 
 // ── Relay Layer ───────────────────────────────────────────────────
@@ -105,7 +116,10 @@ var app = builder.Build();
 
 // ── Middleware pipeline ───────────────────────────────────────────
 app.UseCors("WanPolicy");
-app.UseWebSockets();
+app.UseWebSockets(new WebSocketOptions
+{
+    KeepAliveInterval = TimeSpan.FromSeconds(30)
+});
 app.UseAuthentication();
 app.UseAuthorization();
 

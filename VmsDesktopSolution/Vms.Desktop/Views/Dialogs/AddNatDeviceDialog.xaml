@@ -6,7 +6,7 @@
         WindowStartupLocation="CenterOwner"
         AllowsTransparency="True" WindowStyle="None" Background="Transparent">
     
-    <Border CornerRadius="28" BorderThickness="1" BorderBrush="#374151" Background="#111827" Margin="10">
+    <Border CornerRadius="28" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BgDarkBrush}" Margin="10">
         <Border.Effect>
             <DropShadowEffect BlurRadius="35" Opacity="0.7" ShadowDepth="0" Color="Black"/>
         </Border.Effect>
@@ -19,8 +19,8 @@
 
             <!-- Header -->
             <StackPanel Margin="0,0,0,24">
-                <TextBlock Text="Add Remote Device" Foreground="White" FontSize="22" FontWeight="Bold"/>
-                <TextBlock Text="Connect via NAT / P2P Serial Number" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0"/>
+                <TextBlock Text="Add Remote Device" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="22" FontWeight="Bold"/>
+                <TextBlock Text="Connect via NAT / P2P Serial Number" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0"/>
             </StackPanel>
 
             <!-- Form -->

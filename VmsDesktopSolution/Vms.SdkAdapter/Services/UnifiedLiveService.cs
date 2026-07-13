@@ -97,22 +97,25 @@ namespace Vms.SdkAdapter.Unified
                 
                 if (sid > 0)
                 {
-                    _sdkLock.Wait();
-                    try
+                    LogToFile($"[StartLive] SDK: {device.Name} CH {channelIndex}");
+                    
+                    // Already 0-indexed in ViewModels (from Bridge 0-based IDs or Native SDK)
+                    int lChannel = channelIndex;
+                    LogToFile($"[StartLive] SDK: {device.Name} Logical CH: {lChannel}");
+                    
+                    var client = new NET_SDK_CLIENTINFO { lChannel = lChannel, streamType = (int)streamType, hPlayWnd = hwnd, bNoDecode = 0 };
+                    handle = DevSdkHelper.NET_SDK_LivePlay(sid, ref client, null, IntPtr.Zero);
+                    
+                    if (handle <= 0)
                     {
-                        LogToFile($"[StartLive] SDK: {device.Name} CH {channelIndex}");
-                        
-                        // Already 0-indexed in ViewModels (from Bridge 0-based IDs or Native SDK)
-                        int lChannel = channelIndex;
-                        LogToFile($"[StartLive] SDK: {device.Name} Logical CH: {lChannel}");
-                        
-                        var client = new NET_SDK_CLIENTINFO { lChannel = lChannel, streamType = (int)streamType, hPlayWnd = hwnd, bNoDecode = 0 };
-                        handle = DevSdkHelper.NET_SDK_LivePlay(sid, ref client, null, IntPtr.Zero);
-                        
-                        // Give SDK brief moment to settle
-                        Thread.Sleep(50);
+                        uint sdkErr = DevSdkHelper.NET_SDK_GetLastError();
+                        LogToFile($"[StartLive] First attempt failed with error {sdkErr}. Retrying...");
+                        for (int i = 0; i < 3 && handle <= 0; i++)
+                        {
+                            Thread.Sleep(50);
+                            handle = DevSdkHelper.NET_SDK_LivePlay(sid, ref client, null, IntPtr.Zero);
+                        }
                     }
-                    finally { _sdkLock.Release(); }
                 }
                 else
                 {
@@ -144,12 +147,9 @@ namespace Vms.SdkAdapter.Unified
 
                 if (handle > 0) {
                     try { 
-                        DevSdkHelper.NET_SDK_SetPlayerBufNumber(handle, 100);
-                        // Open sound but keep volume at 0 until user unmutes
-                        DevSdkHelper.NET_SDK_OpenSound(handle);
-                        DevSdkHelper.NET_SDK_Volume(handle, 0); 
+                        DevSdkHelper.NET_SDK_SetPlayerBufNumber(handle, 50); // Increased from 10 to 50 for real-time smoothness
                     } catch { }
-                    LogToFile($"[StartLive] SUCCESS: {device.Name} Handle={handle}. Default state: MUTED.");
+                    LogToFile($"[StartLive] SUCCESS: {device.Name} Handle={handle}.");
                     string key = $"{device.IpAddress}_{channelIndex}_{DateTime.Now.Ticks}";
                     _handles[key] = handle;
                     return key;
@@ -175,14 +175,11 @@ namespace Vms.SdkAdapter.Unified
 
             if (_handles.TryRemove(sessionKey, out long handle))
             {
-                _sdkLock.Wait();
                 try { 
                     DevSdkHelper.NET_SDK_StopLivePlay(handle);
                     LogToFile($"[StopLive] Stopped SDK handle {handle}");
-                    Thread.Sleep(30);
                 } 
                 catch { }
-                finally { _sdkLock.Release(); }
             }
         }
 
@@ -203,14 +200,17 @@ namespace Vms.SdkAdapter.Unified
             try {
                 if (enable) 
                 { 
-                    DevSdkHelper.NET_SDK_OpenSound(handle); 
-                    DevSdkHelper.NET_SDK_Volume(handle, 0xFFFF); 
-                    LogToFile($"[Audio] Unmuted handle {handle}");
+                    bool closeOk = DevSdkHelper.NET_SDK_CloseSound(); // Release sound card lock from prior handle
+                    Thread.Sleep(50); // Give DirectSound / driver a moment to release
+                    bool openOk = DevSdkHelper.NET_SDK_OpenSound(handle); 
+                    bool volOk = DevSdkHelper.NET_SDK_Volume(handle, 0xFFFF); 
+                    LogToFile($"[Audio] Unmuted handle {handle}: closeOk={closeOk}, openOk={openOk}, volOk={volOk}");
                 }
                 else 
                 { 
-                    DevSdkHelper.NET_SDK_Volume(handle, 0); 
-                    LogToFile($"[Audio] Muted handle {handle}");
+                    bool volOk = DevSdkHelper.NET_SDK_Volume(handle, 0); 
+                    bool closeOk = DevSdkHelper.NET_SDK_CloseSound(); // Release sound card lock globally
+                    LogToFile($"[Audio] Muted handle {handle}: volOk={volOk}, closeOk={closeOk}");
                 }
             } catch (Exception ex) { 
                 LogToFile($"[Audio] Error on handle {handle}: {ex.Message}");
@@ -336,9 +336,7 @@ namespace Vms.SdkAdapter.Unified
 
                     if (sid > 0) 
                     {
-                        sdkSuccess = (effectiveChannel == 0) 
-                            ? DevSdkHelper.NET_SDK_PTZControl(sid, stop ? DevSdkHelper.PTZ_CMD_STOP : command, speed)
-                            : DevSdkHelper.NET_SDK_PTZControl_Other(sid, effectiveChannel, stop ? DevSdkHelper.PTZ_CMD_STOP : command, speed);
+                        sdkSuccess = DevSdkHelper.NET_SDK_PTZControl_Other(sid, effectiveChannel, stop ? DevSdkHelper.PTZ_CMD_STOP : command, speed);
                         
                         if (!sdkSuccess) sdkResult = DevSdkHelper.NET_SDK_GetLastError();
                     }

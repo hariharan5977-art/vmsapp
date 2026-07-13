@@ -10,7 +10,7 @@
         xmlns:controls="clr-namespace:Vms.Desktop.Views.Controls"
         mc:Ignorable="d"
         Title="VMS Enterprise" Height="900" Width="1440"
-        Background="#0D0E12"
+        Background="{DynamicResource BgDarkBrush}"
         AllowsTransparency="False"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None">
@@ -38,7 +38,7 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Padding" Value="12,0"/>
-            <Setter Property="Foreground" Value="#A0AEC0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -47,11 +47,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#1E2235"/>
-                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="Active">
-                                <Setter Property="Background" Value="#1A2A50"/>
+                                <Setter Property="Background" Value="{DynamicResource PrimaryBlueBrush}"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -61,7 +61,7 @@
         </Style>
     </Window.Resources>
 
-    <Border CornerRadius="16" Background="{StaticResource BgDarkBrush}" BorderBrush="#2D2E3B" BorderThickness="1.5" ClipToBounds="True">
+    <Border CornerRadius="16" Background="{DynamicResource BgDarkBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1.5" ClipToBounds="True">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="32"/>
@@ -69,22 +69,22 @@
             </Grid.RowDefinitions>
 
             <!-- Custom Dark Title Bar -->
-            <Border Grid.Row="0" Background="#0D0E12" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+            <Border Grid.Row="0" Background="{DynamicResource TitleBarBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
                     CornerRadius="12,12,0,0" SnapsToDevicePixels="True"
                     MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"
                     WindowChrome.IsHitTestVisibleInChrome="True">
                 <Grid x:Name="TitleBarContent">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                         <Path Data="M12 2L2 7V17L12 22L22 17V7L12 2Z" Fill="#E54524" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0"/>
-                        <TextBlock Text="VMS PRO" Foreground="#A0AEC0" FontSize="11" FontWeight="Black" VerticalAlignment="Center" Opacity="0.9"/>
+                        <TextBlock Text="VMS PRO" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="Black" VerticalAlignment="Center" Opacity="0.9"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button Width="46" Height="32" Click="MinimizeBtn_Click" WindowChrome.IsHitTestVisibleInChrome="True"
-                                Style="{StaticResource NavButtonStyle}" Background="Transparent" Foreground="White" Opacity="0.7">
+                                Style="{StaticResource NavButtonStyle}" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" Opacity="0.7">
                             <TextBlock Text="—" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Button>
                         <Button Width="46" Height="32" Click="MaximizeBtn_Click" WindowChrome.IsHitTestVisibleInChrome="True"
-                                Style="{StaticResource NavButtonStyle}" Background="Transparent" Foreground="White" Opacity="0.7">
+                                Style="{StaticResource NavButtonStyle}" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" Opacity="0.7">
                             <TextBlock Text="▢" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="14"/>
                         </Button>
                         <Button Width="46" Height="32" Click="CloseBtn_Click" WindowChrome.IsHitTestVisibleInChrome="True"
@@ -97,7 +97,7 @@
 
         <Grid Grid.Row="1">
         <!-- Security Portal Overlay (Z-indexed to top) -->
-        <Border Background="#0D0E12" Panel.ZIndex="1000"
+        <Border Background="#0A0E1A" Panel.ZIndex="1000"
                 Visibility="{Binding IsLoggedIn, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
             <views:LoginView DataContext="{Binding LoginViewModel}"/>
         </Border>
@@ -142,7 +142,7 @@
         <!-- The sidebar will now only pop out via the Hamburger button, freeing up the left edge hit test -->
 
         <!-- Sidebar -->
-        <Border Grid.Column="0" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" Panel.ZIndex="50">
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" Panel.ZIndex="50">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="80"/>
@@ -151,7 +151,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- High-Fidelity Aligned Sidebar Branding -->
-                <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                     <controls:StaticLogo HorizontalAlignment="Center" VerticalAlignment="Center" Margin="25,12"/>
                 </Border>
 
@@ -210,15 +210,15 @@
                 </StackPanel>
 
                 <!-- Bottom user info (Profile) -->
-                <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="8">
+                <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="8">
                     <Button Style="{StaticResource NavButtonStyle}" Height="60" Margin="0" 
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" Padding="12,0"
                             Click="Profile_Click">
                         <Button.ContextMenu>
-                            <ContextMenu Background="#1A202C" BorderBrush="#2D3748" Padding="6">
-                                <MenuItem Header="⚙️  Edit User Details" Foreground="White" FontSize="12" Padding="10,6"
+                            <ContextMenu Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="6">
+                                <MenuItem Header="⚙️  Edit User Details" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" Padding="10,6"
                                           Click="EditUser_MenuItem_Click"/>
-                                <Separator Background="#2D3748" Margin="4,2"/>
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,2"/>
                                 <MenuItem Header="🚪  Logout" Foreground="#EF4444" FontSize="12" FontWeight="Bold" Padding="10,6"
                                           Click="Logout_MenuItem_Click"/>
                             </ContextMenu>
@@ -228,10 +228,10 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Ellipse Width="34" Height="34" Fill="{StaticResource PrimaryBlueBrush}" Margin="0,0,10,0"/>
+                            <Ellipse Width="34" Height="34" Fill="{DynamicResource PrimaryBlueBrush}" Margin="0,0,10,0"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,0,0">
-                                <TextBlock Text="Admin" Foreground="White" FontWeight="SemiBold" FontSize="13"/>
-                                <TextBlock Text="Administrator" Foreground="#A0AEC0" FontSize="11"/>
+                                <TextBlock Text="Admin" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Administrator" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
                             </StackPanel>
                         </Grid>
                     </Button>
@@ -258,7 +258,7 @@
             </Grid.RowDefinitions>
 
             <!-- Top header bar -->
-            <Border Grid.Row="0" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Border Grid.Row="0" Background="{DynamicResource SidebarBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                 <Grid Margin="12,0,24,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -305,7 +305,7 @@
                         <ItemsControl ItemsSource="{Binding Notifications, Converter={StaticResource LimitCollectionConverter}, ConverterParameter=3}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#F21A202E" BorderBrush="{StaticResource BorderBrush}" 
+                                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" 
                                             BorderThickness="1" CornerRadius="8" Margin="0,0,0,12" Padding="16,12" Width="320">
                                         <Border.Effect>
                                             <DropShadowEffect BlurRadius="15" Opacity="0.4" Color="Black" ShadowDepth="2"/>
@@ -319,12 +319,12 @@
                                                 <TextBlock Text="🔔" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1">
-                                                <TextBlock Text="{Binding CameraName}" Foreground="White" FontWeight="Bold" FontSize="13" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding CameraName}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap"/>
                                                 <StackPanel Orientation="Horizontal" Margin="0,2">
-                                                    <TextBlock Text="{Binding Message}" Foreground="{StaticResource WarningBrush}" FontSize="11" Margin="0,0,8,0"/>
-                                                    <TextBlock Text="{Binding DisplayTime}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Message}" Foreground="{DynamicResource WarningBrush}" FontSize="11" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding DisplayTime}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding DeviceName}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10"/>
+                                                <TextBlock Text="{Binding DeviceName}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10"/>
 
                                                 <!-- Playback Button (Only for NVR/Playback capable) -->
                                                 <Button Content="Play Back" 

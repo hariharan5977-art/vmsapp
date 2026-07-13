@@ -6,7 +6,7 @@
         WindowStartupLocation="CenterOwner"
         AllowsTransparency="True" WindowStyle="None" Background="Transparent">
     
-    <Border CornerRadius="28" BorderThickness="1" BorderBrush="#374151" Background="#111827" Margin="10">
+    <Border CornerRadius="28" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BgDarkBrush}" Margin="10">
         <Border.Effect>
             <DropShadowEffect BlurRadius="35" Opacity="0.7" ShadowDepth="0" Color="Black"/>
         </Border.Effect>
@@ -24,8 +24,8 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="Add New Device" Foreground="White" FontSize="22" FontWeight="Bold"/>
-                    <TextBlock Text="Select the type of device you want to connect" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0"/>
+                    <TextBlock Text="Add New Device" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="Select the type of device you want to connect" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0"/>
                 </StackPanel>
                 <Button Grid.Column="1" Click="LanSearch_Click" Style="{StaticResource PrimaryActionBtn}" Content="LAN Search" Padding="15,0" Height="36" VerticalAlignment="Top"/>
             </Grid>
@@ -67,7 +67,7 @@
                             <PasswordBox x:Name="SmartPassBox" Style="{StaticResource ModernPasswordStyle}" Margin="0,0,0,10"/>
                             
                             <TextBlock Text="Tip: If you use an IP address on your local network, we will automatically fetch the Serial Number for remote access." 
-                                     Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" Opacity="0.8"/>
+                                     Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" Opacity="0.8"/>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

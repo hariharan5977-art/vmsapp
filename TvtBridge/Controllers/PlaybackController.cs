@@ -208,8 +208,8 @@ namespace TvtBridge.Controllers
             }
         }
 
-        [HttpPost("download")]
-        public async Task<IActionResult> DownloadClip([FromBody] DownloadClipRequest request)
+        [HttpPost("download-start")]
+        public async Task<IActionResult> DownloadClipStart([FromBody] DownloadClipRequest request)
         {
             try
             {
@@ -219,7 +219,7 @@ namespace TvtBridge.Controllers
                 string safeName = $"Clip_{request.ChannelId}_{request.StartTime:yyyyMMdd_HHmmss}.mp4";
                 string fullPath = Path.Combine(downloadDir, safeName);
 
-                var (success, message) = await _playbackService.DownloadClipAsync(
+                var (success, message, jobId) = await _playbackService.DownloadClipAsync(
                     request.SessionId,
                     request.ChannelId,
                     request.StartTime,
@@ -227,12 +227,47 @@ namespace TvtBridge.Controllers
                     fullPath
                 );
 
-                if (success) return Ok(new { message, filePath = fullPath });
+                if (success) return Ok(new { message, jobId });
                 return BadRequest(new { error = message });
             }
             catch (Exception ex)
             {
-                _logger.LogError($"Download failed: {ex.Message}");
+                _logger.LogError($"Download start failed: {ex.Message}");
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("download-status/{jobId}")]
+        public async Task<IActionResult> GetDownloadStatus(string jobId)
+        {
+            try
+            {
+                int progress = await _playbackService.GetDownloadProgressAsync(jobId);
+                return Ok(new { progress });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("download-file/{jobId}")]
+        public async Task<IActionResult> GetDownloadFile(string jobId)
+        {
+            try
+            {
+                string? filePath = await _playbackService.GetDownloadFilePathAsync(jobId);
+                if (string.IsNullOrEmpty(filePath) || !System.IO.File.Exists(filePath))
+                {
+                    return NotFound(new { error = "File not found or job invalid." });
+                }
+
+                // Return file stream, then we could delete it, but let's just return it for now
+                var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                return File(fs, "video/mp4", Path.GetFileName(filePath));
+            }
+            catch (Exception ex)
+            {
                 return StatusCode(500, new { error = ex.Message });
             }
         }
@@ -253,6 +288,61 @@ namespace TvtBridge.Controllers
                 return StatusCode(500, new { error = ex.Message });
             }
         }
+
+        [HttpPost("control")]
+        public async Task<IActionResult> ControlPlayback([FromBody] PlaybackControlApiRequest request)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(request.SessionId))
+                    return BadRequest("SessionId is required");
+
+                if (TvtBridge.Middleware.StreamingWebSocketMiddleware.PlaybackSessionMap.TryGetValue(request.SessionId, out long handle))
+                {
+                    int speedOrPos = 0;
+                    if (request.Action.Equals("seek", StringComparison.OrdinalIgnoreCase))
+                    {
+                        speedOrPos = (int)(request.SeekPosition ?? 0);
+                    }
+                    
+                    var (success, message) = await _playbackService.ControlPlaybackAsync(handle, request.Action, speedOrPos);
+                    if (success) return Ok(new { success = true, message });
+                    return BadRequest(new { error = message });
+                }
+                return NotFound(new { error = $"Playback session {request.SessionId} not found" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+
+        [HttpPost("stop/{sessionId}")]
+        public async Task<IActionResult> StopPlaybackSession(string sessionId)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(sessionId))
+                    return BadRequest("SessionId is required");
+
+                if (TvtBridge.Middleware.StreamingWebSocketMiddleware.PlaybackSessionMap.TryRemove(sessionId, out long handle))
+                {
+                    await _playbackService.StopPlaybackAsync(handle);
+                }
+                return Ok(new { success = true });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = ex.Message });
+            }
+        }
+    }
+
+    public class PlaybackControlApiRequest
+    {
+        public string SessionId { get; set; } = "";
+        public string Action { get; set; } = "";
+        public long? SeekPosition { get; set; }
     }
 
     public class DownloadClipRequest

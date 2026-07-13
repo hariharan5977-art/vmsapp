@@ -18,7 +18,9 @@ namespace TvtBridge.Services
         Task<long> StartPlaybackStreamAsync(string sessionId, int channelId, DateTime startTime, DateTime endTime, int streamType);
         Task StopPlaybackAsync(long playbackHandle);
         Task<(bool Success, string Message)> ControlPlaybackAsync(long playbackHandle, string command, int speedOrPos);
-        Task<(bool Success, string Message)> DownloadClipAsync(string sessionId, int channelId, DateTime startTime, DateTime endTime, string fileName);
+        Task<(bool Success, string Message, string JobId)> DownloadClipAsync(string sessionId, int channelId, DateTime startTime, DateTime endTime, string fileName);
+        Task<int> GetDownloadProgressAsync(string jobId);
+        Task<string?> GetDownloadFilePathAsync(string jobId);
     }
 
     public class TvtPlaybackService : ITvtPlaybackService
@@ -34,6 +36,8 @@ namespace TvtBridge.Services
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, GCHandle> _callbackPins = new();
         // Keep track of dummy windows created for headless playback
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, IntPtr> _activeWindows = new();
+        
+
         
         // Caching for recording segments: Key = sessionId-channelId-date (YYYYMMDD)
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime CachedAt, List<RecordingFileInfo> Segments)> _recordingCache = new();
@@ -297,7 +301,6 @@ namespace TvtBridge.Services
 
                 if (handle > 0)
                 {
-                    FfmpegEncoder? encoder = null;
                     DevSdkByCS.PLAY_DATA_CALLBACK cb = (long lLiveHandle, DevSdkByCS.NET_SDK_FRAME_INFO frameInfo, IntPtr pBuffer, IntPtr pUser) =>
                     {
                         try
@@ -323,7 +326,7 @@ namespace TvtBridge.Services
                                 Marshal.Copy(pBuffer, rawVideo, 0, (int)frameInfo.length);
 
                                 int payOff = -1;
-                                for (int i = 0; i < Math.Min(512, rawVideo.Length - 4); i++)
+                                for (int i = 10; i < Math.Min(512, rawVideo.Length - 4); i++)
                                 {
                                     if (rawVideo[i] == 0 && rawVideo[i + 1] == 0)
                                     {
@@ -332,22 +335,29 @@ namespace TvtBridge.Services
                                     }
                                 }
 
-                                if (encoder == null && payOff >= 0)
+                                byte[] payload = payOff >= 0 ? rawVideo[payOff..] : rawVideo;
+                                bool isH265 = false;
+                                if (payOff >= 0)
                                 {
                                     int scLen = (rawVideo[payOff + 2] == 1) ? 3 : 4;
                                     byte b1 = rawVideo[payOff + scLen];
-                                    bool isH265 = (b1 >> 1) == 0x20 || (b1 >> 1) == 0x21 || (b1 >> 1) == 0x22 || b1 == 0x40;
-                                    
-                                    encoder = new FfmpegEncoder(isH265, (jpeg) => {
-                                        byte[] wrapped = new byte[jpeg.Length + 5];
-                                        wrapped[0] = 1; // Type 1
-                                        BitConverter.TryWriteBytes(wrapped.AsSpan(1, 4), (uint)jpeg.Length);
-                                        Buffer.BlockCopy(jpeg, 0, wrapped, 5, jpeg.Length);
-                                        TvtBridge.Middleware.StreamingWebSocketMiddleware.SendData(lLiveHandle, wrapped, wrapped.Length).Wait();
-                                    }, _logger);
+                                    isH265 = (b1 >> 1) == 0x20 || (b1 >> 1) == 0x21 || (b1 >> 1) == 0x22 || b1 == 0x40;
                                 }
 
-                                if (encoder != null) encoder.WriteInput(payOff >= 0 ? rawVideo[payOff..] : rawVideo);
+                                 // Pure Raw Passthrough:
+                                 // Package raw H.264/H.265 frame using the 9-byte header and send.
+                                 // Width and height default to 640x360 for playback since we don't have frame metadata.
+                                 // (The decoder will decode it to its native resolution regardless of what we specify).
+                                 try
+                                 {
+                                     byte packetType = isH265 ? (byte)4 : (byte)1;
+                                     byte[] wrapped = TvtLiveStreamService.BuildVideoPacket(packetType, 640, 360, payload);
+                                     TvtBridge.Middleware.StreamingWebSocketMiddleware.SendData(lLiveHandle, wrapped, wrapped.Length).Wait();
+                                 }
+                                 catch (Exception ex)
+                                 {
+                                     _logger.LogError(ex, $"[Playback] Passthrough error on handle {lLiveHandle}: {ex.Message}");
+                                 }
                             }
                         }
                         catch (Exception ex) { _logger.LogError(ex, "Playback Callback Error"); }
@@ -444,12 +454,14 @@ namespace TvtBridge.Services
             });
         }
 
-        public async Task<(bool Success, string Message)> DownloadClipAsync(string sessionId, int channelId, DateTime startTime, DateTime endTime, string fileName)
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Handle, string FilePath)> _activeDownloads = new();
+
+        public async Task<(bool Success, string Message, string JobId)> DownloadClipAsync(string sessionId, int channelId, DateTime startTime, DateTime endTime, string fileName)
         {
             return await Task.Run(() =>
             {
                 var session = _deviceService.GetSessionInfo(sessionId);
-                if (session == null) return (false, "Invalid session");
+                if (session == null) return (false, "Invalid session", "");
 
                 int userId = (int)session.Handle;
                 var start = DateTimeToDdTime(startTime);
@@ -463,15 +475,44 @@ namespace TvtBridge.Services
 
                 if (downloadHandle > 0)
                 {
-                    _logger.LogInformation($"[ClipExport] Download started successfully. Handle={downloadHandle}");
+                    string jobId = Guid.NewGuid().ToString("N");
+                    _activeDownloads[jobId] = (downloadHandle, fileName);
+                    _logger.LogInformation($"[ClipExport] Download started successfully. Handle={downloadHandle}, JobId={jobId}");
                     // We'll return success and let the bridge monitor the progress in the background if needed
-                    return (true, "Download started accurately. Please check the Downloads folder in a moment.");
+                    return (true, "Download started accurately. Please check the Downloads folder in a moment.", jobId);
                 }
 
                 uint err = DevSdkHelper.NET_SDK_GetLastError();
                 _logger.LogError($"[ClipExport] SDK Download call failed. Error: {err}");
-                return (false, $"Download failed at NVR Level. Error: {err}");
+                return (false, $"Download failed at NVR Level. Error: {err}", "");
             });
+        }
+
+        public Task<int> GetDownloadProgressAsync(string jobId)
+        {
+            if (_activeDownloads.TryGetValue(jobId, out var jobInfo))
+            {
+                int progress = DevSdkHelper.NET_SDK_GetDownloadPos((int)jobInfo.Handle);
+                
+                // If 100 or error, we might want to stop the download handle, but usually SDK automatically closes it or we need to close it.
+                // DevSdkHelper.NET_SDK_StopGetFile((int)jobInfo.Handle); 
+                // Wait, it returns 100 when done, or -1 for error.
+                if (progress >= 100 || progress < 0)
+                {
+                    DevSdkHelper.NET_SDK_StopGetFile((int)jobInfo.Handle);
+                }
+                return Task.FromResult(progress);
+            }
+            return Task.FromResult(-1);
+        }
+
+        public Task<string?> GetDownloadFilePathAsync(string jobId)
+        {
+            if (_activeDownloads.TryGetValue(jobId, out var jobInfo))
+            {
+                return Task.FromResult<string?>(jobInfo.FilePath);
+            }
+            return Task.FromResult<string?>(null);
         }
 
         // Helpers

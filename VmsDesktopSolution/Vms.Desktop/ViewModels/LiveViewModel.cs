@@ -228,7 +228,7 @@ namespace Vms.Desktop.ViewModels
         }
 
         [RelayCommand]
-        public void PlayDeviceChannels(DeviceNodeViewModel? device)
+        public async Task PlayDeviceChannels(DeviceNodeViewModel? device)
         {
             if (device == null) return;
 
@@ -239,10 +239,8 @@ namespace Vms.Desktop.ViewModels
             var channelsToPlay = new List<ChannelNodeViewModel>();
             if (device.Channels.Count > 0)
             {
-                // It's an NVR with sub-channels
-                channelsToPlay.AddRange(device.Channels.Where(c => c.IsOnline));
-                // Fallback to all if none are specifically marked online yet
-                if (channelsToPlay.Count == 0) channelsToPlay.AddRange(device.Channels.Take(16));
+                // It's an NVR with sub-channels - play all channels to bypass any stale/buggy SDK online-status mapping
+                channelsToPlay.AddRange(device.Channels);
             }
             else if (device.ParentDevice != null)
             {
@@ -268,7 +266,7 @@ namespace Vms.Desktop.ViewModels
             else if (channelsToPlay.Count > 1) UpdateLayoutInternal(2, 2);
             else UpdateLayoutInternal(1, 1);
 
-            // 4. Play channels onto tiles
+            // 4. Play channels onto tiles with a 30ms stagger delay
             int tileIdx = 0;
             foreach (var ch in channelsToPlay)
             {
@@ -276,6 +274,7 @@ namespace Vms.Desktop.ViewModels
                 {
                     LiveTiles[tileIdx].ActiveChannel = ch;
                     tileIdx++;
+                    await Task.Delay(30);
                 }
             }
 

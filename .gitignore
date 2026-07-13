@@ -46,3 +46,20 @@ publish/
 *.user
 *.userosscache
 *.sln.docstates
+
+# Scratch and Temporary Log/Config Files
+scratch/
+*.txt
+*.json
+*.bin
+*.pem
+*.mjs
+*.zip
+!package.json
+!package-lock.json
+!appsettings.json
+!launchSettings.json
+!plugin.json
+!skills.json
+!vms-bridge-builder.yaml
+!vms-fargate.yaml

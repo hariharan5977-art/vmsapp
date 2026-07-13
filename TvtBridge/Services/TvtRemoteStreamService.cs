@@ -16,8 +16,8 @@ namespace TvtBridge.Services
 {
     public interface ITvtRemoteStreamService
     {
-        Task HandleRemoteWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamType);
-        Task HandleRemotePlaybackWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, DateTime start, DateTime end, int streamType);
+        Task HandleRemoteWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamType, bool preferRaw = false);
+        Task HandleRemotePlaybackWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, DateTime start, DateTime end, int streamType, string playSessionId = "");
         Task StartRemotePlaybackAsync(string sessionId, string deviceId, int channelId, DateTime start, DateTime end, string tileId, IntPtr hWnd);
     }
 
@@ -44,30 +44,31 @@ namespace TvtBridge.Services
             _playbackService = playbackService;
         }
 
-        public async Task HandleRemoteWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamType)
+        public async Task HandleRemoteWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, int streamType, bool preferRaw = false)
         {
-            _logger.LogInformation($"[Remote-Stream] 🚀 Dedicated P2P Pipeline Started for Device={deviceId} Ch={channelId}");
+            _logger.LogInformation($"[Remote-Stream] 🚀 Dedicated P2P Pipeline Started for Device={deviceId} Ch={channelId} PreferRaw={preferRaw} StreamType={streamType}");
             
-            // Force Sub-stream (Fluent) for P2P stability
-            int optimizedStreamType = 1; 
-            await _baseStreamService.HandleLiveWebSocketAsync(webSocket, sessionId, deviceId, channelId, optimizedStreamType);
+            // Respect client-requested stream quality (do not force sub-stream 1 unconditionally)
+            await _baseStreamService.HandleLiveWebSocketAsync(webSocket, sessionId, deviceId, channelId, streamType, preferRaw);
         }
 
-        public async Task HandleRemotePlaybackWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, DateTime start, DateTime end, int streamType)
+        public async Task HandleRemotePlaybackWebSocketAsync(WebSocket webSocket, string sessionId, string deviceId, int channelId, DateTime start, DateTime end, int streamType, string playSessionId = "")
         {
-            _logger.LogInformation($"[Remote-Playback] 🚀 Dedicated P2P Playback Stream for {deviceId} Ch={channelId}");
+            _logger.LogInformation($"[Remote-Playback] 🚀 Dedicated P2P Playback Stream for {deviceId} Ch={channelId} StreamType={streamType}");
             
-            // Force Sub-stream (Fluent) for Remote Playback to avoid NAT congestion
-            int optimizedStreamType = 1;
-
-            // Use the ITvtPlaybackService from DI
-            long handle = await _playbackService.StartPlaybackStreamAsync(deviceId, channelId, start, end, optimizedStreamType);
+            // Respect client-requested stream quality
+            long handle = await _playbackService.StartPlaybackStreamAsync(deviceId, channelId, start, end, streamType);
             
             if (handle <= 0)
             {
                 _logger.LogWarning($"[Remote-Playback] Failed to start SDK playback for {deviceId}");
                 await webSocket.CloseAsync(WebSocketCloseStatus.InternalServerError, "Failed to start remote playback", CancellationToken.None);
                 return;
+            }
+
+            if (!string.IsNullOrEmpty(playSessionId))
+            {
+                StreamingWebSocketMiddleware.PlaybackSessionMap[playSessionId] = handle;
             }
 
             // Register socket for the SendData callback
@@ -84,6 +85,10 @@ namespace TvtBridge.Services
             }
             finally
             {
+                if (!string.IsNullOrEmpty(playSessionId))
+                {
+                    StreamingWebSocketMiddleware.PlaybackSessionMap.TryRemove(playSessionId, out _);
+                }
                 StreamingWebSocketMiddleware.UnregisterSocket(handle);
                 await _playbackService.StopPlaybackAsync(handle);
                 _logger.LogInformation($"[Remote-Playback] Pipeline Closed for Handle={handle}");

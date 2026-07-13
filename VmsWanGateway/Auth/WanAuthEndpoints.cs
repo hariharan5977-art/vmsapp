@@ -48,25 +48,34 @@ public static class WanAuthEndpoints
             ILogger<Program> logger,
             CancellationToken ct) =>
         {
-            // Delegate authentication to the existing TvtBridge user API
-            var result = await bridge.PostAsync<LoginResponse>(
-                "/api/auth/login", req, ct);
+            var result = await bridge.PostAsync<BridgeApiResponse>(
+                "/api/user/login", req, ct);
 
-            if (result == null || !result.Success)
+            if (result == null)
             {
-                logger.LogWarning("[WAN-Auth] Failed login attempt for user: {u}", req.Username);
+                logger.LogWarning("[WAN-Auth] Login failed: result is null for user: {u}", req.Username);
+                return Results.Unauthorized();
+            }
+            if (!result.Success)
+            {
+                logger.LogWarning("[WAN-Auth] Login failed: result.Success is false for user: {u}. Message: {m}", req.Username, result.Message);
+                return Results.Unauthorized();
+            }
+            if (result.Data == null)
+            {
+                logger.LogWarning("[WAN-Auth] Login failed: result.Data is null for user: {u}", req.Username);
                 return Results.Unauthorized();
             }
 
             var accessToken = jwt.GenerateAccessToken(
-                result.UserId!,
-                result.Roles ?? new[] { "user" },
-                result.DeviceIds ?? Array.Empty<string>());
+                result.Data.Id,
+                new[] { result.Data.Role ?? "user" },
+                Array.Empty<string>());
 
             var refreshToken = jwt.GenerateRefreshToken();
-            RefreshTokenStore.Store(refreshToken, result.UserId!, config.RefreshTokenDays);
+            RefreshTokenStore.Store(refreshToken, result.Data.Id, config.RefreshTokenDays);
 
-            logger.LogInformation("[WAN-Auth] Login OK userId={uid}", result.UserId);
+            logger.LogInformation("[WAN-Auth] Login OK userId={uid}", result.Data.Id);
 
             return Results.Ok(new
             {
@@ -107,4 +116,5 @@ public static class WanAuthEndpoints
 
 public record LoginRequest(string Username, string Password);
 public record RefreshRequest(string RefreshToken);
-public record LoginResponse(bool Success, string? UserId, string[]? Roles, string[]? DeviceIds);
+public record BridgeSavedUser(string Id, string Username, string DisplayName, string Role);
+public record BridgeApiResponse(bool Success, string Message, BridgeSavedUser? Data, string? ErrorCode);

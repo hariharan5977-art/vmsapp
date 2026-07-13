@@ -27,7 +27,7 @@ namespace Vms.Desktop.Views
                     if (channel.IsOnline)
                         DragDrop.DoDragDrop(element, channel, DragDropEffects.Link);
                 }
-                else if (element.DataContext is DeviceNodeViewModel devNode && devNode.Type == "camera" && devNode.ParentDevice != null)
+                else if (element.DataContext is DeviceNodeViewModel devNode && (devNode.Type?.ToLower() == "camera" || devNode.Type?.ToLower() == "ipc" || devNode.Type?.ToLower() == "ptz") && devNode.ParentDevice != null)
                 {
                     if (devNode.IsOnline)
                     {
@@ -88,6 +88,29 @@ namespace Vms.Desktop.Views
                 }
             }
         }
+
+        private void DevicesTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+        {
+            // ⚡ PRE-WARM: When the user single-clicks a device or channel,
+            // proactively trigger a background SDK login on the bridge.
+            // By the time they double-click to play, login is already complete → near-instant stream start.
+            string? deviceId = null;
+
+            if (e.NewValue is ChannelNodeViewModel ch)
+                deviceId = ch.ParentDevice?.Id ?? ch.DeviceId;
+            else if (e.NewValue is DeviceNodeViewModel devNode)
+                deviceId = devNode.Id;
+
+            if (!string.IsNullOrEmpty(deviceId))
+            {
+                var api = Vms.Desktop.ServiceLocator.ApiService;
+                if (api != null)
+                {
+                    _ = api.PreWarmDeviceAsync(deviceId); // fire-and-forget
+                }
+            }
+        }
+
 
         private void TalkBtn_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {

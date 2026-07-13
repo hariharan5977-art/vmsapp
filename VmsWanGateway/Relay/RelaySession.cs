@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
+using System.Threading;
 using VmsWanGateway.Adapters;
 
 namespace VmsWanGateway.Relay;
@@ -21,9 +22,21 @@ public sealed class RelaySession : IAsyncDisposable
     public DateTime CreatedAt { get; } = DateTime.UtcNow;
     public DateTime LastActivity { get; private set; } = DateTime.UtcNow;
     public CancellationTokenSource Cts { get; } = new();
+    public string? BridgeSessionId { get; set; }
+
+    // Diagnostics
+    public string BridgeState { get; set; } = "Initializing";
+    public DateTime? FirstFrameReceivedAt { get; set; }
+    private long _bytesTransferred;
+    public long BytesTransferred => Interlocked.Read(ref _bytesTransferred);
+    public void AddBytesTransferred(long bytes) => Interlocked.Add(ref _bytesTransferred, bytes);
 
     // Attached remote WebSocket (fallback when WebRTC not used)
     public WebSocket? RemoteWebSocket { get; set; }
+
+    private int _isSending = 0;
+    public bool TryStartSend() => System.Threading.Interlocked.CompareExchange(ref _isSending, 1, 0) == 0;
+    public void EndSend() => System.Threading.Interlocked.Exchange(ref _isSending, 0);
 
     public void Touch() => LastActivity = DateTime.UtcNow;
     public bool IsStale(TimeSpan timeout) => DateTime.UtcNow - LastActivity > timeout;

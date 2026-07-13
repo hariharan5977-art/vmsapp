@@ -28,21 +28,6 @@ namespace TvtBridge.Controllers
         public ActionResult<IEnumerable<SavedDevice>> List([FromQuery] string? ownerId = null)
         {
             var devices = _deviceManager.GetAll(ownerId);
-            // Proactively trigger background sync for all returned devices to ensure live channel lists are dynamically refreshed on application start, reload, refresh, and sync
-            foreach (var dev in devices)
-            {
-                if (!string.IsNullOrEmpty(dev.Id))
-                {
-                    _ = Task.Run(async () =>
-                    {
-                        try {
-                            await _deviceService.SyncDeviceNameAndChannelsAsync(dev.Id);
-                        } catch (Exception ex) {
-                            _logger.LogWarning($"[ProactiveSync] Failed for {dev.Name}: {ex.Message}");
-                        }
-                    });
-                }
-            }
             return Ok(devices);
         }
 
@@ -128,6 +113,7 @@ namespace TvtBridge.Controllers
                 if (existing.Password != newPass && newPass != "****") { existing.Password = newPass; }
             }
             if (input["cloudId"] != null) existing.CloudId = input["cloudId"]!.GetValue<string>();
+            if (input["remoteIpAddress"] != null) existing.RemoteIpAddress = input["remoteIpAddress"]!.GetValue<string>();
 
             if (input["ipAddress"] != null) existing.IpAddress = input["ipAddress"]!.GetValue<string>();
             if (input["connectionMode"] != null) existing.ConnectionMode = input["connectionMode"]!.GetValue<string>();

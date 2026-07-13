@@ -6,11 +6,11 @@
              xmlns:vm="clr-namespace:Vms.Desktop.ViewModels"
              xmlns:local="clr-namespace:Vms.Desktop.Views"
              mc:Ignorable="d"
-             Background="{StaticResource BgDarkBrush}">
+             Background="{DynamicResource BgDarkBrush}">
     <UserControl.Resources>
         <Style x:Key="TabRadioButtonStyle" TargetType="RadioButton">
-            <Setter Property="Background" Value="#1A1E2B"/>
-            <Setter Property="Foreground" Value="#A0AEC0"/>
+            <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Height" Value="36"/>
@@ -19,19 +19,19 @@
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="TabBorder" 
                                 Background="{TemplateBinding Background}" 
-                                BorderBrush="#2D3345" 
+                                BorderBrush="{DynamicResource InputBorderBrush}" 
                                 BorderThickness="0,0,0,2"
                                 SnapsToDevicePixels="True">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="{StaticResource CardBgBrush}"/>
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource CardBgBrush}"/>
                                 <Setter TargetName="TabBorder" Property="BorderBrush" Value="#2A5BD7"/>
-                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TabItemSelectedTextBrush}"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#1E2235"/>
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource TabItemMouseOverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -40,9 +40,9 @@
         </Style>
 
         <Style x:Key="PtzButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#1C2130"/>
-            <Setter Property="Foreground" Value="#A0AEC0"/>
-            <Setter Property="BorderBrush" Value="#2D3345"/>
+            <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InputForegroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}"/>
             <Setter Property="Width" Value="36"/>
             <Setter Property="Height" Value="36"/>
             <Setter Property="Margin" Value="2"/>
@@ -70,7 +70,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Background="#0F172A">
+    <Grid Background="{DynamicResource BgDarkBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition>
                 <ColumnDefinition.Style>
@@ -101,7 +101,7 @@
 
         <Grid Grid.Column="0">
             <!-- Main Left Sidebar Content -->
-            <Border Background="{StaticResource SidebarBgBrush}" Margin="0,1,1,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <Border Background="{DynamicResource SidebarBgBrush}" Margin="0,1,1,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -121,19 +121,19 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Border Background="{StaticResource BgDarkBrush}" Padding="15,12" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                <Border Background="{DynamicResource BgDarkBrush}" Padding="15,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                     <Grid>
-                        <TextBlock Text="DEVICES" Foreground="White" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="DEVICES" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <!-- Hide Left Sidebar Arrow Button -->
                         <Button Command="{Binding ToggleLeftSidebarCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" ToolTip="Hide Camera List">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" Padding="5,2">
-                                        <TextBlock x:Name="ArrowText" Text="◀" Foreground="#A0AEC0" FontSize="14" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ArrowText" Text="◀" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="14" VerticalAlignment="Center"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ArrowText" Property="Foreground" Value="White"/>
+                                            <Setter TargetName="ArrowText" Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -270,6 +270,7 @@
                     </Grid.Resources>
                     <TreeView x:Name="DevicesTreeView" Background="Transparent" BorderThickness="0" Margin="5" ItemsSource="{Binding Devices}"
                               MouseDoubleClick="DevicesTreeView_MouseDoubleClick"
+                              SelectedItemChanged="DevicesTreeView_SelectedItemChanged"
                               ItemContainerStyle="{StaticResource RoundedTreeViewItemStyle}">
                         <TreeView.Resources>
                             <HierarchicalDataTemplate DataType="{x:Type vm:DeviceNodeViewModel}" ItemsSource="{Binding Channels}">
@@ -314,7 +315,7 @@
                                                 <Setter Property="Foreground" Value="#718096"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                                                        <Setter Property="Foreground" Value="#E2E8F0"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
                                                         <Setter Property="Foreground" Value="#F59E0B"/>
@@ -362,7 +363,7 @@
                                                 <Setter Property="Foreground" Value="#718096"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsLivePlaying}" Value="True">
                                                         <Setter Property="Foreground" Value="#F59E0B"/>
@@ -377,14 +378,14 @@
                     </TreeView>
                 </Grid>
 
-                <Border Grid.Row="2" Background="{StaticResource BgDarkBrush}" Padding="10" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+                <Border Grid.Row="2" Background="{DynamicResource BgDarkBrush}" Padding="10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
                     <UniformGrid Columns="2">
                         <Button Content="RELOAD" Command="{Binding LoadRealDevicesCommand}"
-                                Background="#1C2130" Foreground="#A0AEC0" Height="32" FontSize="11" FontWeight="SemiBold"
-                                BorderBrush="{StaticResource BorderBrush}" Margin="0,0,2,0"/>
+                                Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Height="32" FontSize="11" FontWeight="SemiBold"
+                                BorderBrush="{DynamicResource BorderBrush}" Margin="0,0,2,0"/>
                         <Button Content="SYNC" Command="{Binding SyncDevicesCommand}"
-                                Background="#1A2540" Foreground="#60A5FA" Height="32" FontSize="11" FontWeight="SemiBold"
-                                BorderBrush="#2A5BD7" Margin="2,0,0,0"/>
+                                Background="{DynamicResource PrimaryBlueBrush}" Foreground="White" Height="32" FontSize="11" FontWeight="SemiBold"
+                                BorderBrush="{DynamicResource PrimaryBlueBrush}" Margin="2,0,0,0"/>
                     </UniformGrid>
                 </Border>
 
@@ -402,11 +403,11 @@
                             <Setter.Value>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" Padding="4,20">
-                                        <TextBlock x:Name="ExtArrowLeft" Text="▶" Foreground="#A0AEC0" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="ExtArrowLeft" Text="▶" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ExtArrowLeft" Property="Foreground" Value="White"/>
+                                            <Setter TargetName="ExtArrowLeft" Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -422,14 +423,14 @@
             </Button>
         </Grid>
 
-        <Grid Grid.Column="1" Background="#0F172A">
+        <Grid Grid.Column="1" Background="{DynamicResource BgDarkBrush}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
             <!-- Simplified Top Header Bar (Grid Selection Only) -->
-            <Border Background="{StaticResource CardBgBrush}" Margin="10,10,10,0" CornerRadius="4" Padding="10">
+            <Border Background="{DynamicResource CardBgBrush}" Margin="10,10,10,0" CornerRadius="4" Padding="10">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -443,43 +444,44 @@
                 <Grid>
                     <!-- Grid Selection Right Aligned -->
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                        <ToggleButton x:Name="GridMenuBtn" Margin="4,0" Height="30" Padding="12,0" Background="#1C2130" Foreground="White">
+                        <ToggleButton x:Name="GridMenuBtn" Margin="4,0" Height="30" Padding="12,0" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="#2D3345" BorderThickness="1" CornerRadius="15">
+                                    <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1" CornerRadius="15">
                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Border" Property="Background" Value="#2A334D"/>
-                                            <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource PrimaryBlueBrush}"/>
+                                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
                                         </Trigger>
                                         <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="Border" Property="Background" Value="{StaticResource PrimaryBlueBrush}"/>
-                                            <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource PrimaryBlueBrush}"/>
+                                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                            <Setter Property="Foreground" Value="White"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </ToggleButton.Template>
                             <StackPanel Orientation="Horizontal">
-                                <Path Data="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z" Fill="White" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
+                                <Path Data="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z" Fill="{Binding RelativeSource={RelativeSource AncestorType=ToggleButton}, Path=Foreground}" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
                                 <TextBlock Text="Grid Layout" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
                             </StackPanel>
                         </ToggleButton>
                         <Popup IsOpen="{Binding IsChecked, ElementName=GridMenuBtn}" StaysOpen="False" PlacementTarget="{Binding ElementName=GridMenuBtn}" Placement="Bottom" VerticalOffset="5" HorizontalOffset="-50">
-                            <Border Padding="12" Background="{StaticResource BgDarkBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10">
+                            <Border Padding="12" Background="{DynamicResource BgDarkBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10">
                                 <StackPanel>
-                                    <TextBlock Text="GRID LAYOUT" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10"/>
+                                    <TextBlock Text="GRID LAYOUT" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10"/>
                                     <UniformGrid Columns="3" Rows="3">
-                                        <Button Content="1x1" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="1x1" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
-                                        <Button Content="2x2" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="2x2" Background="#1A2540" Foreground="#60A5FA" BorderBrush="#2A5BD7" Click="GridMenuBtn_Close"/>
-                                        <Button Content="3x3" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="3x3" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
-                                        <Button Content="4x4" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="4x4" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
-                                        <Button Content="6x6" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="6x6" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
-                                        <Button Content="8x8" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="8x8" Background="#1C2130" Foreground="White" Click="GridMenuBtn_Close"/>
+                                        <Button Content="1x1" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="1x1" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
+                                        <Button Content="2x2" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="2x2" Background="{DynamicResource NavHoverBgBrush}" Foreground="{DynamicResource PrimaryBlueBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" Click="GridMenuBtn_Close"/>
+                                        <Button Content="3x3" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="3x3" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
+                                        <Button Content="4x4" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="4x4" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
+                                        <Button Content="6x6" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="6x6" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
+                                        <Button Content="8x8" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="8x8" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
                                         
                                         <Button Grid.Row="2" Grid.ColumnSpan="3" Content="🖥 Global Fullscreen" Height="30" Margin="2,6,2,2" FontSize="11" 
-                                                Command="{Binding ToggleMonitorFullscreenCommand}" Background="#1A2A50" BorderBrush="#2A5BD7" Foreground="#60A5FA" Click="GridMenuBtn_Close"/>
+                                                Command="{Binding ToggleMonitorFullscreenCommand}" Background="{DynamicResource NavHoverBgBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" Foreground="{DynamicResource PrimaryBlueBrush}" Click="GridMenuBtn_Close"/>
                                     </UniformGrid>
                                 </StackPanel>
                             </Border>
@@ -514,7 +516,7 @@
 
         <!-- Right Sidebar for Camera Controls -->
         <Grid Grid.Column="2">
-            <Border Background="{StaticResource SidebarBgBrush}" Margin="1,1,0,0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+            <Border Background="{DynamicResource SidebarBgBrush}" Margin="1,1,0,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -526,20 +528,20 @@
                     </Style>
                 </Border.Style>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <Border Background="{StaticResource BgDarkBrush}" Padding="10">
+                <Border Background="{DynamicResource BgDarkBrush}" Padding="10">
                     <StackPanel>
                         <Grid Margin="0,0,0,10">
-                            <TextBlock Text="CAMERA CONTROLS" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                            <!-- Hide Right Sidebar Arrow Button -->
-                            <Button Command="{Binding ToggleRightSidebarCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" ToolTip="Hide Camera Controls">
+                            <TextBlock Text="CAMERA CONTROLS" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            <!-- Hide Camera Controls Right Sidebar Button -->
+                            <Button Command="{Binding ToggleRightSidebarCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" ToolTip="Hide Controls">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="Transparent" Padding="5,2">
-                                            <TextBlock x:Name="ArrowTextRight" Text="▶" Foreground="#A0AEC0" FontSize="14" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="ArrowTextRight" Text="▶" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="14" VerticalAlignment="Center"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="ArrowTextRight" Property="Foreground" Value="White"/>
+                                                <Setter TargetName="ArrowTextRight" Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -550,59 +552,59 @@
                         <!-- Compact Circular PTZ Wheel -->
                         <Grid x:Name="PtzBoard" Width="140" Height="140" HorizontalAlignment="Center" Margin="0,10,0,10">
                             <!-- Background Circle -->
-                            <Ellipse Fill="#1A1E2B" Stroke="#2D3345" StrokeThickness="1"/>
+                            <Ellipse Fill="{DynamicResource InputBgBrush}" Stroke="{DynamicResource InputBorderBrush}" StrokeThickness="1"/>
                             
                             <!-- Outer Ring for Diagonals -->
-                            <Ellipse Margin="8" Fill="#1E2235" Opacity="0.5"/>
+                            <Ellipse Margin="8" Fill="{DynamicResource SidebarBgBrush}" Opacity="0.5"/>
 
                             <!-- Directional Buttons -->
                             <!-- UP -->
-                            <Button Tag="UP" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" VerticalAlignment="Top" Margin="0,4,0,0"
+                            <Button Tag="UP" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextPrimaryBrush}" Width="34" Height="34" VerticalAlignment="Top" Margin="0,4,0,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 0,8 L 8,0 L 16,8" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 0,8 L 8,0 L 16,8" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- DOWN -->
-                            <Button Tag="DOWN" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" VerticalAlignment="Bottom" Margin="0,0,0,4"
+                            <Button Tag="DOWN" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextPrimaryBrush}" Width="34" Height="34" VerticalAlignment="Bottom" Margin="0,0,0,4"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 0,0 L 8,8 L 16,0" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 0,0 L 8,8 L 16,0" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- LEFT -->
-                            <Button Tag="LEFT" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" HorizontalAlignment="Left" Margin="4,0,0,0"
+                            <Button Tag="LEFT" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextPrimaryBrush}" Width="34" Height="34" HorizontalAlignment="Left" Margin="4,0,0,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 8,0 L 0,8 L 8,16" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 8,0 L 0,8 L 8,16" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- RIGHT -->
-                            <Button Tag="RIGHT" Style="{StaticResource PtzButtonStyle}" Width="34" Height="34" HorizontalAlignment="Right" Margin="0,0,4,0"
+                            <Button Tag="RIGHT" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextPrimaryBrush}" Width="34" Height="34" HorizontalAlignment="Right" Margin="0,0,4,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 0,0 L 8,8 L 0,16" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 0,0 L 8,8 L 0,16" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- Diagonals -->
                             <!-- UP-LEFT -->
-                            <Button Tag="PTZ_UP_LEFT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,24,0,0"
+                            <Button Tag="PTZ_UP_LEFT" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextSecondaryBrush}" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24,24,0,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 0,0 L 8,0 M 0,0 L 0,8" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 0,0 L 8,0 M 0,0 L 0,8" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- UP-RIGHT -->
-                            <Button Tag="PTZ_UP_RIGHT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,24,24,0"
+                            <Button Tag="PTZ_UP_RIGHT" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextSecondaryBrush}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,24,24,0"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 0,0 L 8,0 M 8,0 L 8,8" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 0,0 L 8,0 M 8,0 L 8,8" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- DOWN-LEFT -->
-                            <Button Tag="PTZ_DOWN_LEFT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,24"
+                            <Button Tag="PTZ_DOWN_LEFT" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextSecondaryBrush}" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,24"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 0,8 L 8,8 M 0,8 L 0,0" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 0,8 L 8,8 M 0,8 L 0,0" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- DOWN-RIGHT -->
-                            <Button Tag="PTZ_DOWN_RIGHT" Style="{StaticResource PtzButtonStyle}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24"
+                            <Button Tag="PTZ_DOWN_RIGHT" Style="{StaticResource PtzButtonStyle}" Foreground="{DynamicResource TextSecondaryBrush}" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24"
                                     PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up">
-                                <Path Data="M 0,8 L 8,8 M 8,8 L 8,0" Stroke="#A0AEC0" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="M 0,8 L 8,8 M 8,8 L 8,0" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
 
                             <!-- Center HOME Button -->
@@ -619,11 +621,11 @@
                         </Grid>
 
                         <!-- PTZ Speed Controller -->
-                        <Border Margin="10,5,10,15" Padding="12,10" Background="#1A1E2B" CornerRadius="8" BorderBrush="#2D3345" BorderThickness="1">
+                        <Border Margin="10,5,10,15" Padding="12,10" Background="{DynamicResource InputBgBrush}" CornerRadius="8" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1">
                             <StackPanel>
                                 <Grid Margin="0,0,0,6">
                                     <TextBlock Text="PTZ SPEED" FontSize="10" FontWeight="Bold" Foreground="#60A5FA"/>
-                                    <TextBlock Text="{Binding PtzSpeed}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding PtzSpeed}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right"/>
                                 </Grid>
                                 <Slider Value="{Binding PtzSpeed}" Minimum="1" Maximum="8" SmallChange="1" LargeChange="1" TickFrequency="1" Cursor="Hand">
                                     <Slider.Style>
@@ -632,13 +634,13 @@
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="Slider">
                                                         <Grid>
-                                                            <Border Height="4" Background="#2D3345" CornerRadius="2" VerticalAlignment="Center" Margin="5,0"/>
+                                                            <Border Height="4" Background="{DynamicResource InputBorderBrush}" CornerRadius="2" VerticalAlignment="Center" Margin="5,0"/>
                                                             <Track x:Name="PART_Track">
                                                                 <Track.Thumb>
                                                                     <Thumb Width="14" Height="14">
                                                                         <Thumb.Template>
                                                                             <ControlTemplate TargetType="Thumb">
-                                                                                <Ellipse Fill="#A0AEC0" Stroke="#2D3345" StrokeThickness="1"/>
+                                                                                <Ellipse Fill="#A0AEC0" Stroke="{DynamicResource InputBorderBrush}" StrokeThickness="1"/>
                                                                             </ControlTemplate>
                                                                         </Thumb.Template>
                                                                     </Thumb>
@@ -654,7 +656,7 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="ZOOM / FOCUS" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" HorizontalAlignment="Center"/>
+                        <TextBlock Text="ZOOM / FOCUS" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" HorizontalAlignment="Center"/>
                         
                         <!-- Zoom Operations -->
                         <UniformGrid Columns="2" Margin="5,0">
@@ -664,10 +666,10 @@
                             <Button Content="- Focus" PreviewMouseDown="PtzBtn_Down" PreviewMouseUp="PtzBtn_Up" MouseLeave="PtzBtn_Up" Tag="FOCUS_NEAR" Height="30" Margin="2" Style="{StaticResource PtzButtonStyle}" Width="Auto" FontSize="11"/>
                         </UniformGrid>
 
-                        <Separator Background="#2D3345" Margin="10,12,10,12"/>
+                        <Separator Background="{DynamicResource InputBorderBrush}" Margin="10,12,10,12"/>
 
                         <!-- Preset Controls -->
-                        <TextBlock Text="PRESETS" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8" HorizontalAlignment="Center"/>
+                        <TextBlock Text="PRESETS" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" HorizontalAlignment="Center"/>
                         <Grid Margin="10,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -691,10 +693,10 @@
                             </Button>
                         </Grid>
 
-                        <Separator Background="#2D3345" Margin="0,15,0,10"/>
+                        <Separator Background="{DynamicResource InputBorderBrush}" Margin="0,15,0,10"/>
 
                         <!-- Additional Tile Controls -->
-                        <TextBlock Text="STREAM QUALITY" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,5,0,3" HorizontalAlignment="Center"/>
+                        <TextBlock Text="STREAM QUALITY" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,3" HorizontalAlignment="Center"/>
                         <Button Command="{Binding ToggleStreamTypeCommand}" Margin="15,0,15,12" Height="26">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource PtzButtonStyle}">
@@ -707,11 +709,12 @@
                                             <Setter Property="Content" Value="HD"/>
                                             <Setter Property="Background" Value="#2A5BD7"/>
                                             <Setter Property="BorderBrush" Value="White"/>
+                                            <Setter Property="Foreground" Value="White"/>
                                             <Setter Property="FontWeight" Value="Bold"/>
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding SelectedTile.CurrentStreamType}" Value="Sub">
                                             <Setter Property="Content" Value="SD"/>
-                                            <Setter Property="Background" Value="#1C2130"/>
+                                            <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
                                             <Setter Property="FontWeight" Value="Normal"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -719,7 +722,7 @@
                             </Button.Style>
                         </Button>
 
-                        <TextBlock Text="TILE ACTIONS" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" HorizontalAlignment="Center"/>
+                        <TextBlock Text="TILE ACTIONS" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" HorizontalAlignment="Center"/>
                         <UniformGrid Columns="3">
                             <Button x:Name="TalkBtn" PreviewMouseLeftButtonDown="TalkBtn_PreviewMouseDown" Width="38" Height="38" ToolTip="Talk (Two-Way Audio)">
                                 <Button.Style>
@@ -751,7 +754,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource PtzButtonStyle}">
                                         <Setter Property="Content">
                                             <Setter.Value>
-                                                <Path Data="M11 5L6 9H2v6h4l5 4V5z M19.07 4.93a10 10 0 0 1 0 14.14 M15.54 8.46a5 5 0 0 1 0 7.07" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                                <Path Data="M11 5L6 9H2v6h4l5 4V5z M19.07 4.93a10 10 0 0 1 0 14.14 M15.54 8.46a5 5 0 0 1 0 7.07" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
                                             </Setter.Value>
                                         </Setter>
                                         <Style.Triggers>
@@ -767,13 +770,13 @@
                                 </Button.Style>
                             </Button>
                             <Button Command="{Binding TakeSnapshotCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Snapshot">
-                                <Path Data="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                <Path Data="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
                             </Button>
                             <Button Command="{Binding GoToPlaybackCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Playback">
-                                <Path Data="M12 8v4l3 3 M12 2a10 10 0 1 0 10 10 10 10 0 0 0-10-10" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                <Path Data="M12 8v4l3 3 M12 2a10 10 0 1 0 10 10 10 10 0 0 0-10-10" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
                             </Button>
                             <Button Command="{Binding ToggleTileFullscreenCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Maximize Tile">
-                                <Path Data="M8 3H5a2 2 0 0 0-2 2v3 M21 8V5a2 2 0 0 0-2-2h-3 M3 16v3a2 2 0 0 0 2 2h3 M16 21h3a2 2 0 0 0 2-2v-3" Stroke="White" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                <Path Data="M8 3H5a2 2 0 0 0-2 2v3 M21 8V5a2 2 0 0 0-2-2h-3 M3 16v3a2 2 0 0 0 2 2h3 M16 21h3a2 2 0 0 0 2-2v-3" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
                             </Button>
                             <Button Command="{Binding StopSelectedTileCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Stop Tile">
                                 <Rectangle Width="10" Height="10" Fill="#FF6B6B" RadiusX="1" RadiusY="1"/>
@@ -795,11 +798,11 @@
                             <Setter.Value>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="Transparent" Padding="4,20">
-                                        <TextBlock x:Name="ExtArrowRight" Text="◀" Foreground="#A0AEC0" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="ExtArrowRight" Text="◀" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="ExtArrowRight" Property="Foreground" Value="White"/>
+                                            <Setter TargetName="ExtArrowRight" Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>

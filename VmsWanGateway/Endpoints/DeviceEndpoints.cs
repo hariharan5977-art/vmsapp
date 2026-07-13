@@ -3,8 +3,6 @@ using VmsWanGateway.Adapters;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Security.Claims;
-using System.Text;
-using System.Text.Json;
 
 namespace VmsWanGateway.Endpoints;
 
@@ -39,35 +37,6 @@ public static class DeviceEndpoints
             var content = await resp.Content.ReadAsStreamAsync(ct);
             return Results.Stream(content, "application/json");
         });
-
-        // POST /wan/device/add  [Admin only]
-        // Injects the authenticated user's ID as ownerId so devices are saved under the correct user.
-        group.MapPost("/add", async (ClaimsPrincipal user, [FromBody] JsonNode body, TvtBridgeClient bridge, CancellationToken ct) =>
-        {
-            var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
-            // Ensure ownerId is set in the body before forwarding to the bridge
-            if (body is JsonObject obj && !string.IsNullOrEmpty(userId))
-            {
-                obj["ownerId"] ??= JsonValue.Create(userId);
-            }
-            var resp = await bridge.ProxyPostAsync("/api/device/add", JsonContent.Create(body), ct);
-            var raw = await resp.Content.ReadAsStringAsync(ct);
-            return Results.Content(raw, "application/json", System.Text.Encoding.UTF8, (int)resp.StatusCode);
-        }).RequireAuthorization("AdminOnly");
-
-        // POST /wan/device/add-nat  [Admin only]
-        // Add a P2P/NAT device by serial number. Injects the caller's userId as ownerId.
-        group.MapPost("/add-nat", async (ClaimsPrincipal user, [FromBody] JsonNode body, TvtBridgeClient bridge, CancellationToken ct) =>
-        {
-            var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (body is JsonObject obj && !string.IsNullOrEmpty(userId))
-            {
-                obj["ownerId"] ??= JsonValue.Create(userId);
-            }
-            var resp = await bridge.ProxyPostAsync("/api/device/add-nat", JsonContent.Create(body), ct);
-            var raw = await resp.Content.ReadAsStringAsync(ct);
-            return Results.Content(raw, "application/json", System.Text.Encoding.UTF8, (int)resp.StatusCode);
-        }).RequireAuthorization("AdminOnly");
 
         // PUT /wan/device/{deviceId}  [Admin only]
         group.MapPut("/{deviceId}", async (string deviceId, [FromBody] JsonNode body, TvtBridgeClient bridge, CancellationToken ct) =>

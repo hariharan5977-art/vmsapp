@@ -103,7 +103,7 @@ namespace Vms.Desktop.Wan
             bool isLocal = IsDeviceReachable(device);
             string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
             try { 
-                System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] StartLive for {device.Name} ({device.IpAddress}). Local Reachable: {isLocal}\n"); 
+                System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] StartLive for {device.Name} (IP={device.IpAddress}, CloudId={device.CloudId}). Local Reachable: {isLocal}\n"); 
             } catch {}
 
             if (isLocal)

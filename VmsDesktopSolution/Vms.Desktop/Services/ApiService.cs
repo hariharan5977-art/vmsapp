@@ -401,48 +401,8 @@ namespace Vms.Desktop.Services
 
         public async Task<bool> AddDevice(object device)
         {
-            // In remote mode, route through the WAN gateway's /wan/device/add proxy (admin only).
-            // In local mode, post directly to the local bridge.
+            if (_isRemoteMode) return false; // Device add is admin-only; skip in default remote mode
             return await PostAsync("device/add", device);
-        }
-
-        /// <summary>
-        /// Add a P2P/NAT device by serial number. Works in both local and remote mode.
-        /// Local:  POST http://localhost:5001/api/device/add-nat
-        /// Remote: POST https://gateway/wan/device/add-nat
-        /// </summary>
-        public async Task<(bool Success, string Message)> AddNatDeviceAsync(
-            string serialNumber, string username, string password,
-            string verificationCode, string? ownerId)
-        {
-            var body = new
-            {
-                SerialNumber = serialNumber,
-                Username = username,
-                Password = password,
-                VerificationCode = verificationCode,
-                OwnerId = ownerId
-            };
-            await EnsureTokenFreshAsync();
-            try
-            {
-                var resp = await _client.PostAsJsonAsync("device/add-nat", body);
-                var raw = await resp.Content.ReadAsStringAsync();
-                if (resp.IsSuccessStatusCode) return (true, "Device added successfully.");
-                // Try to extract a meaningful error message from the bridge/gateway response
-                try
-                {
-                    var doc = System.Text.Json.JsonDocument.Parse(raw);
-                    if (doc.RootElement.TryGetProperty("message", out var msg))
-                        return (false, msg.GetString() ?? "Unknown error");
-                }
-                catch { }
-                return (false, $"HTTP {(int)resp.StatusCode}: {raw}");
-            }
-            catch (Exception ex)
-            {
-                return (false, ex.Message);
-            }
         }
 
         public async Task<List<T>> GetDevices<T>(string? ownerId = null)

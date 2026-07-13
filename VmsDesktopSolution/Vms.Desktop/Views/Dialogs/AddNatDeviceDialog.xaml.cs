@@ -1,4 +1,7 @@
 using System;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 using System.Windows;
 using Vms.Core.Services;
 
@@ -30,26 +33,50 @@ namespace Vms.Desktop.Views.Dialogs
 
             try
             {
-                // ApiService automatically routes to local bridge or WAN gateway
-                // with the correct auth headers — no raw HttpClient needed.
-                var (success, message) = await ServiceLocator.ApiService.AddNatDeviceAsync(
-                    SerialNumber, Username, Password, VerificationCode, OwnerId);
+                using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
+                if (ServiceLocator.ApiService.IsRemoteMode)
+                {
+                    http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServiceLocator.ApiService.AccessToken);
+                }
+                var request = new
+                {
+                    SerialNumber = SerialNumber,
+                    Username = Username,
+                    Password = Password,
+                    VerificationCode = VerificationCode,
+                    OwnerId = OwnerId
+                };
 
-                if (success)
+                var json = JsonSerializer.Serialize(request);
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+                var response = await http.PostAsync("device/add-nat", content);
+                var resultJson = await response.Content.ReadAsStringAsync();
+
+                if (response.IsSuccessStatusCode)
                 {
                     DialogResult = true;
                     Close();
                 }
                 else
                 {
-                    SetLoading(false, $"Error: {message}");
-                    MessageBox.Show(message, "NAT Connection Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    string error = "Verification failed.";
+                    try
+                    {
+                        var errorDoc = JsonDocument.Parse(resultJson);
+                        if (errorDoc.RootElement.TryGetProperty("message", out var msg))
+                            error = msg.GetString() ?? error;
+                    }
+                    catch { }
+                    
+                    SetLoading(false, $"Error: {error}");
+                    MessageBox.Show(error, "NAT Connection Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
             catch (Exception ex)
             {
                 SetLoading(false, $"Connection Error: {ex.Message}");
-                MessageBox.Show($"Failed to connect: {ex.Message}");
+                MessageBox.Show($"Failed to connect to Bridge: {ex.Message}");
             }
         }
 

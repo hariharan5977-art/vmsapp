@@ -796,7 +796,10 @@ namespace Vms.Desktop.ViewModels
                         CloudId = d.CloudId,
                         Type = d.Type,
                         Channels = d.ChannelCount,
-                        OwnerId = _currentUserId ?? "69020ca5e480f349e9c13b3f" // Default for admin setup if no user logged in?
+                        // Always use the currently logged-in user's ID.
+                        // In remote mode the WAN gateway also injects the JWT userId server-side.
+                        // In local mode the bridge falls back to the admin user if null.
+                        OwnerId = _currentUserId
                     };
                     var success = await ServiceLocator.ApiService.AddDevice(dto);
                     if (success)
@@ -807,7 +810,7 @@ namespace Vms.Desktop.ViewModels
                     }
                     else
                     {
-                        global::System.Windows.MessageBox.Show($"Bridge Error: Could not add device.");
+                        global::System.Windows.MessageBox.Show("Bridge Error: Could not add device. Please ensure you are logged in as an Admin.");
                     }
                 }
                 catch (Exception ex)
@@ -821,13 +824,15 @@ namespace Vms.Desktop.ViewModels
         {
             await Task.CompletedTask;
             var dialog = new Views.Dialogs.AddNatDeviceDialog();
-            dialog.OwnerId = _currentUserId ?? "69020ca5e480f349e9c13b3f";
+            // Pass the logged-in user's ID. In remote mode the WAN gateway also
+            // injects it server-side from the JWT, so this is a belt-and-suspenders guarantee.
+            dialog.OwnerId = _currentUserId;
             dialog.Owner = global::System.Windows.Application.Current.MainWindow;
             if (dialog.ShowDialog() == true)
             {
                 LoadRealDevices();
                 _ = _dashboardViewModel.UpdateStorageStatsAsync();
-                global::System.Windows.MessageBox.Show("Remote device added and verified successfully.");
+                global::System.Windows.MessageBox.Show("Device added and verified successfully.");
             }
         }
 

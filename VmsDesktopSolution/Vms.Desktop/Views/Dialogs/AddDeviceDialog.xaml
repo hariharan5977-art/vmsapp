@@ -1,10 +1,10 @@
 <Window x:Class="Vms.Desktop.Views.Dialogs.AddDeviceDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Style="{StaticResource DialogWindowStyle}"
         Title="Add New Device" Height="620" Width="460"
         WindowStartupLocation="CenterOwner"
-        AllowsTransparency="True" WindowStyle="None" Background="Transparent">
+        WindowStyle="None" ResizeMode="NoResize"
+        Background="{DynamicResource BgDarkBrush}">
     
     <Border CornerRadius="28" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BgDarkBrush}" Margin="10">
         <Border.Effect>
@@ -68,6 +68,14 @@
                             
                             <TextBlock Text="Tip: If you use an IP address on your local network, we will automatically fetch the Serial Number for remote access." 
                                      Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" Opacity="0.8"/>
+
+                            <!-- Assign to User (Admin only) -->
+                            <StackPanel x:Name="AssignUserPanel" Margin="0,18,0,0">
+                                <TextBlock Text="ASSIGN TO USER" Style="{StaticResource StandardLabel}"/>
+                                <ComboBox x:Name="AssignUserCombo" Height="42" Background="#1F2937" Foreground="White" 
+                                          BorderBrush="#374151" DisplayMemberPath="Username"
+                                          SelectedIndex="0" Margin="0,4,0,0"/>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

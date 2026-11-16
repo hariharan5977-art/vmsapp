@@ -15,10 +15,14 @@ namespace Vms.Desktop.ViewModels
     public partial class LiveViewModel : ObservableObject
     {
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CurrentLayout))]
         private int _rows = 2;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CurrentLayout))]
         private int _columns = 2;
+
+        public string CurrentLayout => $"{Rows}x{Columns}";
 
         [ObservableProperty]
         private LiveTileViewModel? _selectedTile;
@@ -128,27 +132,85 @@ namespace Vms.Desktop.ViewModels
                 _lastLeftVisible = IsLeftSidebarVisible;
                 _lastRightVisible = IsRightSidebarVisible;
                 
-                // Switch to 1x1 with only the selected tile
                 var currentTile = SelectedTile;
-                UpdateLayoutInternal(1, 1);
-                LiveTiles[0].ActiveChannel = currentTile.ActiveChannel;
-                LiveTiles[0].Title = currentTile.Title;
+
+                // Stop maximized tile stream first to release its Win32 drawing handle
+                if (!string.IsNullOrEmpty(currentTile.SessionKey))
+                {
+                    string keyToStop = currentTile.SessionKey;
+                    currentTile.SessionKey = string.Empty;
+                    Task.Run(() => { try { ServiceLocator.LiveService.RequestStopLive(keyToStop); } catch { } });
+                }
+                
+                // 1. Hide and stop all other tiles to free bandwidth and CPU
+                foreach (var tile in LiveTiles)
+                {
+                    if (tile != currentTile)
+                    {
+                        tile.IsTileVisible = false;
+                        
+                        if (!string.IsNullOrEmpty(tile.SessionKey))
+                        {
+                            string keyToStop = tile.SessionKey;
+                            tile.SessionKey = string.Empty;
+                            Task.Run(() => { try { ServiceLocator.LiveService.RequestStopLive(keyToStop); } catch { } });
+                        }
+                    }
+                }
+                
+                // 2. Adjust grid to 1x1 (will only display SelectedTile since others are Collapsed)
+                Rows = 1;
+                Columns = 1;
                 _isMaximizedMode = true;
                 
                 IsSidebarVisible = false;
                 IsLeftSidebarVisible = false;
                 IsRightSidebarVisible = false;
+
+                // 3. Queue restart of the maximized tile after WPF finishes the layout and recreates the Win32 handle
+                global::System.Windows.Application.Current?.Dispatcher?.BeginInvoke(new Action(() =>
+                {
+                    currentTile.RequestRestart();
+                }), global::System.Windows.Threading.DispatcherPriority.Loaded);
             }
             else
             {
-                // Restore previous layout
-                var maximizedChannel = LiveTiles[0].ActiveChannel;
-                UpdateLayoutInternal(_lastRows, _lastCols);
+                var currentTile = SelectedTile;
+
+                // Stop maximized tile stream first to release its fullscreen handle
+                if (!string.IsNullOrEmpty(currentTile.SessionKey))
+                {
+                    string keyToStop = currentTile.SessionKey;
+                    currentTile.SessionKey = string.Empty;
+                    Task.Run(() => { try { ServiceLocator.LiveService.RequestStopLive(keyToStop); } catch { } });
+                }
+
+                // Restore previous layout dimensions and set all tiles to visible
+                Rows = _lastRows;
+                Columns = _lastCols;
+                
+                foreach (var tile in LiveTiles)
+                {
+                    tile.IsTileVisible = true;
+                }
+                
                 _isMaximizedMode = false;
                 
                 IsSidebarVisible = true;
                 IsLeftSidebarVisible = _lastLeftVisible;
                 IsRightSidebarVisible = _lastRightVisible;
+
+                // 3. Queue restarting of all active tiles after grid layout restoration
+                global::System.Windows.Application.Current?.Dispatcher?.BeginInvoke(new Action(() =>
+                {
+                    foreach (var tile in LiveTiles)
+                    {
+                        if (tile.ActiveChannel != null && string.IsNullOrEmpty(tile.SessionKey))
+                        {
+                            tile.RequestRestart();
+                        }
+                    }
+                }), global::System.Windows.Threading.DispatcherPriority.Loaded);
             }
         }
 
@@ -172,14 +234,34 @@ namespace Vms.Desktop.ViewModels
             Columns = c;
             int totalNeeded = r * c;
             
+            // 1. Properly stop streams of tiles being removed to prevent memory/thread leaks
             while (LiveTiles.Count > totalNeeded)
+            {
+                var tile = LiveTiles[LiveTiles.Count - 1];
+                if (!string.IsNullOrEmpty(tile.SessionKey))
+                {
+                    string keyToStop = tile.SessionKey;
+                    tile.SessionKey = string.Empty;
+                    Task.Run(() => { try { ServiceLocator.LiveService.RequestStopLive(keyToStop); } catch { } });
+                }
+                tile.ActiveChannel = null;
                 LiveTiles.RemoveAt(LiveTiles.Count - 1);
+            }
             
             while (LiveTiles.Count < totalNeeded)
                 LiveTiles.Add(new LiveTileViewModel());
 
+            // 2. Ensure all tiles are set to visible (in case we were in maximized mode)
+            foreach (var tile in LiveTiles)
+            {
+                tile.IsTileVisible = true;
+            }
+            _isMaximizedMode = false;
+
             if (SelectedTile == null && LiveTiles.Count > 0)
-            SelectedTile = LiveTiles[0];
+                SelectedTile = LiveTiles[0];
+            else if (SelectedTile != null && !LiveTiles.Contains(SelectedTile) && LiveTiles.Count > 0)
+                SelectedTile = LiveTiles[0];
         }
 
         [RelayCommand]
@@ -232,6 +314,15 @@ namespace Vms.Desktop.ViewModels
         {
             if (device == null) return;
 
+            // Exit maximized mode and restore sidebar visibilities if in fullscreen
+            if (_isMaximizedMode)
+            {
+                _isMaximizedMode = false;
+                IsSidebarVisible = true;
+                IsLeftSidebarVisible = _lastLeftVisible;
+                IsRightSidebarVisible = _lastRightVisible;
+            }
+
             // 1. Stop all current streams as per user request ("by closing the previoulsy streaming live videos")
             StopAll();
 
@@ -257,10 +348,9 @@ namespace Vms.Desktop.ViewModels
 
             if (channelsToPlay.Count == 0) return;
 
-            // 3. Update layout if needed to fit channels
+            // 3. Update layout if needed to fit channels using standard grid sizes
             if (channelsToPlay.Count > 36) UpdateLayoutInternal(8, 8);
-            else if (channelsToPlay.Count > 25) UpdateLayoutInternal(6, 6);
-            else if (channelsToPlay.Count > 16) UpdateLayoutInternal(5, 5);
+            else if (channelsToPlay.Count > 16) UpdateLayoutInternal(6, 6);
             else if (channelsToPlay.Count > 9) UpdateLayoutInternal(4, 4);
             else if (channelsToPlay.Count > 4) UpdateLayoutInternal(3, 3);
             else if (channelsToPlay.Count > 1) UpdateLayoutInternal(2, 2);
@@ -396,8 +486,9 @@ namespace Vms.Desktop.ViewModels
             {
                 if (!string.IsNullOrEmpty(tile.SessionKey))
                 {
-                    ServiceLocator.LiveService.RequestStopLive(tile.SessionKey);
+                    string keyToStop = tile.SessionKey;
                     tile.SessionKey = string.Empty;
+                    Task.Run(() => { try { ServiceLocator.LiveService.RequestStopLive(keyToStop); } catch { } });
                 }
                 tile.ActiveChannel = null;
                 tile.Title = "No Video";
@@ -412,8 +503,9 @@ namespace Vms.Desktop.ViewModels
             {
                 if (!string.IsNullOrEmpty(SelectedTile.SessionKey))
                 {
-                    ServiceLocator.LiveService.RequestStopLive(SelectedTile.SessionKey);
+                    string keyToStop = SelectedTile.SessionKey;
                     SelectedTile.SessionKey = string.Empty;
+                    Task.Run(() => { try { ServiceLocator.LiveService.RequestStopLive(keyToStop); } catch { } });
                 }
                 SelectedTile.ActiveChannel = null;
                 SelectedTile.Title = "No Video";
@@ -429,11 +521,25 @@ namespace Vms.Desktop.ViewModels
             if (SelectedTile == null) return;
 
             var channel = SelectedTile.ActiveChannel;
-            try { System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_talk_debug.log"), $"[{DateTime.Now:HH:mm:ss.fff}] [ViewModel] ActiveChannel is {(channel != null ? "Not Null" : "Null")}\n"); } catch { }
-            
-            if (channel?.ParentDevice == null)
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_talk_debug.log"), $"[{DateTime.Now:HH:mm:ss.fff}] [ViewModel] ActiveChannel is {(channel != null ? channel.Name : "Null")}\n"); } catch { }
+
+            if (channel == null) return;
+
+            // Resolve ParentDevice if property reference is null
+            if (channel.ParentDevice == null && !string.IsNullOrEmpty(channel.DeviceId))
             {
-                System.Diagnostics.Debug.WriteLine("[Talk] No active channel selected.");
+                var devNode = Devices.FirstOrDefault(d => d.ParentDevice?.Id == channel.DeviceId || d.Id == channel.DeviceId);
+                if (devNode?.ParentDevice != null)
+                {
+                    channel.ParentDevice = devNode.ParentDevice;
+                }
+            }
+
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_talk_debug.log"), $"[{DateTime.Now:HH:mm:ss.fff}] [ViewModel] ParentDevice is {(channel.ParentDevice != null ? channel.ParentDevice.Name : "Null")}\n"); } catch { }
+
+            if (channel.ParentDevice == null)
+            {
+                System.Diagnostics.Debug.WriteLine("[Talk] No active channel device selected.");
                 return;
             }
 
@@ -441,6 +547,7 @@ namespace Vms.Desktop.ViewModels
             {
                 // Turn ON talk
                 bool started = ServiceLocator.LiveService.StartTalk(channel.ParentDevice, channel.ChannelIndex);
+                try { System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_talk_debug.log"), $"[{DateTime.Now:HH:mm:ss.fff}] [ViewModel] StartTalk result: {started}\n"); } catch { }
                 if (started)
                 {
                     SelectedTile.IsMicActive = true;
@@ -456,8 +563,19 @@ namespace Vms.Desktop.ViewModels
                 // Turn OFF talk
                 ServiceLocator.LiveService.StopTalk(channel.ParentDevice);
                 SelectedTile.IsMicActive = false;
+                try { System.IO.File.AppendAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_talk_debug.log"), $"[{DateTime.Now:HH:mm:ss.fff}] [ViewModel] Stopped Talk for {channel.Name}\n"); } catch { }
                 System.Diagnostics.Debug.WriteLine($"[Talk] Stopped for {channel.Name}");
             }
+        }
+
+        [RelayCommand]
+        public void ToggleLightAlarm()
+        {
+            if (SelectedTile?.ActiveChannel?.ParentDevice == null) return;
+            var channel = SelectedTile.ActiveChannel;
+            SelectedTile.IsLightAlarmActive = !SelectedTile.IsLightAlarmActive;
+            bool ok = ServiceLocator.LiveService.ToggleLightAlarm(channel.ParentDevice, channel.ChannelIndex, SelectedTile.IsLightAlarmActive);
+            System.Diagnostics.Debug.WriteLine($"[LightAlarm] Toggled light alarm state={SelectedTile.IsLightAlarmActive} for {channel.Name} (Result={ok})");
         }
 
         [RelayCommand]
@@ -485,10 +603,11 @@ namespace Vms.Desktop.ViewModels
             if (SelectedTile.CurrentStreamType == newType) return;
 
             SelectedTile.CurrentStreamType = newType;
-            // Force restart stream
-            var channel = SelectedTile.ActiveChannel;
-            SelectedTile.ActiveChannel = null;
-            SelectedTile.ActiveChannel = channel;
+            // Fire event so LiveTileControl can call StartStream directly.
+            // DO NOT use the null-toggle (ActiveChannel=null then channel) pattern here!
+            // That pattern fires two PropertyChanged events which create two competing
+            // background tasks (stop + start) that deadlock on _sdkObjLock.
+            SelectedTile.RequestRestart();
             UpdatePlayingStates();
         }
 
@@ -500,13 +619,11 @@ namespace Vms.Desktop.ViewModels
             StreamType newType = (SelectedTile.CurrentStreamType == StreamType.Main) ? StreamType.Sub : StreamType.Main;
             SelectedTile.CurrentStreamType = newType;
 
-            // Force restart stream
-            var channel = SelectedTile.ActiveChannel;
-            SelectedTile.ActiveChannel = null;
-            SelectedTile.ActiveChannel = channel;
+            // Fire event so LiveTileControl can call StartStream directly.
+            SelectedTile.RequestRestart();
             UpdatePlayingStates();
             
-            System.Diagnostics.Debug.WriteLine($"[StreamType] Toggled to {newType} for {channel.Name}");
+            System.Diagnostics.Debug.WriteLine($"[StreamType] Toggled to {newType} for {SelectedTile.ActiveChannel?.Name}");
         }
 
         [RelayCommand]
@@ -554,8 +671,8 @@ namespace Vms.Desktop.ViewModels
 
         public void UpdatePlayingStates()
         {
-            var activeDeviceIds = LiveTiles.Where(t => t.ActiveChannel != null).Select(t => t.ActiveChannel!.DeviceId).ToHashSet();
-            var activeChannelIds = LiveTiles.Where(t => t.ActiveChannel != null).Select(t => t.ActiveChannel!.Id).ToHashSet();
+            var activeDeviceIds = LiveTiles.Where(t => t.ActiveChannel != null && t.IsStreaming).Select(t => t.ActiveChannel!.DeviceId).ToHashSet();
+            var activeChannelIds = LiveTiles.Where(t => t.ActiveChannel != null && t.IsStreaming).Select(t => t.ActiveChannel!.Id).ToHashSet();
 
             var dispatcher = global::System.Windows.Application.Current?.Dispatcher;
             dispatcher?.Invoke(() =>
@@ -565,7 +682,7 @@ namespace Vms.Desktop.ViewModels
                     dev.IsLivePlaying = activeDeviceIds.Contains(dev.Id);
                     foreach (var ch in dev.Channels)
                     {
-                        ch.IsLivePlaying = activeChannelIds.Contains(ch.Id) || (activeDeviceIds.Contains(dev.Id) && dev.Type?.ToLower() == "camera");
+                        ch.IsLivePlaying = activeChannelIds.Contains(ch.Id);
                     }
                 }
             });
@@ -582,6 +699,9 @@ namespace Vms.Desktop.ViewModels
         
         [ObservableProperty]
         private bool _isMicActive = false;
+
+        [ObservableProperty]
+        private bool _isLightAlarmActive = false;
         
         [ObservableProperty]
         private bool _isPtzActive = false;
@@ -590,7 +710,13 @@ namespace Vms.Desktop.ViewModels
         private bool _isSelected = false;
 
         [ObservableProperty]
+        private bool _isTileVisible = true;
+
+        [ObservableProperty]
         private ChannelNodeViewModel? _activeChannel;
+
+        [ObservableProperty]
+        private bool _isStreamFailed = false;
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsStreaming))]
@@ -599,7 +725,7 @@ namespace Vms.Desktop.ViewModels
         public bool IsStreaming => !string.IsNullOrEmpty(SessionKey);
 
         [ObservableProperty]
-        private StreamType _currentStreamType = StreamType.Main; // Default to Main (HD) per user request
+        private StreamType _currentStreamType = StreamType.Sub; // Default to Sub (SD) to avoid lag, user can toggle to HD on demand
 
         [ObservableProperty]
         private bool _isIpc = false;
@@ -622,6 +748,17 @@ namespace Vms.Desktop.ViewModels
         [ObservableProperty]
         private int _zoomOffsetY = 0;
 
+        /// <summary>
+        /// Raised when the stream quality changes and the tile should restart
+        /// the stream at the new quality WITHOUT changing ActiveChannel.
+        /// LiveTileControl subscribes to this and calls StartStream directly,
+        /// avoiding the null-toggle ActiveChannel race condition.
+        /// </summary>
+        public event Action? RestartStreamRequested;
+
+        /// <summary>Called by the ViewModel to request a stream restart at the current quality.</summary>
+        public void RequestRestart() => RestartStreamRequested?.Invoke();
+
         public void ResetZoom()
         {
             ZoomOffsetX = 0;
@@ -631,6 +768,7 @@ namespace Vms.Desktop.ViewModels
 
         partial void OnActiveChannelChanged(ChannelNodeViewModel? value)
         {
+            IsStreamFailed = false;
             if (value != null && value.ParentDevice != null)
             {
                 IsIpc = value.ParentDevice.Type?.ToLower().Contains("camera") == true || 

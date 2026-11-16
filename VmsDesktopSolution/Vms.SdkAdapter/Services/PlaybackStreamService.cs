@@ -19,6 +19,7 @@ namespace Vms.SdkAdapter.Services
     public class PlaybackStreamService : Vms.Core.Services.IPlaybackService
     {
         private static readonly Dictionary<long, (GCHandle Channels, GCHandle Hwnds)> _pinnedHandles = new();
+        private static readonly Dictionary<long, int> _handleChannels = new();
         private static readonly object _handleLock = new object();
 
         // Per-device search semaphores — different NVRs can be searched in parallel
@@ -27,9 +28,21 @@ namespace Vms.SdkAdapter.Services
         // ⚠️ CRITICAL: TVT native DLL is NOT thread-safe.
         // ALL SDK calls from ANY method must go through this lock.
         private static readonly object _sdkLock = new object();
+        private readonly IDeviceService _deviceService;
+
+        public PlaybackStreamService(IDeviceService deviceService)
+        {
+            _deviceService = deviceService;
+        }
 
         public List<RecordFile> SearchRecords(DeviceInfo device, int channel, DateTime start, DateTime end)
         {
+            if (device == null) return new List<RecordFile>();
+            if (device.SdkSessionId <= 0)
+            {
+                device.SdkSessionId = -2;
+                _deviceService.Login(device);
+            }
             var sem = _deviceSearchLocks.GetOrAdd(device.SdkSessionId, _ => new System.Threading.SemaphoreSlim(1, 1));
             sem.Wait();
             try { return SearchRecordsInternal(device, channel, start, end).OrderBy(f => f.StartTime).ToList(); }
@@ -153,7 +166,13 @@ namespace Vms.SdkAdapter.Services
 
         public string StartPlayback(DeviceInfo device, int channel, DateTime time, DateTime providedStopTime, IntPtr hwnd, int streamType = 0)
         {
-            if (device == null || device.SdkSessionId <= 0 || hwnd == IntPtr.Zero) return string.Empty;
+            if (device == null || hwnd == IntPtr.Zero) return string.Empty;
+            if (device.SdkSessionId <= 0)
+            {
+                device.SdkSessionId = -2;
+                _deviceService.Login(device);
+            }
+            if (device.SdkSessionId <= 0) return string.Empty;
 
             try
             {
@@ -188,7 +207,11 @@ namespace Vms.SdkAdapter.Services
 
                 if (playHandle > 0)
                 {
-                    lock (_handleLock) { _pinnedHandles[playHandle] = (hChannels, hHwnds); }
+                    lock (_handleLock)
+                    {
+                        _pinnedHandles[playHandle] = (hChannels, hHwnds);
+                        _handleChannels[playHandle] = channel;
+                    }
 
                     // Mute on start — STOPAUDIO (cmd 8) confirmed to work for HWND-based playback.
                     var initBuf = new int[1];
@@ -210,12 +233,19 @@ namespace Vms.SdkAdapter.Services
             if (!long.TryParse(sessionKey, out long handle) || handle <= 0) return;
             try
             {
-                lock (_sdkLock)
+                System.Threading.Tasks.Task.Run(() =>
                 {
-                    var stopBuf = new int[1];
-                    DevSdkHelper.NET_SDK_PlayBackControl(handle, 8, 0, stopBuf); // mute before stop
-                    DevSdkHelper.NET_SDK_StopPlayBack(handle);
-                }
+                    try
+                    {
+                        lock (_sdkLock)
+                        {
+                            var stopBuf = new int[1];
+                            DevSdkHelper.NET_SDK_PlayBackControl(handle, 8, 0, stopBuf); // mute before stop
+                            DevSdkHelper.NET_SDK_StopPlayBack(handle);
+                        }
+                    }
+                    catch { }
+                });
 
                 lock (_handleLock)
                 {
@@ -225,6 +255,7 @@ namespace Vms.SdkAdapter.Services
                         pins.Hwnds.Free();
                         _pinnedHandles.Remove(handle);
                     }
+                    _handleChannels.Remove(handle);
                 }
             }
             catch (Exception ex) { Debug.WriteLine($"[PlaybackStop] {ex.Message}"); }
@@ -276,7 +307,21 @@ namespace Vms.SdkAdapter.Services
         {
             if (long.TryParse(sessionKey, out long handle) && handle > 0)
             {
-                lock (_sdkLock) { return DevSdkHelper.NET_SDK_CapturePicture(handle, filePath); }
+                int channel = 0;
+                lock (_handleLock)
+                {
+                    _handleChannels.TryGetValue(handle, out channel);
+                }
+
+                lock (_sdkLock)
+                {
+                    bool success = DevSdkHelper.NET_SDK_PlayBackCaptureFile(handle, channel, filePath);
+                    if (!success)
+                    {
+                        success = DevSdkHelper.NET_SDK_CapturePicture(handle, filePath);
+                    }
+                    return success;
+                }
             }
             return false;
         }

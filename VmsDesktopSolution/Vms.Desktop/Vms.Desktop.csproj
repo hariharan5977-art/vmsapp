@@ -3,7 +3,9 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows</TargetFramework>
-    <Version>1.1.5</Version>
+    <Version>1.4.6</Version>
+    <AssemblyVersion>1.4.6.0</AssemblyVersion>
+    <FileVersion>1.4.6.0</FileVersion>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
@@ -25,12 +27,7 @@
     <Resource Include="Resources\Fonts\EurostileExtendedBlack.ttf" />
     <Resource Include="Resources\app_icon.png" />
     <Resource Include="Resources\color_on_logo.jpg" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="Resources\surveillance_gallery_background_1776691419912.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    <Resource Include="Resources\surveillance_gallery_background_1776691419912.png" />
   </ItemGroup>
 
   <ItemGroup>

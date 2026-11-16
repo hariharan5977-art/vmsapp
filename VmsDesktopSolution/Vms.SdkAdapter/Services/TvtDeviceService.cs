@@ -147,18 +147,92 @@ namespace Vms.SdkAdapter.Services
             return -1;
         }
 
-        private static readonly object _loginLock = new object();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> _deviceLocks = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
+
+        private static string DecryptPassword(string base64)
+        {
+            if (string.IsNullOrEmpty(base64)) return "";
+            try {
+                var keyHex = "d2849bfe87bb764e8c0e813c164ddb1e8526d41958584df6aeb9cf75d7abb7f2";
+                var key = Convert.FromHexString(keyHex);
+                var fullBuf = Convert.FromBase64String(base64);
+                if (fullBuf.Length < 28) return base64;
+                var iv = fullBuf[..12];
+                var tag = fullBuf[12..28];
+                var cipherText = fullBuf[28..];
+                var plainText = new byte[cipherText.Length];
+                if (key.Length != 16 && key.Length != 24 && key.Length != 32) return base64;
+                using var aes = new System.Security.Cryptography.AesGcm(key, 16);
+                aes.Decrypt(iv, cipherText, tag, plainText);
+                return System.Text.Encoding.UTF8.GetString(plainText);
+            } catch (Exception ex) {
+                Debug.WriteLine($"[Decrypt] FAILED! Ex: {ex.Message}");
+                return base64;
+            }
+        }
+
+        private static string GetLogPath(string fileName)
+        {
+            try
+            {
+                string logDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VmsPro", "Logs");
+                System.IO.Directory.CreateDirectory(logDir);
+                return System.IO.Path.Combine(logDir, fileName);
+            }
+            catch
+            {
+                return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
+            }
+        }
+
+        private bool OnLoginSuccess(DeviceInfo device, int handle, NET_SDK_DEVICEINFO devInfo, string logPath, ushort port)
+        {
+            device.SdkSessionId = handle;
+            lock (_activeDevices)
+            {
+                _activeDevices[handle] = device;
+            }
+            device.ChannelCount = (int)(devInfo.localVideoInputNum + devInfo.netVideoInputNum);
+            if (device.ChannelCount <= 0) device.ChannelCount = (int)devInfo.videoInputNum;
+            if (device.ChannelCount <= 0) device.ChannelCount = 1;
+
+            // AUTO-FETCH SERIAL NUMBER (Cloud ID)
+            if (string.IsNullOrEmpty(device.CloudId) && devInfo.szSN != null)
+            {
+                try
+                {
+                    string sn = System.Text.Encoding.UTF8.GetString(devInfo.szSN).TrimEnd('\0').Trim();
+                    if (!string.IsNullOrWhiteSpace(sn))
+                    {
+                        device.CloudId = sn;
+                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] DISCOVERED CLOUD ID: {sn}\n"); } catch { }
+                    }
+                }
+                catch { }
+            }
+
+            DevSdkHelper.NET_SDK_SetupAlarmChan(handle);
+            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] SUCCESS. Handle: {handle}, Channels: {device.ChannelCount}, Port: {port}\n"); } catch {}
+            
+            // Enforce H.264 sub-streams on successful login
+            EnforceSubStreamH264(handle, device.ChannelCount);
+
+            return true;
+        }
 
         public bool Login(DeviceInfo device)
         {
-            lock (_loginLock)
+            if (device == null) return false;
+            var deviceLock = _deviceLocks.GetOrAdd(device.Id, _ => new object());
+            lock (deviceLock)
             {
                 if (device.SdkSessionId > 0)
                 {
                     // Already logged in by another thread
                     return true;
                 }
-                if (device.SdkSessionId == -1)
+                
+                if (device.SdkSessionId == -100)
                 {
                     // Already failed login previously, don't retry until reloaded
                     return false;
@@ -166,7 +240,7 @@ namespace Vms.SdkAdapter.Services
 
                 if (!_isInitialized) InitSdk();
                 
-                string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
+                string logPath = GetLogPath("vms_login_debug.log");
                 try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] START for {device.Name} at {device.IpAddress}\n"); } catch {}
 
                 bool isNvr = device.Type?.ToLower() == "nvr" || device.Type?.ToLower() == "dvr" ||
@@ -180,237 +254,179 @@ namespace Vms.SdkAdapter.Services
 
                 var devInfo = new NET_SDK_DEVICEINFO();
             
-            List<ushort> portsToTry = new List<ushort> { (ushort)device.Port };
-            if (!isNvr)
-            {
-                // IP cameras — probe several ports since config data may be wrong (User specified: try 9008, fallback to 80)
-                if (!portsToTry.Contains(9008)) portsToTry.Add(9008);
-                if (!portsToTry.Contains(80))   portsToTry.Add(80);
-                if (!portsToTry.Contains(6036)) portsToTry.Add(6036);
-                if (!portsToTry.Contains(9000)) portsToTry.Add(9000);
-                if (!portsToTry.Contains(8000)) portsToTry.Add(8000);
-                if (!portsToTry.Contains(8080)) portsToTry.Add(8080);
-                if (!portsToTry.Contains(7001)) portsToTry.Add(7001);
-            }
-            else
-            {
-                // NVR: only try configured port + 9000 as fallback
-                if (!portsToTry.Contains(6036)) portsToTry.Add(6036);
-                if (!portsToTry.Contains(9000)) portsToTry.Add(9000);
-            }
-
-            foreach (var port in portsToTry)
-            {
-                if (port == 0) continue;
-                
-                // TCP pre-check: skip SDK call entirely if port not responding within 5s
-                // BUT: Always try the primary configured port (port 0 of probe) to be safe.
-                bool isPrimaryPort = (port == (ushort)device.Port);
-                bool tcpReachable = isPrimaryPort; 
-                
-                // If we have a Cloud ID, skip the local IP check and let NAT traversal handle it
-                if (!string.IsNullOrEmpty(device.CloudId))
+                List<ushort> portsToTry = new List<ushort> { (ushort)device.Port };
+                if (!isNvr)
                 {
-                    tcpReachable = true; 
-                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Cloud ID detected. Bypassing TCP reachability check to allow NAT traversal.\n"); } catch {}
-                }
-                else if (!isPrimaryPort)
-                {
-                    try
-                    {
-                        using var tcpClient = new System.Net.Sockets.TcpClient();
-                        var connectTask = tcpClient.ConnectAsync(device.IpAddress, port);
-                        tcpReachable = connectTask.Wait(5000); // 5 second timeout
-                    }
-                    catch (Exception ex) 
-                    { 
-                        tcpReachable = false; 
-                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP:{port} ERROR: {ex.Message}\n"); } catch {}
-                    }
-                }
-                
-                if (!tcpReachable)
-                {
-                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP:{port} NOT reachable — skipping fallback SDK call.\n"); } catch {}
-                    continue;
-                }
-                
-                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying {device.IpAddress}:{port} (Primary={isPrimaryPort})...\n"); } catch {}
-                
-                // Cleanup any stale handle if we're retrying or reloading
-                lock (_activeDevices)
-                {
-                    var staleEntries = _activeDevices.Where(kvp => kvp.Value.Id == device.Id).ToList();
-                    foreach (var entry in staleEntries)
-                    {
-                        DevSdkHelper.NET_SDK_Logout(entry.Key);
-                        _activeDevices.Remove(entry.Key);
-                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Cleaned up stale handle {entry.Key} for {device.Id} before retry.\n"); } catch {}
-                    }
-                }
-
-                if (device.SdkSessionId > 0)
-                {
-                    DevSdkHelper.NET_SDK_Logout(device.SdkSessionId);
-                    device.SdkSessionId = -1;
-                }
-
-                int handle = -1;
-                // isNvr already computed above; Camera = not-NVR having camera type or ipc
-                // Use existing isCamera defined at start of method
-
-
-                // Wrap SDK call in a timed task — NET_SDK_Login can block indefinitely
-                // if the target accepts TCP but doesn't speak the TVT SDK protocol
-                try
-                {
-                    var devInfoLocal = devInfo;
-                    int handleResult = -1;
-                    var sdkTask = System.Threading.Tasks.Task.Run(() =>
-                    {
-                        bool hasValidIp = !string.IsNullOrEmpty(device.IpAddress) && !device.IpAddress.Contains("tvt.com") && !device.IpAddress.Contains("autonat");
-                        
-                        // 1. Try Direct IP/TCP First
-                        if (hasValidIp)
-                        {
-                            bool tcpIsActuallyOpen = false;
-                            try
-                            {
-                                using var tcpClient = new System.Net.Sockets.TcpClient();
-                                var connectTask = tcpClient.ConnectAsync(device.IpAddress, port);
-                                tcpIsActuallyOpen = connectTask.Wait(2000); // 2 second max wait
-                            }
-                            catch { }
-
-                            if (tcpIsActuallyOpen)
-                            {
-                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying Direct IP/TCP to {device.IpAddress}:{port}\n"); } catch {}
-                                handleResult = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
-                            }
-                            else
-                            {
-                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Direct IP {device.IpAddress}:{port} unreachable. Skipping TCP.\n"); } catch {}
-                            }
-                        }
-
-                        // 2. Fallback to P2P/NAT 2.0 if Direct IP failed AND we have a Cloud ID
-                        if (handleResult <= 0 && !string.IsNullOrEmpty(device.CloudId))
-                        {
-                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP skipped/failed. Trying P2P/NAT 2.0 with UID: {device.CloudId}\n"); } catch {}
-                            
-                            string nat2Server = "d2020.autonat.com";
-                            ushort nat2Port = 7968;
-                            lock(_activeDevices) { DevSdkHelper.NET_SDK_SetNat2Addr(nat2Server, nat2Port); }
-                            
-                            handleResult = DevSdkHelper.NET_SDK_LoginEx(nat2Server, nat2Port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_NAT20, device.CloudId);
-                            
-                            if (handleResult <= 0)
-                            {
-                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] NAT 2.0 failed. Trying NAT 1.0 (d2.autonat.com:20002)\n"); } catch {}
-                                string nat1Server = "d2.autonat.com";
-                                ushort nat1Port = 20002;
-                                lock(_activeDevices) { DevSdkHelper.NET_SDK_SetNat2Addr(nat1Server, nat1Port); }
-                                
-                                handleResult = DevSdkHelper.NET_SDK_LoginEx(nat1Server, nat1Port, device.Username, device.Password, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_NAT, device.CloudId);
-                            }
-                        }
-                        
-                        // 3. Fallback to Universal Login if EVERYTHING else fails
-                        if (handleResult <= 0)
-                        {
-                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] LoginEx completely failed - trying Universal...\n"); } catch {}
-                            handleResult = DevSdkHelper.NET_SDK_Login(hasValidIp ? device.IpAddress : "", port, device.Username, device.Password, ref devInfoLocal);
-                        }
-                    });
-                    
-                    bool completed = sdkTask.Wait(90000); // 90 second wait to allow ALL fallbacks to complete. NEVER LEAK THIS TASK.
-                    if (!completed)
-                    {
-                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] SDK HALTED on port {port} (Timeout).\n"); } catch {}
-                        continue;
-                    }
-                    handle = handleResult;
-                    devInfo = devInfoLocal;
-                }
-                catch (Exception ex)
-                {
-                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] SDK EXCEPTION on port {port}: {ex.Message}\n"); } catch {}
-                    continue;
-                }
-
-                if (handle > 0)
-                {
-                    device.SdkSessionId = handle;
-                    lock (_activeDevices)
-                    {
-                        _activeDevices[handle] = device;
-                    }
-                    device.ChannelCount = (int)(devInfo.localVideoInputNum + devInfo.netVideoInputNum);
-                    if (device.ChannelCount <= 0) device.ChannelCount = (int)devInfo.videoInputNum;
-                    if (device.ChannelCount <= 0) device.ChannelCount = 1;
-
-                    // AUTO-FETCH SERIAL NUMBER (Cloud ID)
-                    if (string.IsNullOrEmpty(device.CloudId) && devInfo.szSN != null)
-                    {
-                        try
-                        {
-                            string sn = System.Text.Encoding.UTF8.GetString(devInfo.szSN).TrimEnd('\0').Trim();
-                            if (!string.IsNullOrWhiteSpace(sn))
-                            {
-                                device.CloudId = sn;
-                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] DISCOVERED CLOUD ID: {sn}\n"); } catch { }
-                            }
-                        }
-                        catch { }
-                    }
-
-                    lock(_activeDevices)
-                    {
-                        _activeDevices[handle] = device;
-                    }
-
-                    DevSdkHelper.NET_SDK_SetupAlarmChan(handle);
-                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] SUCCESS on port {port}. Handle: {handle}, Channels: {device.ChannelCount}\n"); } catch {}
-                    
-                    // Enforce H.264 sub-streams on successful login
-                    EnforceSubStreamH264(handle, device.ChannelCount);
-
-                    return true;
+                    // IP cameras — probe several ports since config data may be wrong (User specified: try 9008, fallback to 80)
+                    if (!portsToTry.Contains(9008)) portsToTry.Add(9008);
+                    if (!portsToTry.Contains(80))   portsToTry.Add(80);
+                    if (!portsToTry.Contains(6036)) portsToTry.Add(6036);
+                    if (!portsToTry.Contains(9000)) portsToTry.Add(9000);
+                    if (!portsToTry.Contains(8000)) portsToTry.Add(8000);
+                    if (!portsToTry.Contains(8080)) portsToTry.Add(8080);
+                    if (!portsToTry.Contains(7001)) portsToTry.Add(7001);
                 }
                 else
                 {
-                    uint err = DevSdkHelper.NET_SDK_GetLastError();
-                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] FAILED on port {port}. Error: {err}\n"); } catch {}
+                    // NVR: only try configured port + 9000 as fallback
+                    if (!portsToTry.Contains(6036)) portsToTry.Add(6036);
+                    if (!portsToTry.Contains(9000)) portsToTry.Add(9000);
+                }
+
+                // 1. Try Direct TCP/IP Connections
+                foreach (var port in portsToTry)
+                {
+                    if (port == 0) continue;
                     
-                    // Specific fallback for individual cameras if password error 8 happens
-                    if (isCamera && err == 8)
+                    // TCP pre-check: skip SDK call entirely if port not responding within 500ms
+                    bool tcpReachable = false; 
+                    bool hasValidIp = !string.IsNullOrEmpty(device.IpAddress) && !device.IpAddress.Contains("tvt.com") && !device.IpAddress.Contains("autonat");
+                    
+                    if (hasValidIp)
                     {
-                        // Even if auth fails, the device is REACHABLE (and thus "Online" in network terms)
-                        device.SdkSessionId = -2; // Marker for "Reachable but No SDK Session"
-                        
-                        string[] testPasswords = { "admin", "123456", "12345", "admin123", "" };
-                        foreach(var tp in testPasswords)
+                        try
                         {
-                            if (tp == device.Password) continue;
-                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] IP Auth fallback: trying {tp}...\n"); } catch {}
-                            handle = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, tp, ref devInfo, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
-                            if (handle > 0)
+                            using var tcpClient = new System.Net.Sockets.TcpClient();
+                            var connectTask = tcpClient.ConnectAsync(device.IpAddress, port);
+                            tcpReachable = connectTask.Wait(500); // 500ms timeout to verify LAN reachability
+                        }
+                        catch (Exception ex) 
+                        { 
+                            tcpReachable = false; 
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP:{port} check error: {ex.Message}\n"); } catch {}
+                        }
+                    }
+                    
+                    if (!tcpReachable)
+                    {
+                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] TCP:{port} NOT reachable — skipping direct TCP login.\n"); } catch {}
+                        continue;
+                    }
+                    
+                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying direct TCP to {device.IpAddress}:{port}...\n"); } catch {}
+                    
+                    // Cleanup any stale handle if we're retrying or reloading
+                    lock (_activeDevices)
+                    {
+                        var staleEntries = _activeDevices.Where(kvp => kvp.Value.Id == device.Id).ToList();
+                        foreach (var entry in staleEntries)
+                        {
+                            DevSdkHelper.NET_SDK_Logout(entry.Key);
+                            _activeDevices.Remove(entry.Key);
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Cleaned up stale handle {entry.Key} for {device.Id} before retry.\n"); } catch {}
+                        }
+                    }
+
+                    if (device.SdkSessionId > 0)
+                    {
+                        DevSdkHelper.NET_SDK_Logout(device.SdkSessionId);
+                        device.SdkSessionId = -1;
+                    }
+
+                    int handle = -1;
+                    try
+                    {
+                        var devInfoLocal = devInfo;
+                        int handleResult = -1;
+                        var sdkTask = System.Threading.Tasks.Task.Run(() =>
+                        {
+                            string decryptedPassword = DecryptPassword(device.Password);
+                            handleResult = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, decryptedPassword, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
+                        });
+                        
+                        bool completed = sdkTask.Wait(5000); // 5 second wait max for direct TCP login
+                        if (!completed)
+                        {
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Direct TCP login HUNG on port {port}.\n"); } catch {}
+                            continue;
+                        }
+                        handle = handleResult;
+                        devInfo = devInfoLocal;
+                    }
+                    catch (Exception ex)
+                    {
+                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Direct TCP login EXCEPTION on port {port}: {ex.Message}\n"); } catch {}
+                        continue;
+                    }
+
+                    if (handle > 0)
+                    {
+                        return OnLoginSuccess(device, handle, devInfo, logPath, port);
+                    }
+                    else
+                    {
+                        uint err = DevSdkHelper.NET_SDK_GetLastError();
+                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] FAILED on port {port}. Error: {err}\n"); } catch {}
+                        
+                        // Specific fallback for individual cameras if password error 8 happens
+                        if (isCamera && err == 8)
+                        {
+                            device.SdkSessionId = -2; // Marker for "Reachable but No SDK Session"
+                            string[] testPasswords = { "admin", "123456", "12345", "admin123", "" };
+                            foreach(var tp in testPasswords)
                             {
-                                device.Password = tp; // Fix it locally
-                                device.SdkSessionId = handle;
-                                device.ChannelCount = 1;
-                                lock(_activeDevices) { _activeDevices[handle] = device; }
-                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] IP Auth SUCCESS with '{tp}'\n"); } catch {}
-                                return true;
+                                if (tp == device.Password) continue;
+                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] IP Auth fallback: trying {tp}...\n"); } catch {}
+                                int altHandle = DevSdkHelper.NET_SDK_LoginEx(device.IpAddress, port, device.Username, tp, ref devInfo, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, null!);
+                                if (altHandle > 0)
+                                {
+                                    device.Password = tp; // Fix it locally
+                                    return OnLoginSuccess(device, altHandle, devInfo, logPath, port);
+                                }
                             }
                         }
+                    }
+                }
+
+                // 2. Try P2P Fallback if direct TCP logins failed or were skipped, and device has a CloudId (Serial Number)
+                if (!string.IsNullOrEmpty(device.CloudId))
+                {
+                    string serial = device.CloudId.Trim().ToUpper();
+                    int handle = -1;
+                    
+                    try
+                    {
+                        var devInfoLocal = devInfo;
+                        int handleResult = -1;
+                        var sdkTask = System.Threading.Tasks.Task.Run(() =>
+                        {
+                            string decryptedPassword = DecryptPassword(device.Password);
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] Trying NAT 2.0 P2P login for SN: {serial}...\n"); } catch {}
+                            handleResult = DevSdkHelper.NET_SDK_LoginEx("d2020.autonat.com", 7968, device.Username, decryptedPassword, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_NAT20, serial);
+                            
+                            if (handleResult <= 0)
+                            {
+                                uint err20 = DevSdkHelper.NET_SDK_GetLastError();
+                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] NAT 2.0 failed (Error: {err20}). Trying NAT 1.0 fallback...\n"); } catch {}
+                                handleResult = DevSdkHelper.NET_SDK_LoginEx("d2.autonat.com", 20002, device.Username, decryptedPassword, ref devInfoLocal, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_NAT, serial);
+                            }
+                        });
+                        
+                        bool completed = sdkTask.Wait(15000); // 15 second wait max for P2P connection handshake
+                        if (completed)
+                        {
+                            handle = handleResult;
+                            devInfo = devInfoLocal;
                         }
+                        else
+                        {
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] P2P login HUNG (Timeout).\n"); } catch {}
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [Login] P2P login EXCEPTION: {ex.Message}\n"); } catch {}
+                    }
+
+                    if (handle > 0)
+                    {
+                        return OnLoginSuccess(device, handle, devInfo, logPath, 0);
                     }
                 }
 
                 if (isCamera)
                 {
-                    device.SdkSessionId = -3; // Universal fallback for cameras
+                    device.SdkSessionId = -3; // Universal fallback for cameras (ONVIF/RTSP)
                     try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] [Login] FINAL FALLBACK to RTSP/ONVIF for camera {device.Name}\n"); } catch {}
                     return true; 
                 }
@@ -422,12 +438,20 @@ namespace Vms.SdkAdapter.Services
         {
             if (device.SdkSessionId > 0)
             {
-                lock(_activeDevices)
-                {
-                    _activeDevices.Remove(device.SdkSessionId);
-                }
-                DevSdkHelper.NET_SDK_Logout(device.SdkSessionId);
+                int handle = device.SdkSessionId;
                 device.SdkSessionId = -1;
+                lock (_activeDevices)
+                {
+                    _activeDevices.Remove(handle);
+                }
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try
+                    {
+                        DevSdkHelper.NET_SDK_Logout(handle);
+                    }
+                    catch { }
+                });
             }
         }
 
@@ -664,7 +688,7 @@ namespace Vms.SdkAdapter.Services
         private void EnforceSubStreamH264(int userId, int channelCount)
         {
             if (channelCount <= 0) return;
-            string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
+            string logPath = GetLogPath("vms_login_debug.log");
             try
             {
                 // Try DD_CONFIG_ITEM_ENCODE_NETWORK_EX (0x0407)

@@ -63,39 +63,33 @@ namespace TvtBridge.Services
                     _logger.LogInformation($"[Talk] Starting VoiceComTalk: session={sessionId} userID={(int)session.Handle} channel={channel}");
 
                     //
-                    // Use NET_SDK_StartVoiceComTalk — this variant is designed specifically
-                    // for pushing audio TO the camera's built-in speaker.
-                    // bNeedCBNoEncData = false → callback delivers encoded data so byAudioFlag tells us the codec.
+                    // Use NET_SDK_StartVoiceCom_MR — Media Relay variant designed for transmitting 
+                    // custom PCM audio buffers (microphone / synthesized tone) to camera speakers.
                     //
-                    POINTERHANDLE talkHandle = DevSdkHelper.NET_SDK_StartVoiceComTalk(
+                    POINTERHANDLE talkHandle = DevSdkHelper.NET_SDK_StartVoiceCom_MR(
                         (int)session.Handle,
-                        false,                  // false = callback gives encoded audio (we learn the codec from byAudioFlag)
+                        true,
                         _talkDataCallback,
                         IntPtr.Zero,
-                        channel == 0 ? -1 : channel  // -1 = SDK picks default channel (works for IPC and NVR)
+                        -1
                     );
+
+                    if (talkHandle <= 0 && channel != -1)
+                    {
+                        talkHandle = DevSdkHelper.NET_SDK_StartVoiceCom_MR(
+                            (int)session.Handle,
+                            true,
+                            _talkDataCallback,
+                            IntPtr.Zero,
+                            channel
+                        );
+                    }
 
                     if (talkHandle <= 0)
                     {
                         uint err = DevSdkHelper.NET_SDK_GetLastError();
-                        _logger.LogError($"[Talk] NET_SDK_StartVoiceComTalk failed. SDK error={err}");
-
-                        // Fallback: try the standard VoiceCom
-                        _logger.LogWarning("[Talk] Falling back to NET_SDK_StartVoiceCom...");
-                        talkHandle = DevSdkHelper.NET_SDK_StartVoiceCom(
-                            (int)session.Handle,
-                            false,
-                            _talkDataCallback,
-                            IntPtr.Zero,
-                            channel == 0 ? -1 : channel
-                        );
-
-                        if (talkHandle <= 0)
-                        {
-                            err = DevSdkHelper.NET_SDK_GetLastError();
-                            _logger.LogError($"[Talk] NET_SDK_StartVoiceCom also failed. SDK error={err}");
-                            return (false, $"SDK error: {err}");
-                        }
+                        _logger.LogError($"[Talk] NET_SDK_StartVoiceCom_MR failed. SDK error={err}");
+                        return (false, $"SDK error: {err}");
                     }
 
                     _logger.LogInformation($"[Talk] Talk handle obtained: {talkHandle}");

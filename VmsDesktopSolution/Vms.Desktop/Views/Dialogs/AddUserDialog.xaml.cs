@@ -10,7 +10,7 @@ namespace Vms.Desktop.Views.Dialogs
     public partial class AddUserDialog : Window
     {
         public string Username { get; private set; } = string.Empty;
-        public string Email { get; private set; } = string.Empty;
+        public string Password { get; private set; } = string.Empty;
         public string Role { get; private set; } = "Operator";
 
         public AddUserDialog()
@@ -26,16 +26,14 @@ namespace Vms.Desktop.Views.Dialogs
                 return;
             }
             Username = UsernameBox.Text;
-            Email = EmailBox.Text;
+            Password = PasswordBox.Password;
             Role = (RoleBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content.ToString() ?? "Operator";
             DialogResult = true;
-            Close();
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
-            Close();
         }
     }
 }

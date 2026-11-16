@@ -1,0 +1,12 @@
+Test Case ID,Protocol / Interface,Target Device Model,Firmware Version,Test Objective,Observed Outcome,STQC Assessment Status
+TC-INT-01,TVT SDK Binary (Port 8000),TVT TD-3316B2-A1 16-Channel NVR,v1.4.6+,Full device login, channel enumeration, live view, PTZ, search,PASS,Fully Compatible
+TC-INT-02,TVT SDK Binary (Port 8000),TVT TD-3108B1 8-Channel NVR,v1.4.2+,8-Channel stream acquisition and calendar playback,PASS,Fully Compatible
+TC-INT-03,TVT SDK Binary (Port 6036),TVT TD-2704TE-PL 4-Channel Hybrid DVR,v1.3.9+,Analog HD camera streaming and local recording export,PASS,Fully Compatible
+TC-INT-04,ONVIF Profile S,Hikvision DS-2CD2043G2-I IP Camera,V5.7.1+,WS-Discovery, GetProfiles, RTSP stream URL extraction, PTZ,PASS,Fully Compatible
+TC-INT-05,ONVIF Profile S,Dahua IPC-HFW2431S-S-S2 IP Camera,V2.820+,ONVIF authentication and H.264/H.265 main stream ingestion,PASS,Fully Compatible
+TC-INT-06,RTSP Direct (Port 554),Axis Communications P1448-LE IP Camera,10.12.x,Direct RTSP interleaved stream decoding via FFmpeg pipeline,PASS,Fully Compatible
+TC-INT-07,RTSP Direct (Port 554),Hanwha Techwin XNV-6080R IP Camera,1.41.x,RTSP over TCP stream decoding and motion event metadata,PASS,Fully Compatible
+TC-INT-08,Audio Interop (G.711u),TVT / Hikvision Two-way Audio Intercom,Standard,Audio decode at 8000 Hz, 16-bit mono via NAudio pipeline,PASS,Fully Compatible
+TC-INT-09,Audio Interop (AAC-LC),ONVIF Profile S Camera with AAC Audio,Standard,AAC audio decode at 16000 Hz / 44100 Hz,PASS,Fully Compatible
+TC-INT-10,Direct3D 11 / Display,Intel Iris Xe / NVIDIA RTX / AMD Radeon,WDDM 2.7+,Hardware texture creation and rendering across GPU vendors,PASS,Fully Compatible
+

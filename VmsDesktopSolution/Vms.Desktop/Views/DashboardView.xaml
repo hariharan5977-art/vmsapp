@@ -6,12 +6,42 @@
              mc:Ignorable="d" 
              d:DesignHeight="800" d:DesignWidth="1200"
              Background="{DynamicResource BgDarkBrush}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </UserControl.Resources>
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
+
+        <!-- System Updates Alert Banner (Admin/User Notification Card) -->
+        <Border Grid.Row="1" Background="#1A2D2B2A" BorderBrush="#D97706" BorderThickness="1" 
+                CornerRadius="12" Padding="16,14" Margin="0,0,0,20" Cursor="Hand"
+                Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border.InputBindings>
+                <MouseBinding MouseAction="LeftClick" Command="{Binding NavigateToUpdatesCommand}"/>
+            </Border.InputBindings>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Width="36" Height="36" Background="#20D97706" CornerRadius="18" Margin="0,0,16,0">
+                    <TextBlock Text="✨" FontSize="16" Foreground="#F59E0B" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="System Update Available" Foreground="#F59E0B" FontSize="14" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding UpdateVersion, StringFormat='{}A new update (v{0}) is ready for rollout. Click here to open highlights and confirm update.'}" 
+                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2,0,0"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="Configure Update ➔" Foreground="#F59E0B" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </Grid>
+        </Border>
+
         
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,24">
@@ -28,7 +58,7 @@
         </Grid>
 
         <!-- Stats Grid -->
-        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,24">
+        <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,0,24">
             <!-- Total Devices Card -->
             <Border Margin="0,0,16,0" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="20" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                 <StackPanel>
@@ -87,7 +117,7 @@
         </UniformGrid>
 
         <!-- Second Row: Storage and Recent Events -->
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="2*"/>

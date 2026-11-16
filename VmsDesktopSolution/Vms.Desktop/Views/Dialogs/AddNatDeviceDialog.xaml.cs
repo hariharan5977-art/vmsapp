@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using Vms.Core.Services;
+using Vms.Desktop;
 
 namespace Vms.Desktop.Views.Dialogs
 {
@@ -19,6 +20,40 @@ namespace Vms.Desktop.Views.Dialogs
         public AddNatDeviceDialog()
         {
             InitializeComponent();
+            _ = LoadUsersAsync();
+        }
+
+        private async System.Threading.Tasks.Task LoadUsersAsync()
+        {
+            if (ServiceLocator.ApiService == null)
+            {
+                AssignUserPanel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            try
+            {
+                var users = await ServiceLocator.ApiService.GetUsersAsync();
+                if (users == null || users.Count == 0)
+                {
+                    AssignUserPanel.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
+                var items = new System.Collections.Generic.List<object>
+                    { new { Username = "— Myself (default) —", Id = (string?)null } };
+                foreach (var u in users)
+                    items.Add(new { u.Username, u.Id });
+
+                AssignUserCombo.ItemsSource = items;
+                AssignUserCombo.DisplayMemberPath = "Username";
+                AssignUserCombo.SelectedIndex = 0;
+                AssignUserPanel.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                AssignUserPanel.Visibility = Visibility.Collapsed;
+            }
         }
 
         private async void Add_Click(object sender, RoutedEventArgs e)
@@ -33,18 +68,28 @@ namespace Vms.Desktop.Views.Dialogs
 
             try
             {
+                await ServiceLocator.ApiService.EnsureTokenFreshAsync();
                 using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
                 if (ServiceLocator.ApiService.IsRemoteMode)
                 {
                     http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", ServiceLocator.ApiService.AccessToken);
                 }
+                // Use the admin-selected target user if set, otherwise use self
+                string? resolvedOwnerId = OwnerId ?? ServiceLocator.ApiService.CurrentUserId;
+                if (AssignUserCombo.SelectedItem != null)
+                {
+                    dynamic sel = AssignUserCombo.SelectedItem;
+                    string? selectedId = sel.Id as string;
+                    if (selectedId != null) resolvedOwnerId = selectedId;
+                }
+
                 var request = new
                 {
                     SerialNumber = SerialNumber,
                     Username = Username,
                     Password = Password,
                     VerificationCode = VerificationCode,
-                    OwnerId = OwnerId
+                    OwnerId = resolvedOwnerId
                 };
 
                 var json = JsonSerializer.Serialize(request);
@@ -56,7 +101,6 @@ namespace Vms.Desktop.Views.Dialogs
                 if (response.IsSuccessStatusCode)
                 {
                     DialogResult = true;
-                    Close();
                 }
                 else
                 {
@@ -91,7 +135,6 @@ namespace Vms.Desktop.Views.Dialogs
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
-            Close();
         }
     }
 }

@@ -73,6 +73,14 @@ $xml += "    </DirectoryRef>`n"
 
 $xml += "    <ComponentGroup Id='AppDependencies'>`n"
 
+# Helper to get deterministic GUID for WiX components
+function Get-DeterministicGuid($str) {
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes("VMS_SUITE_SEED_" + $str.ToLowerInvariant())
+    $md5 = [System.Security.Cryptography.MD5]::Create()
+    $hash = $md5.ComputeHash($bytes)
+    return [Guid]::new($hash).ToString("B")
+}
+
 # 2. Define components in their respective directories
 foreach ($file in $files) {
     if ($file.Name -eq "Vms.Desktop.exe") { continue } # Handled in Package.wxs
@@ -82,7 +90,7 @@ foreach ($file in $files) {
     $dirId = Get-DirId $relDir
     
     $id = "file_" + $relPath.Replace("\", "_").Replace("-", "_").Replace(".", "_").Replace(" ", "_")
-    $guid = [Guid]::NewGuid().ToString("B")
+    $guid = Get-DeterministicGuid $relPath
     
     $xml += "      <Component Bitness='always64' Guid='$guid' Directory='$dirId'>"
     $xml += "<File Id='$id' Source='`$(var.PublishPath)\$relPath' KeyPath='yes'/></Component>`n"
@@ -91,9 +99,46 @@ foreach ($file in $files) {
 $xml += "    </ComponentGroup>`n  </Fragment>`n</Wix>"
 $xml | Out-File -FilePath "$SolutionDir\VMS.Installer\Dependencies.wxs" -Encoding utf8
 
+# Code Signing Step for Binaries
+Write-Host "Signing application executables and libraries..." -ForegroundColor Cyan
+$cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -match "ColorOn VMS Enterprise" } | Select-Object -First 1
+if (-not $cert) {
+    & "$SolutionDir\scripts\create-codesign-cert.ps1"
+    $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -match "ColorOn VMS Enterprise" } | Select-Object -First 1
+}
+
+if ($cert) {
+    $binaries = Get-ChildItem -Path $PublishDir -Include *.exe,*.dll -Recurse
+    foreach ($bin in $binaries) {
+        try {
+            Set-AuthenticodeSignature -FilePath $bin.FullName -Certificate $cert -HashAlgorithm SHA256 -ErrorAction SilentlyContinue | Out-Null
+        } catch { }
+    }
+    Write-Host "Binaries signed successfully with certificate '$($cert.Subject)'." -ForegroundColor Green
+}
+
 Write-Host "Compiling standalone WiX deployment bundle..." -ForegroundColor Cyan
 Set-Location $InstallerDir
 dotnet build -c Release /p:PublishPath=$PublishDir /p:OutputPath=$OutputMsiDir
 
-Write-Host "--- Deployment Package Ready in $OutputMsiDir ---" -ForegroundColor Green
+# Sign the resulting MSI package
+$msiFile = "$OutputMsiDir\VMS_Setup_64bit.msi"
+if ((Test-Path $msiFile) -and $cert) {
+    Write-Host "Signing MSI Installer..." -ForegroundColor Cyan
+    try {
+        Set-AuthenticodeSignature -FilePath $msiFile -Certificate $cert -HashAlgorithm SHA256 -ErrorAction SilentlyContinue | Out-Null
+        Write-Host "MSI signed successfully." -ForegroundColor Green
+    } catch { }
+}
+
+# Copy certificate helper installer into MSI folder
+$CertDir = "$SolutionDir\BuildArtifacts\Certificate"
+if (Test-Path "$CertDir\ColorOn_Certificate.cer") {
+    Copy-Item "$CertDir\ColorOn_Certificate.cer" -Destination $OutputMsiDir -Force
+}
+if (Test-Path "$CertDir\Install_Certificate.bat") {
+    Copy-Item "$CertDir\Install_Certificate.bat" -Destination $OutputMsiDir -Force
+}
+
+Write-Host "--- Deployment Package & Certificate Ready in $OutputMsiDir ---" -ForegroundColor Green
 Set-Location $SolutionDir

@@ -67,11 +67,12 @@ namespace TvtBridge.Services
                 var allDevices = new List<SavedDevice>();
                 Console.WriteLine($"[Mongo] Fetching for {targetId}...");
 
-                // 1. User document check (Cameras and NVRs are now primarily here)
+                // 1. User document check
                 var userDocs = new List<BsonDocument>();
                 var userCollection = _devices.Database.GetCollection<BsonDocument>("users");
+                var assignedDeviceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                // Check if the target user has an Admin role
+                // Check if the target user has an Admin role or assigned devices
                 bool isUserAdmin = false;
                 if (targetId == AdminUserId || targetId == "all")
                 {
@@ -81,60 +82,82 @@ namespace TvtBridge.Services
                 {
                     try
                     {
-                        var ids = new List<BsonValue> { targetId };
+                        var targetUserFilter = Builders<BsonDocument>.Filter.Or(
+                            Builders<BsonDocument>.Filter.Eq("username", targetId),
+                            Builders<BsonDocument>.Filter.Eq("_id", targetId)
+                        );
                         if (targetId.Length == 24 && System.Text.RegularExpressions.Regex.IsMatch(targetId, "^[0-9a-fA-F]+$"))
                         {
-                            try { ids.Add(ObjectId.Parse(targetId)); } catch { }
+                            try { targetUserFilter = Builders<BsonDocument>.Filter.Or(targetUserFilter, Builders<BsonDocument>.Filter.Eq("_id", ObjectId.Parse(targetId))); } catch { }
                         }
-                        var idFilter = Builders<BsonDocument>.Filter.In("_id", ids);
-                        var userDoc = userCollection.Find(idFilter).FirstOrDefault();
-                        if (userDoc != null && userDoc.Contains("role"))
+                        var targetUserDoc = userCollection.Find(targetUserFilter).FirstOrDefault();
+                        if (targetUserDoc != null)
                         {
-                            string role = userDoc["role"]?.ToString() ?? "";
-                            if (role.Equals("admin", StringComparison.OrdinalIgnoreCase))
+                            if (targetUserDoc.Contains("role"))
                             {
-                                isUserAdmin = true;
-                                _logger.LogInformation($"[Mongo] User {targetId} has Admin role. Elevating to global fetch.");
+                                string role = targetUserDoc["role"]?.ToString() ?? "";
+                                if (role.Equals("admin", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    isUserAdmin = true;
+                                    _logger.LogInformation($"[Mongo] User {targetId} has Admin role. Elevating to global fetch.");
+                                }
+                            }
+                            if (targetUserDoc.Contains("assignedDeviceIds") && targetUserDoc["assignedDeviceIds"].IsBsonArray)
+                            {
+                                foreach (var item in targetUserDoc["assignedDeviceIds"].AsBsonArray)
+                                {
+                                    var idStr = item.AsString ?? item.ToString();
+                                    if (!string.IsNullOrEmpty(idStr)) assignedDeviceIds.Add(idStr);
+                                }
+                            }
+                        }
+
+                        // Check all local_users.json fallback paths
+                        string[] localPaths = new[]
+                        {
+                            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TvtBridge", "local_users.json"),
+                            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ColorOnVms", "local_users.json"),
+                            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VmsEnterprise", "local_users.json"),
+                            System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "local_users.json")
+                        };
+                        foreach (var localUsersPath in localPaths)
+                        {
+                            if (System.IO.File.Exists(localUsersPath))
+                            {
+                                try
+                                {
+                                    var json = System.IO.File.ReadAllText(localUsersPath);
+                                    var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                                    var users = System.Text.Json.JsonSerializer.Deserialize<List<SavedUser>>(json, opts);
+                                    var localUser = users?.FirstOrDefault(u => u.Id == targetId || u.Username.Equals(targetId, StringComparison.OrdinalIgnoreCase));
+                                    if (localUser != null)
+                                    {
+                                        if (localUser.Role.Equals("admin", StringComparison.OrdinalIgnoreCase)) isUserAdmin = true;
+                                        if (localUser.AssignedDeviceIds != null)
+                                        {
+                                            foreach (var devId in localUser.AssignedDeviceIds)
+                                            {
+                                                if (!string.IsNullOrEmpty(devId)) assignedDeviceIds.Add(devId);
+                                            }
+                                        }
+                                        if (assignedDeviceIds.Count > 0) break;
+                                    }
+                                }
+                                catch { }
                             }
                         }
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogWarning($"[Mongo] Failed to verify role for user {targetId}: {ex.Message}");
+                        _logger.LogWarning($"[Mongo] Failed to verify role/assigned devices for user {targetId}: {ex.Message}");
                     }
                 }
 
                 try
                 {
-                    var totalCount = userCollection.CountDocuments(new BsonDocument()); // Synchronous version
-                    _logger.LogInformation($"[Mongo] User collection has {totalCount} total documents.");
-
-                    if (isUserAdmin || targetId == "all" || targetId == AdminUserId || string.IsNullOrEmpty(targetId))
-                    {
-                        // GLOBAL ADMIN ACCESS: Force-fetch everything to ensure hardware connection by default
-                        _logger.LogInformation($"[Mongo] Performing Global Administrative Fetch (Primary Handshake)...");
-                        userDocs = userCollection.Find(_ => true).ToList();
-                    }
-                    else 
-                    {
-                        // AGGRESSIVE ID MATCHING strictly for the specific user alone
-                        var ids = new List<BsonValue> { targetId };
-                        if (targetId.Length == 24 && System.Text.RegularExpressions.Regex.IsMatch(targetId, "^[0-9a-fA-F]+$"))
-                        {
-                            try { ids.Add(ObjectId.Parse(targetId)); } catch { }
-                        }
-                        
-                        var idFilter = Builders<BsonDocument>.Filter.In("_id", ids);
-                        var fallbackUser = targetId == AdminUserId ? "admin" : $"user_{targetId}";
-                        var fullFilter = Builders<BsonDocument>.Filter.Or(idFilter, Builders<BsonDocument>.Filter.Eq("username", fallbackUser));
-                        if (targetId == AdminUserId)
-                        {
-                            fullFilter = Builders<BsonDocument>.Filter.Or(fullFilter, Builders<BsonDocument>.Filter.Eq("username", "admin"));
-                        }
-                        userDocs = userCollection.Find(fullFilter).ToList();
-                    }
-
-                    _logger.LogInformation($"[Mongo] DB Response: Successfully retrieved {userDocs.Count} records from 'users' collection.");
+                    // Always load all user documents containing hardware definitions
+                    userDocs = userCollection.Find(_ => true).ToList();
+                    _logger.LogInformation($"[Mongo] DB Response: Retrieved {userDocs.Count} user hardware containers.");
                 }
                 catch (Exception ex) 
                 { 
@@ -180,6 +203,16 @@ namespace TvtBridge.Services
                 }
                 catch (Exception ex) { Console.WriteLine($"[Mongo] User/Array Fetch Error: {ex.Message}"); }
 
+                if (!isUserAdmin && assignedDeviceIds.Count > 0)
+                {
+                    allDevices = allDevices.Where(d => 
+                        assignedDeviceIds.Contains(d.Id) || 
+                        (!string.IsNullOrEmpty(d.CloudId) && assignedDeviceIds.Contains(d.CloudId)) || 
+                        (!string.IsNullOrEmpty(d.IpAddress) && assignedDeviceIds.Contains(d.IpAddress))
+                    ).ToList();
+                    _logger.LogInformation($"[Mongo] Filtered to {allDevices.Count} explicitly assigned devices for user {targetId}.");
+                }
+
                 // Post-process: Deduplicate by ID, IP, and CloudId (P2P devices with same placeholder IP must stay separate)
                 var result = new List<SavedDevice>();
                 var seenIds = new HashSet<string>();
@@ -214,6 +247,25 @@ namespace TvtBridge.Services
                 }
                 _logger.LogInformation($"[Mongo] Aggregate complete. Deduplicated from {allDevices.Count} to {result.Count}.");
 
+                if (!isUserAdmin && targetId != "all" && targetId != AdminUserId && !string.IsNullOrEmpty(targetId))
+                {
+                    if (assignedDeviceIds.Count > 0)
+                    {
+                        result = result.Where(d => 
+                            assignedDeviceIds.Contains(d.Id) || 
+                            assignedDeviceIds.Contains(d.Name) || 
+                            (!string.IsNullOrEmpty(d.IpAddress) && assignedDeviceIds.Contains(d.IpAddress)) ||
+                            (!string.IsNullOrEmpty(d.CloudId) && assignedDeviceIds.Contains(d.CloudId))
+                        ).ToList();
+                        _logger.LogInformation($"[Mongo] Scoped to {result.Count} devices matching assignedDeviceIds for {targetId}.");
+                    }
+                    else
+                    {
+                        result.Clear();
+                        _logger.LogInformation($"[Mongo] User {targetId} has 0 assigned devices. Returning empty list.");
+                    }
+                }
+
                 // NOTE: No global fallback — if a non-admin user has no devices registered,
                 // return an empty list. Do NOT fall back to GetAll("all") as that would
                 // expose all other users' devices to this user.
@@ -222,15 +274,12 @@ namespace TvtBridge.Services
                     _logger.LogInformation($"[Mongo] No devices found for ownerId={targetId}. Returning empty list (no cross-user fallback).");
                 }
 
-                // Strip default channel lists from runtime objects so the UI does not render dummy channels
+                // Do not strip valid channel lists so all configured cameras are preserved for the UI
                 foreach (var dev in result)
                 {
                     if (dev.ChannelsList != null && dev.ChannelsList.Count > 0)
                     {
-                        if (dev.ChannelsList.All(c => string.IsNullOrEmpty(c.Name) || 
-                            c.Name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) || 
-                            c.Name.StartsWith("CH", StringComparison.OrdinalIgnoreCase) || 
-                            c.Name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase)))
+                        if (dev.ChannelsList.All(c => string.IsNullOrWhiteSpace(c.Name)))
                         {
                             dev.ChannelsList = new List<TvtBridge.Models.ChannelInfo>();
                         }
@@ -1027,6 +1076,51 @@ namespace TvtBridge.Services
                             userDoc["cameras"] = actualCams;
                             userDoc["nvrDvr"] = nvrTargetArray;
                             _logger.LogInformation($"[Migration] Automatically moved misplaced NVR devices from 'cameras' to 'nvrDvr' array for user {userId}");
+                        }
+                    }
+
+                    // Automatic Array Misplacement Cleanup 2: Move any cameras stored in 'nvrDvr' array back to 'cameras' array
+                    if (userDoc.Contains("nvrDvr") && userDoc["nvrDvr"].IsBsonArray)
+                    {
+                        var nvrsArray = userDoc["nvrDvr"].AsBsonArray;
+                        var actualNvrs = new BsonArray();
+                        var cameraTargetArray = userDoc.Contains("cameras") && userDoc["cameras"].IsBsonArray 
+                            ? userDoc["cameras"].AsBsonArray 
+                            : new BsonArray();
+
+                        bool movedAnyBack = false;
+                        foreach (var item in nvrsArray)
+                        {
+                            if (item.IsBsonDocument)
+                            {
+                                var doc = item.AsBsonDocument;
+                                var t = doc.GetValue("deviceType", doc.GetValue("type", "")).ToString()?.ToLower();
+                                var name = doc.GetValue("name", "").ToString()?.ToLower();
+                                int cCount = 0;
+                                if (doc.Contains("channelCount")) cCount = doc["channelCount"].ToInt32();
+                                else if (doc.Contains("channels")) cCount = doc["channels"].ToInt32();
+
+                                if (name == "ptz" || cCount == 1 || t == "camera" || t == "ipc")
+                                {
+                                    doc["deviceType"] = "camera";
+                                    doc["type"] = "camera";
+                                    doc["channelCount"] = 1;
+                                    if (doc.Contains("channels")) doc["channels"] = 1;
+                                    
+                                    cameraTargetArray.Add(doc);
+                                    movedAnyBack = true;
+                                    modified = true;
+                                    continue;
+                                }
+                            }
+                            actualNvrs.Add(item);
+                        }
+
+                        if (movedAnyBack)
+                        {
+                            userDoc["nvrDvr"] = actualNvrs;
+                            userDoc["cameras"] = cameraTargetArray;
+                            _logger.LogInformation($"[Migration] Automatically moved misplaced camera devices from 'nvrDvr' to 'cameras' array for user {userId}");
                         }
                     }
 

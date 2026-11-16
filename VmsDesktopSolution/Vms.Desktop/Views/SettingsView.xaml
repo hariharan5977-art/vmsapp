@@ -5,9 +5,15 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:Vms.Desktop.Views"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             xmlns:conv="clr-namespace:Vms.Desktop.Converters"
              mc:Ignorable="d" 
-             d:DesignHeight="700" d:DesignWidth="1100"
+             d:DesignHeight="750" d:DesignWidth="1150"
              Background="Transparent">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <conv:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter"/>
+    </UserControl.Resources>
 
     <Grid Margin="24">
         <Grid.RowDefinitions>
@@ -17,99 +23,88 @@
         </Grid.RowDefinitions>
 
         <!-- Page Header -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,20">
-            <TextBlock Text="System Settings" Style="{StaticResource TitleText}" FontSize="24" FontWeight="Bold"/>
-            <TextBlock Text="Configure defaults for NVR systems and local desktop application settings" 
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="System Settings &amp; Diagnostics" Style="{StaticResource TitleText}" FontSize="24" FontWeight="Bold"/>
+            <TextBlock Text="Manage alarm notifications, NVR live network health status, and device connection configurations." 
                        Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0"/>
         </StackPanel>
 
         <!-- Settings Content - TabControl -->
-        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
-            <!-- NVR Settings Tab -->
-            <TabItem Header="NVR Configurations">
+        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex}" Background="Transparent" BorderThickness="0">
+
+            <!-- ── TAB 1: NOTIFICATION SETTINGS ────────────────────────────────────── -->
+            <TabItem Header="🔔 Notification Settings">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        
-                        <StackPanel Grid.Column="0" Margin="0,0,20,0">
-                            <!-- Card 1: Network & Connection Defaults -->
-                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,20">
+
+                        <!-- Left Column: Audio & Alert Triggers -->
+                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,16">
                                 <StackPanel>
-                                    <TextBlock Text="Network &amp; Connection Defaults" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
-                                    
-                                    <TextBlock Text="Default Connection Port" Style="{StaticResource StandardLabel}"/>
-                                    <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,18" Tag="6036"
-                                             Text="{Binding DefaultNvrPort, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="Audio Chimes &amp; Trigger Rules" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14"/>
 
-                                    <TextBlock Text="Auto-Synchronization Interval (Seconds)" Style="{StaticResource StandardLabel}"/>
-                                    <Grid Margin="0,0,0,18">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Slider Grid.Column="0" Minimum="10" Maximum="300" TickFrequency="10" IsSnapToTickEnabled="True"
-                                                VerticalAlignment="Center"
-                                                Value="{Binding NvrSyncIntervalSeconds}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding NvrSyncIntervalSeconds, StringFormat='{}{0}s'}" 
-                                                   Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" Width="40"/>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
+                                    <CheckBox Content="Enable master audio alerts for alarms" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,10"
+                                              IsChecked="{Binding EnableAudioNotifications}"/>
+                                    <TextBlock Text="Plays a notification sound whenever a camera event or hardware alert triggers." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="22,0,0,14" TextWrapping="Wrap"/>
 
-                            <!-- Card 2: Synchronization Preferences -->
-                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
-                                <StackPanel>
-                                    <TextBlock Text="Synchronization Preferences" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                    <CheckBox Content="Sound chime on Motion Detection events" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,8"
+                                              IsChecked="{Binding PlaySoundOnMotion}"/>
 
-                                    <CheckBox Content="Synchronize NVR channel names at startup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
-                                              IsChecked="{Binding AutoSyncOnStartup}"/>
-                                    
-                                    <TextBlock Text="Automatically queries name lists from registered NVRs on initialization." 
-                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,16" TextWrapping="Wrap"/>
+                                    <CheckBox Content="Sound chime on Sensor &amp; I/O Alarm inputs" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,8"
+                                              IsChecked="{Binding PlaySoundOnSensor}"/>
+
+                                    <CheckBox Content="Sound chime on Video Loss &amp; Camera Disconnection" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,14"
+                                              IsChecked="{Binding PlaySoundOnVideoLoss}"/>
+
+                                    <Separator Background="{DynamicResource BorderBrush}" Margin="0,4,0,14"/>
+
+                                    <!-- Test Action -->
+                                    <Button Content="🔔 Test Audio Chime" Command="{Binding TestAudioChimeCommand}"
+                                            Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                            Height="34" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Left" Padding="14,0"
+                                            BorderBrush="{DynamicResource BorderBrush}" Cursor="Hand"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
 
-                        <StackPanel Grid.Column="1" Margin="20,0,0,0">
-                            <!-- Card 3: Initialization & Warmup -->
-                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+                        <!-- Right Column: Visual Toasts & Retention -->
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,16">
                                 <StackPanel>
-                                    <TextBlock Text="Initialization &amp; Warmup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                    <TextBlock Text="On-Screen Visual Pop-up Toasts" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14"/>
 
-                                    <CheckBox Content="Perform background connection warmup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
-                                              IsChecked="{Binding BackgroundWarmupDevices}"/>
-                                    
-                                    <TextBlock Text="Initiates login handshakes immediately upon application startup. Makes playbacks and live feeds load much faster." 
-                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,16" TextWrapping="Wrap"/>
+                                    <CheckBox Content="Show real-time toast alert popups" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,10"
+                                              IsChecked="{Binding EnablePopupToasts}"/>
+                                    <TextBlock Text="Displays floating toast alerts at top-right corner with instant camera playback shortcuts." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="22,0,0,16" TextWrapping="Wrap"/>
 
-                                    <TextBlock Text="Max Concurrent Warmup Tasks" Style="{StaticResource StandardLabel}"/>
-                                    <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding MaxConcurrentWarmups}" Margin="0,0,0,18">
-                                        <ComboBoxItem Content="2 Connection Tasks">
-                                            <ComboBoxItem.Tag>
-                                                <sys:Int32>2</sys:Int32>
-                                            </ComboBoxItem.Tag>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem Content="4 Connection Tasks">
-                                            <ComboBoxItem.Tag>
-                                                <sys:Int32>4</sys:Int32>
-                                            </ComboBoxItem.Tag>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem Content="8 Connection Tasks">
-                                            <ComboBoxItem.Tag>
-                                                <sys:Int32>8</sys:Int32>
-                                            </ComboBoxItem.Tag>
-                                        </ComboBoxItem>
-                                        <ComboBoxItem Content="16 Connection Tasks">
-                                            <ComboBoxItem.Tag>
-                                                <sys:Int32>16</sys:Int32>
-                                            </ComboBoxItem.Tag>
-                                        </ComboBoxItem>
-                                    </ComboBox>
-                                    <TextBlock Text="Limiting concurrent warmups prevents high network load during login on low-bandwidth setups." 
-                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Toast Display Duration (Seconds)" Style="{StaticResource StandardLabel}"/>
+                                    <Grid Margin="0,0,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Slider Grid.Column="0" Minimum="3" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center" Value="{Binding ToastDurationSeconds}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding ToastDurationSeconds, StringFormat='{}{0}s'}" 
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" Width="36"/>
+                                    </Grid>
+
+                                    <TextBlock Text="Maximum Notification Retention in History" Style="{StaticResource StandardLabel}"/>
+                                    <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,18" Tag="10"
+                                             Text="{Binding MaxNotificationCount, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                    <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,14"/>
+
+                                    <Button Content="💬 Test Toast Notification" Command="{Binding TestToastNotificationCommand}"
+                                            Background="{DynamicResource PrimaryBlueBrush}" Foreground="White"
+                                            Height="34" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Left" Padding="14,0"
+                                            BorderBrush="{DynamicResource PrimaryBlueBrush}" Cursor="Hand"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -117,21 +112,276 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- Application Settings Tab -->
-            <TabItem Header="Application Settings">
+            <!-- ── TAB 2: NVR NETWORK STATUS & HEALTH ─────────────────────────────── -->
+            <TabItem Header="🌐 NVR Network Status">
+                <Grid Margin="0,16,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Top Action / Summary Bar -->
+                    <Border Grid.Row="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="Live NVR Network Status &amp; Diagnostics" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding NetworkSummaryText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <Button Grid.Column="1" Content="🔄 Refresh All Status &amp; Ping" Command="{Binding RefreshAllNvrStatusCommand}"
+                                    Background="{DynamicResource PrimaryBlueBrush}" Foreground="White" Height="34" FontSize="12" FontWeight="SemiBold"
+                                    Padding="16,0" BorderBrush="{DynamicResource PrimaryBlueBrush}" Cursor="Hand"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- NVR Status List Cards -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding NvrList}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="220"/>
+                                                <ColumnDefinition Width="180"/>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="140"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Status Dot Indicator -->
+                                            <Ellipse Grid.Column="0" Width="12" Height="12" Fill="{Binding StatusColor}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+
+                                            <!-- NVR Name & Type -->
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding Type, StringFormat='{}Type: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                            </StackPanel>
+
+                                            <!-- IP Address & Port -->
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding IpAddress, StringFormat='{}IP: {0}'}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13"/>
+                                                <TextBlock Text="{Binding Port, StringFormat='{}Port: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                            </StackPanel>
+
+                                            <!-- Connection Mode -->
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ProtocolMode}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding ChannelsCount, StringFormat='{}{0} Channels'}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                            </StackPanel>
+
+                                            <!-- Live Latency / Status Badge -->
+                                            <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding StatusBadge}" Foreground="{Binding StatusColor}" FontSize="13" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding PingLatency}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                            </StackPanel>
+
+                                            <!-- Storage Info -->
+                                            <TextBlock Grid.Column="5" Text="{Binding StorageInfo}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+
+                                            <!-- Actions -->
+                                            <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Content="⚡ Ping" Command="{Binding DataContext.PingDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                        Height="30" FontSize="11" FontWeight="SemiBold" Padding="10,0" Margin="0,0,6,0" Cursor="Hand"/>
+
+                                                <Button Content="🌐 Web UI" Command="{Binding DataContext.OpenNvrWebInterfaceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                        Height="30" FontSize="11" FontWeight="SemiBold" Padding="10,0" Cursor="Hand"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ── TAB 3: NVR NETWORK CONFIGURATION ───────────────────────────────── -->
+            <TabItem Header="⚙️ NVR Settings &amp; Configuration">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="320"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left Side: Choose NVR -->
+                        <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,16,0">
+                            <StackPanel>
+                                <TextBlock Text="Select NVR Device" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+                                <ListBox ItemsSource="{Binding NvrList}" SelectedItem="{Binding SelectedNvr}" Background="Transparent" BorderThickness="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="10,8" Margin="0,2" CornerRadius="6" Background="Transparent">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Ellipse Grid.Column="0" Width="8" Height="8" Fill="{Binding StatusColor}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding IpAddress}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Right Side: Edit NVR Network Settings Form -->
+                        <Border Grid.Column="1" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+                            <StackPanel>
+                                <TextBlock Text="NVR Network &amp; Connection Parameters" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- NVR Name -->
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="NVR / Device Name" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrName, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+
+                                    <!-- IP Address -->
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock Text="IP Address / Hostname" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrIp, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- SDK Port -->
+                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                        <TextBlock Text="SDK Port" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrPort, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+
+                                    <!-- HTTP Port -->
+                                    <StackPanel Grid.Column="1" Margin="4,0,4,0">
+                                        <TextBlock Text="HTTP Web Port" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrHttpPort, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+
+                                    <!-- RTSP Port -->
+                                    <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                        <TextBlock Text="RTSP Port" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrRtspPort, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Username -->
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="Username" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrUsername, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+
+                                    <!-- Password -->
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock Text="Password" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrPassword, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Serial / Cloud ID -->
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="Serial Number / Cloud NAT ID" Style="{StaticResource StandardLabel}"/>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding EditNvrCloudId, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+
+                                    <!-- Connection Protocol -->
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock Text="Connection Protocol" Style="{StaticResource StandardLabel}"/>
+                                        <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding EditNvrProtocol}">
+                                            <ComboBoxItem Content="Auto-Detect (Recommended)" Tag="Auto-Detect"/>
+                                            <ComboBoxItem Content="LAN Direct (TCP)" Tag="LAN Direct"/>
+                                            <ComboBoxItem Content="P2P NAT 2.0 (Autonat)" Tag="P2P NAT 2.0"/>
+                                            <ComboBoxItem Content="ONVIF Protocol" Tag="ONVIF"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,16"/>
+
+                                <!-- Auto Reconnect -->
+                                <CheckBox Content="Automatically reconnect NVR upon packet loss / network failure" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,10"
+                                          IsChecked="{Binding EditAutoReconnect}"/>
+
+                                <TextBlock Text="Reconnect Retry Interval (Seconds)" Style="{StaticResource StandardLabel}"/>
+                                <Grid Margin="0,0,0,20">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Slider Grid.Column="0" Minimum="5" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True"
+                                            VerticalAlignment="Center" Value="{Binding EditReconnectInterval}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding EditReconnectInterval, StringFormat='{}{0}s'}" 
+                                               Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" Width="36"/>
+                                </Grid>
+
+                                <!-- Action Buttons -->
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="💾 Save NVR Network Settings" Command="{Binding SaveNvrSettingsCommand}"
+                                            Background="{DynamicResource PrimaryBlueBrush}" Foreground="White" Height="36" FontSize="12" FontWeight="SemiBold"
+                                            Padding="18,0" Margin="0,0,10,0" BorderBrush="{DynamicResource PrimaryBlueBrush}" Cursor="Hand"/>
+
+                                    <Button Content="🌐 Open Web Interface" Command="{Binding OpenNvrWebInterfaceCommand}"
+                                            Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Height="36" FontSize="12" FontWeight="SemiBold"
+                                            Padding="18,0" BorderBrush="{DynamicResource BorderBrush}" Cursor="Hand"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ── TAB 4: GENERAL APPLICATION PREFERENCES ─────────────────────────── -->
+            <TabItem Header="🛠️ Application Settings">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        
-                        <StackPanel Grid.Column="0" Margin="0,0,20,0">
-                            <!-- Card 1: Visual Appearance -->
-                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,20">
+
+                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                            <!-- Visual Theme -->
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,16">
                                 <StackPanel>
-                                    <TextBlock Text="Visual Appearance" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
-                                    
+                                    <TextBlock Text="Visual Appearance" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14"/>
+
                                     <TextBlock Text="Interface Color Theme" Style="{StaticResource StandardLabel}"/>
                                     <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding Theme}" Margin="0,0,0,18">
                                         <ComboBoxItem Content="Dark Theme (Default)" Tag="Dark"/>
@@ -139,28 +389,28 @@
                                         <ComboBoxItem Content="System Default" Tag="System"/>
                                     </ComboBox>
 
-                                    <CheckBox Content="Auto-start first camera feed on login" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
+                                    <CheckBox Content="Auto-start first camera feed on login" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,8"
                                               IsChecked="{Binding AutoStartFirstDevice}"/>
                                     <TextBlock Text="Automatically plays the first online video feed in Live View upon loading the main interface." 
-                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,12" TextWrapping="Wrap"/>
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="22,0,0,12" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
 
-                        <StackPanel Grid.Column="1" Margin="20,0,0,0">
-                            <!-- Card 2: Notifications & Audits -->
-                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                            <!-- Diagnostic & Logging -->
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,16">
                                 <StackPanel>
-                                    <TextBlock Text="Notifications &amp; Audits" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                    <TextBlock Text="Diagnostics &amp; System Defaults" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14"/>
 
-                                    <CheckBox Content="Enable audio alerts for alarms" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,12"
-                                              IsChecked="{Binding EnableAudioNotifications}"/>
-                                    <TextBlock Text="Plays a subtle notification chime whenever a new camera motion or sensor alarm is received." 
-                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,0,0,18" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Default Connection Port" Style="{StaticResource StandardLabel}"/>
+                                    <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,16" Tag="6036"
+                                             Text="{Binding DefaultNvrPort, UpdateSourceTrigger=PropertyChanged}"/>
 
-                                    <TextBlock Text="Max Notifications In Toast List" Style="{StaticResource StandardLabel}"/>
-                                    <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,18" Tag="10"
-                                             Text="{Binding MaxNotificationCount, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <CheckBox Content="Perform background connection warmup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" Margin="0,0,0,8"
+                                              IsChecked="{Binding BackgroundWarmupDevices}"/>
+                                    <TextBlock Text="Initiates login handshakes immediately upon application startup for instant stream playback." 
+                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="22,0,0,16" TextWrapping="Wrap"/>
 
                                     <TextBlock Text="Log File Rollover Limit (MB)" Style="{StaticResource StandardLabel}"/>
                                     <TextBox Style="{StaticResource ModernTextBox}" Margin="0,0,0,8" Tag="10"
@@ -171,18 +421,78 @@
                     </Grid>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- ── TAB 5: SYSTEM UPDATES ──────────────────────────────────────────── -->
+            <TabItem Header="🚀 System Updates">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="Version Information" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <TextBlock Text="Installed App Version" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
+                                        <TextBlock Text="{Binding AppVersion}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,16">
+                                        <TextBlock Text="Latest Cloud Release" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13"/>
+                                        <TextBlock Text="{Binding LatestVersion}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                    </Grid>
+
+                                    <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,16"/>
+
+                                    <TextBlock Text="{Binding UpdateStatus}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="🔍 Check for Updates" Command="{Binding CheckForUpdatesCommand}"
+                                                IsEnabled="{Binding IsUpdateIdle}" Background="{DynamicResource InputBgBrush}"
+                                                Foreground="{DynamicResource TextPrimaryBrush}" Height="34" FontSize="12" FontWeight="SemiBold"
+                                                Padding="14,0" Margin="0,0,10,0" BorderBrush="{DynamicResource BorderBrush}" Cursor="Hand"/>
+
+                                        <Button Content="⬇️ Download &amp; Install" Command="{Binding ConfirmUpdateCommand}"
+                                                Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                IsEnabled="{Binding IsUpdateIdle}" Background="{DynamicResource PrimaryBlueBrush}"
+                                                Foreground="White" Height="34" FontSize="12" FontWeight="SemiBold"
+                                                Padding="14,0" BorderBrush="{DynamicResource PrimaryBlueBrush}" Cursor="Hand"/>
+                                    </StackPanel>
+
+                                    <ProgressBar Height="6" Value="{Binding UpdateProgress}" Maximum="100" Margin="0,16,0,0"
+                                                 Visibility="{Binding IsDownloading, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                 Foreground="{DynamicResource PrimaryBlueBrush}" Background="{DynamicResource InputBgBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+                                <StackPanel>
+                                    <TextBlock Text="Release Highlights" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                    <TextBlock Text="{Binding ReleaseNotes}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" LineHeight="18"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
         </TabControl>
 
-        <!-- Save Button Bar -->
-        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,20,0,0" Margin="0,20,0,0">
+        <!-- Page Footer / Global Save -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,16,0,0">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="Note: Visual adjustments (like Theme changes) will apply instantly."
-                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" FontStyle="Italic"/>
-                <Button Grid.Column="1" Content="Save Configurations" Style="{StaticResource PrimaryActionBtn}" Width="200" Command="{Binding SaveCommand}"/>
+                <TextBlock Text="Changes are automatically persisted and applied across application sessions." 
+                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center"/>
+
+                <Button Content="💾 Save All Settings" Command="{Binding SaveAndNotifyCommand}"
+                        Background="{DynamicResource PrimaryBlueBrush}" Foreground="White" Height="34" FontSize="12" FontWeight="SemiBold"
+                        Padding="20,0" HorizontalAlignment="Right" BorderBrush="{DynamicResource PrimaryBlueBrush}" Cursor="Hand"/>
             </Grid>
         </Border>
     </Grid>

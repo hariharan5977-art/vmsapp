@@ -4,7 +4,7 @@
         Style="{StaticResource DialogWindowStyle}"
         Title="Manual Channel Override" Height="480" Width="420"
         WindowStartupLocation="CenterOwner"
-        AllowsTransparency="True" WindowStyle="None" Background="Transparent">
+        WindowStyle="None" Background="{DynamicResource BgDarkBrush}">
     
     <Border CornerRadius="28" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BgDarkBrush}" Margin="10">
         <Border.Effect>

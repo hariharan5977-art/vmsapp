@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: vms-wan-gateway
+    env: docker
+    dockerfilePath: ./VmsWanGateway/Dockerfile
+    dockerContext: .
+    plan: standard
+    region: singapore
+    autoDeploy: true
+    healthCheckPath: /wan/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Jwt__Secret
+        generateValue: true
+      - key: TvtBridge__BaseUrl
+        value: http://localhost:5001
+      - key: Coturn__StunUrl
+        value: stun:stun.l.google.com:19302

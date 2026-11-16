@@ -136,16 +136,19 @@ namespace TvtBridge.Services
                     if (e.BytesRecorded <= 0) return;
                     if (_callbacks.TryGetValue(sessionId, out var callback))
                     {
-                        // Convert raw PCM bytes to 16-bit shorts
-                        short[] pcm = new short[e.BytesRecorded / 2];
-                        Buffer.BlockCopy(e.Buffer, 0, pcm, 0, e.BytesRecorded);
-
-                        // Encode to G.711 (A-law or μ-law) as required by TVT SDK intercom
-                        byte[] encoded = EncodingType == "G711U"
-                            ? G711Encoder.EncodeULaw(pcm)
-                            : G711Encoder.EncodeALaw(pcm);
-
-                        callback(encoded);
+                        byte[] boostedPcm = new byte[e.BytesRecorded];
+                        for (int i = 0; i < e.BytesRecorded; i += 2)
+                        {
+                            short sample = BitConverter.ToInt16(e.Buffer, i);
+                            int boosted = (int)(sample * 6.0f); // 6x gain (+15.5 dB amplification)
+                            if (boosted > 32767) boosted = 32767;
+                            else if (boosted < -32768) boosted = -32768;
+                            
+                            byte[] sampleBytes = BitConverter.GetBytes((short)boosted);
+                            boostedPcm[i] = sampleBytes[0];
+                            boostedPcm[i + 1] = sampleBytes[1];
+                        }
+                        callback(boostedPcm);
                     }
                 };
 

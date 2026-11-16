@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Net.Http;
 using System.Text.Json;
+using System.Windows.Input;
 using Vms.Core.Services;
 using Vms.Core.Models;
 
@@ -46,13 +47,26 @@ namespace Vms.Desktop.ViewModels
         [ObservableProperty]
         private bool _isLoading;
 
+        [ObservableProperty]
+        private bool _isUpdateAvailable;
+
+        [ObservableProperty]
+        private string _updateVersion = string.Empty;
+
+        [ObservableProperty]
+        private string _updateReleaseNotes = string.Empty;
+
+        public ICommand NavigateToUpdatesCommand { get; }
+
         public ObservableCollection<DeviceNodeViewModel> Devices { get; }
         public ObservableCollection<RecentEventViewModel> RecentEvents { get; }
         public ObservableCollection<NvrStorageViewModel> NvrStorages { get; } = new();
 
-        public DashboardViewModel(ObservableCollection<DeviceNodeViewModel> devices)
+        public DashboardViewModel(ObservableCollection<DeviceNodeViewModel> devices, Action navigateToUpdates)
         {
             Devices = devices;
+            NavigateToUpdatesCommand = new RelayCommand(navigateToUpdates);
+
             Devices.CollectionChanged += (s, e) => {
                 if (e.NewItems != null) {
                     foreach (var item in e.NewItems.Cast<DeviceNodeViewModel>())
@@ -76,24 +90,48 @@ namespace Vms.Desktop.ViewModels
             ServiceLocator.DeviceService.AlarmReceived += OnAlarmReceived;
         }
 
-        private void OnAlarmReceived(AlarmInfo alarm)
+        public void TriggerUpdateNotification(string version, string releaseNotes)
         {
-            global::System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            Application.Current?.Dispatcher.Invoke(() =>
             {
-                var deviceNode = Devices.FirstOrDefault(d => d.Id == alarm.DeviceId);
+                UpdateVersion = version;
+                UpdateReleaseNotes = releaseNotes;
+                IsUpdateAvailable = true;
+            });
+        }
+
+
+        public void OnAlarmReceived(AlarmInfo alarm)
+        {
+            global::System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            {
+                var deviceNode = Devices.FirstOrDefault(d => 
+                    d.Id == alarm.DeviceId || 
+                    d.Name.Equals(alarm.DeviceName, StringComparison.OrdinalIgnoreCase) ||
+                    d.ParentDevice?.Id == alarm.DeviceId ||
+                    d.ParentDevice?.CloudId == alarm.DeviceId ||
+                    d.ParentDevice?.IpAddress == alarm.DeviceId)
+                    ?? Devices.FirstOrDefault(d => d.Id.Contains(alarm.DeviceId) || (d.ParentDevice?.CloudId?.Contains(alarm.DeviceId) == true));
+
+                string deviceName = deviceNode?.Name ?? alarm.DeviceName;
+                if (string.IsNullOrWhiteSpace(deviceName) || deviceName == alarm.DeviceId || deviceName.Contains("-4e90-") || deviceName.Contains("-d5d13"))
+                    deviceName = deviceNode?.Name ?? "NVR Device";
+
                 bool isStandaloneCamera = false;
-                
                 string channelName = "";
+
                 if (deviceNode != null)
                 {
-                    var chNode = deviceNode.Channels.FirstOrDefault(c => c.ChannelIndex == alarm.Channel);
+                    var chNode = deviceNode.Channels.FirstOrDefault(c => c.ChannelIndex == alarm.Channel)
+                                 ?? deviceNode.Channels.ElementAtOrDefault(alarm.Channel);
                     if (chNode != null && !string.IsNullOrWhiteSpace(chNode.Name))
                         channelName = chNode.Name;
+                    else if (deviceNode.Channels.Count > 1)
+                        channelName = $"Channel {alarm.Channel + 1}";
 
                     isStandaloneCamera = deviceNode.Type?.ToLower().Contains("ipc") == true || 
                                          deviceNode.Type?.ToLower().Contains("camera") == true || 
                                          deviceNode.Type?.ToLower().Contains("ptz") == true;
-                    // Additional safety check based on device name itself containing the word ptz or camera
                     if (!isStandaloneCamera && !string.IsNullOrWhiteSpace(deviceNode.Name))
                     {
                         string nameLower = deviceNode.Name.ToLower();
@@ -102,21 +140,64 @@ namespace Vms.Desktop.ViewModels
                     }
                 }
 
-                RecentEvents.Insert(0, new RecentEventViewModel
+                var targetDeviceId = deviceNode?.Id ?? alarm.DeviceId;
+                var existing = RecentEvents.FirstOrDefault(e => e.DeviceId == targetDeviceId && e.ChannelIndex == alarm.Channel && e.Type == alarm.AlarmType && Math.Abs((e.Timestamp - alarm.Timestamp).TotalSeconds) < 2);
+                if (existing == null)
                 {
-                    Type = alarm.AlarmType,
-                    DeviceId = alarm.DeviceId,
-                    DeviceName = alarm.DeviceName,
-                    ChannelIndex = alarm.Channel,
-                    ChannelName = channelName,
-                    Timestamp = alarm.Timestamp,
-                    Severity = alarm.AlarmType == "Motion" ? "Medium" : "High",
-                    IsPlaybackSupported = !isStandaloneCamera
-                });
+                    RecentEvents.Insert(0, new RecentEventViewModel
+                    {
+                        Type = alarm.AlarmType,
+                        DeviceId = targetDeviceId,
+                        DeviceName = deviceName,
+                        ChannelIndex = alarm.Channel,
+                        ChannelName = channelName,
+                        Timestamp = alarm.Timestamp,
+                        Severity = alarm.AlarmType == "Motion" ? "Medium" : "High",
+                        IsPlaybackSupported = !isStandaloneCamera
+                    });
+                    
+                    while (RecentEvents.Count > 10) RecentEvents.RemoveAt(RecentEvents.Count - 1);
+                }
                 
-                // Keep only last 10
-                while (RecentEvents.Count > 10) RecentEvents.RemoveAt(RecentEvents.Count - 1);
-                TodayEvents++;
+                TodayEvents = Math.Max(TodayEvents + 1, RecentEvents.Count);
+            });
+        }
+
+        public void SyncFromAlarmLogs(IEnumerable<AlarmEventViewModel> alarmLogs)
+        {
+            global::System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            {
+                foreach (var log in alarmLogs)
+                {
+                    var deviceNode = Devices.FirstOrDefault(d => 
+                        d.Name.Equals(log.DeviceName, StringComparison.OrdinalIgnoreCase) || 
+                        d.Id == log.DeviceName ||
+                        d.ParentDevice?.CloudId == log.DeviceName)
+                        ?? Devices.FirstOrDefault(d => log.DeviceName.Contains("-4e90-") || log.DeviceName.Contains("-d5d13"));
+
+                    string deviceName = deviceNode?.Name ?? log.DeviceName;
+                    if (string.IsNullOrWhiteSpace(deviceName) || deviceName.Contains("-4e90-") || deviceName.Contains("-d5d13"))
+                        deviceName = deviceNode?.Name ?? "NVR Device";
+
+                    string channelName = log.ChannelName;
+                    if (string.IsNullOrWhiteSpace(channelName) && deviceNode != null && deviceNode.Channels.Count > 0)
+                        channelName = deviceNode.Channels.FirstOrDefault()?.Name ?? "Channel 1";
+
+                    if (!RecentEvents.Any(e => e.DeviceName == deviceName && e.Type == log.AlarmType && Math.Abs((e.Timestamp - log.Timestamp).TotalSeconds) < 2))
+                    {
+                        RecentEvents.Add(new RecentEventViewModel
+                        {
+                            Type = log.AlarmType,
+                            DeviceId = deviceNode?.Id ?? "",
+                            DeviceName = deviceName,
+                            ChannelName = channelName,
+                            Timestamp = log.Timestamp,
+                            Severity = log.Severity,
+                            IsPlaybackSupported = true
+                        });
+                    }
+                }
+                TodayEvents = Math.Max(TodayEvents, RecentEvents.Count);
             });
         }
 
@@ -134,11 +215,18 @@ namespace Vms.Desktop.ViewModels
         {
             if (Devices == null) return;
 
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+            {
+                dispatcher.Invoke(UpdateDashboardStats);
+                return;
+            }
+
             var realDevices = Devices.Where(d => d.Id != "loading").ToList();
             TotalDevices = realDevices.Count;
             OnlineDevices = realDevices.Count(d => d.IsOnline); 
             OfflineDevices = TotalDevices - OnlineDevices;
-            TotalNvrs = realDevices.Count(d => (d.Type != null && d.Type.ToLower() == "nvr") || d.Name.ToLower().Contains("nvr")); 
+            TotalNvrs = realDevices.Count(d => (d.Type != null && d.Type.ToLower() == "nvr") || d.Name.ToLower().Contains("nvr") || d.ParentDevice?.ChannelCount > 1); 
             TotalCameras = TotalDevices - TotalNvrs;
         }
 
@@ -321,41 +409,8 @@ namespace Vms.Desktop.ViewModels
             IsLoading = true;
             try
             {
-                var bridgeDevices = await ServiceLocator.ApiService.GetDevices<Vms.Desktop.ViewModels.BridgeDeviceStatusDto>(ownerId);
-
-                // SYNC Logic: If the API returned nothing (maybe due to ownerId filtering) 
-                // but the Sidebar HAS devices, we use the local collection to compute stats.
-                if (bridgeDevices.Count == 0 && Devices.Count > 0)
-                {
-                    System.Diagnostics.Debug.WriteLine("[Dashboard] API returned nothing, using local device collection for stats.");
-                    TotalDevices = Devices.Count;
-                    TotalNvrs = Devices.Count(d => d.Type?.ToLower().Contains("nvr") == true || d.ParentDevice?.ChannelCount > 1);
-                    TotalCameras = TotalDevices - TotalNvrs;
-                    OnlineDevices = Devices.Count(d => d.IsOnline);
-                    OfflineDevices = TotalDevices - OnlineDevices;
-                }
-                else if (bridgeDevices.Count > 0)
-                {
-                    // Update storage back to nodes without overriding active client-side reachability states
-                    foreach (var bDev in bridgeDevices) {
-                        var existing = Devices.FirstOrDefault(d => d.Id == bDev.Id);
-                        if (existing != null && existing.ParentDevice != null) {
-                            existing.ParentDevice.Storage = bDev.Storage;
-                            // Only trust server online cache if the device is in its initial unprobed state
-                            if (bDev.Status?.ToLower() == "online" && existing.ParentDevice.SdkSessionId == -2)
-                            {
-                                existing.IsOnline = true;
-                            }
-                        }
-                    }
-
-                    // Compute accurate reachability counts directly from the client-managed collection to guarantee UI sync
-                    global::System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
-                    {
-                        UpdateDashboardStats();
-                    });
-                }
-                _ = UpdateStorageStatsAsync();
+                UpdateDashboardStats();
+                await UpdateStorageStatsAsync();
             }
             catch (Exception ex)
             {

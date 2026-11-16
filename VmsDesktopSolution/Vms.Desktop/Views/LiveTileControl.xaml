@@ -53,6 +53,17 @@
                         </Style>
                     </wf:WindowsFormsHost.Style>
                 </wf:WindowsFormsHost>
+
+                <!-- Overlay for Stream Offline / No Signal State -->
+                <Grid x:Name="OfflineOverlay" Panel.ZIndex="10" Background="#111827" Visibility="{Binding IsStreamFailed, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="📷" FontSize="28" Foreground="#EF4444" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                        <TextBlock Text="{Binding ActiveChannel.Name}" FontSize="13" FontWeight="SemiBold" Foreground="#F3F4F6" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                        <Border Background="#1F2937" CornerRadius="4" Padding="8,4" HorizontalAlignment="Center" BorderBrush="#374151" BorderThickness="1">
+                            <TextBlock Text="Camera Offline / No Video Signal" FontSize="11" Foreground="#EF4444" FontWeight="Medium" HorizontalAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

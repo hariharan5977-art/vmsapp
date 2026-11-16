@@ -20,7 +20,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 
-# Expose gateway port
+# Expose gateway port (Render automatically maps $PORT to external HTTPS)
+ENV ASPNETCORE_HTTP_PORTS=5002
 EXPOSE 5002
 
 # Run VmsWanGateway

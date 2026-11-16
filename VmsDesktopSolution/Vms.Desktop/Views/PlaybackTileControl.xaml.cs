@@ -58,13 +58,26 @@ namespace Vms.Desktop.Views
             typeof(System.Windows.Forms.PictureBox).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 ?.SetValue(_pb, true, null);
 
-            // Ensure _pb is sized correctly on first layout
+            // Ensure _pb is sized correctly on first layout and has a stable handle
             this.Loaded += (s, e) =>
             {
                 if (_videoPanel.Width > 0 && _videoPanel.Height > 0)
                 {
                     _pb.Size = _videoPanel.Size;
                     _pb.Location = new System.Drawing.Point(0, 0);
+                }
+
+                if (DataContext is PlaybackTileViewModel vm)
+                {
+                    vm.PlaybackHwnd = _pb.Handle;
+                }
+            };
+
+            this.Unloaded += (s, e) =>
+            {
+                if (DataContext is PlaybackTileViewModel vm)
+                {
+                    vm.PlaybackHwnd = IntPtr.Zero;
                 }
             };
 
@@ -95,7 +108,15 @@ namespace Vms.Desktop.Views
             if (e.NewValue is PlaybackTileViewModel vm)
             {
                 vm.PropertyChanged += TileVm_PropertyChanged;
-                vm.PlaybackHwnd = _pb.Handle;
+                
+                if (this.IsLoaded)
+                {
+                    vm.PlaybackHwnd = _pb.Handle;
+                }
+                else
+                {
+                    vm.PlaybackHwnd = IntPtr.Zero;
+                }
 
                 // Restore this tile's own zoom from its ViewModel
                 this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(vm)),
@@ -118,6 +139,16 @@ namespace Vms.Desktop.Views
                 if (DataContext is PlaybackTileViewModel tileVm)
                 {
                     tileVm.ResetZoom();
+
+                    if (this.IsLoaded)
+                    {
+                        tileVm.PlaybackHwnd = _pb.Handle;
+                    }
+                    else
+                    {
+                        tileVm.PlaybackHwnd = IntPtr.Zero;
+                    }
+
                     this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(tileVm)),
                         System.Windows.Threading.DispatcherPriority.Loaded);
                 }

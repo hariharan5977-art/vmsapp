@@ -380,7 +380,7 @@ namespace TvtBridge.Services
 
                     var streamLock = GetStreamLock(streamKey);
                     var deviceStreamLock = GetDeviceStreamLock(deviceId);
-                    TimeSpan p2pDeviceLockTimeout = isP2P ? TimeSpan.FromSeconds(20) : TimeSpan.FromSeconds(5);
+                    TimeSpan p2pDeviceLockTimeout = isP2P ? TimeSpan.FromSeconds(60) : TimeSpan.FromSeconds(5);
                     int p2pRetryCount = isP2P ? 3 : 0;
                     int p2pRetryDelayMs = isP2P ? 2000 : 200;
                     int p2pStartSettleMs = isP2P ? 600 : 0;
@@ -787,9 +787,11 @@ namespace TvtBridge.Services
                 return;
             }
 
-            // Strip proprietary TVT header and send clean Annex B bytes for native passthrough.
+            // Extract Annex B bytes for FFmpeg JPEG fallback.
+            // For native raw passthrough, keep the original raw packet (containing the TVT header)
+            // because the client-side VADecoder.dll expects the TVT proprietary packet structure.
             byte[] annexBPayload = ExtractAnnexBPayload(raw);
-            byte[] payload = (annexBPayload != null && annexBPayload.Length > 0) ? annexBPayload : raw;
+            byte[] payload = target.IsRawPassthroughPreferred ? raw : ((annexBPayload != null && annexBPayload.Length > 0) ? annexBPayload : raw);
 
             // ── Detect codec (H.264 vs H.265) ──
             bool isH265 = false;
@@ -891,12 +893,17 @@ namespace TvtBridge.Services
             // Pure Raw Passthrough (H.264 and H.265) — send directly to WebSocket, no FFmpeg.
             try
             {
-                int w = fi.width > 0 ? (int)fi.width : (target.Width > 0 ? target.Width : 640);
-                int h = fi.height > 0 ? (int)fi.height : (target.Height > 0 ? target.Height : 360);
+                // Cache valid dimensions from SDK callback so subsequent frames with fi.width=0 use the right size.
+                if (fi.width > 0) target.Width = (int)fi.width;
+                if (fi.height > 0) target.Height = (int)fi.height;
+
+                int w = target.Width > 0 ? target.Width : 640;
+                int h = target.Height > 0 ? target.Height : 360;
                 byte packetType = isH265 ? (byte)4 : (byte)1;
 
-                // Prepend parameter sets (VPS/SPS/PPS) to keyframes so the client decoder can initialize
-                if (fi.keyFrame == 1 && target.CachedParamSets != null && target.CachedParamSets.Length > 0)
+                // Prepend parameter sets (VPS/SPS/PPS) to keyframes so the client decoder can initialize (JPEG fallback only).
+                // For native raw passthrough, do not prepend, as prepending would shift the TVT header and break alignment.
+                if (!target.IsRawPassthroughPreferred && fi.keyFrame == 1 && target.CachedParamSets != null && target.CachedParamSets.Length > 0)
                 {
                     byte[] temp = new byte[target.CachedParamSets.Length + payload.Length];
                     Buffer.BlockCopy(target.CachedParamSets, 0, temp, 0, target.CachedParamSets.Length);
@@ -944,10 +951,8 @@ namespace TvtBridge.Services
                 return raw;
             }
 
-            if (raw.Length < 14) return Array.Empty<byte>();
-
             int limit = Math.Min(raw.Length - 4, 4096);
-            for (int i = 10; i < limit; i++)
+            for (int i = 1; i < limit; i++)
             {
                 if (raw[i] != 0 || raw[i + 1] != 0) continue;
 
@@ -1066,31 +1071,23 @@ namespace TvtBridge.Services
             _windowService.UpdateLayout(new[] { new TileLayout { TileId = tileId, X = x, Y = y, W = w, H = h, Visible = true, ParentHWnd = parentHWnd } });
             if (hwnd == IntPtr.Zero) throw new Exception("Failed to create overlay window");
 
-            // Requirement: Don't stream if camera is offline
-            // Requirement: Don't stream if camera/channel is offline
+            // Validate device connection before streaming
             var deviceObj = _deviceManager.GetById(deviceId) ?? _deviceManager.GetAll().FirstOrDefault(d => d.IpAddress == deviceId);
             if (deviceObj != null && deviceObj.ChannelsList != null && deviceObj.ChannelsList.Count > 0)
             {
                 var ch = deviceObj.ChannelsList.FirstOrDefault(c => 
                     c.ChannelId == channelId || 
-                    c.ChannelIndex == channelId ||
-                    c.ChannelId == channelId ||
                     c.ChannelIndex == channelId);
 
-                if (ch != null)
+                // For standalone cameras, enforce online check. For NVR channels, allow stream connection attempt.
+                if (ch != null && (deviceObj.Type?.ToLower() == "camera" || deviceObj.Type?.ToLower() == "ipc"))
                 {
                     if (!ch.IsOnline && !ch.Online)
                     {
-                        _logger.LogWarning($"[LiveStream] Blocking native stream for {tileId}: Channel {channelId} is OFFLINE.");
+                        _logger.LogWarning($"[LiveStream] Standalone IPC Channel {channelId} is OFFLINE.");
                         _windowService.DestroyWindow(tileId);
                         return;
                     }
-                }
-                else if (deviceObj.Type != null && (deviceObj.Type.Contains("nvr") || deviceObj.Type.Contains("dvr")))
-                {
-                    _logger.LogWarning($"[LiveStream] Blocking native stream for {tileId}: Channel {channelId} not found in NVR list.");
-                    _windowService.DestroyWindow(tileId);
-                    return;
                 }
             }
 
@@ -1121,8 +1118,8 @@ namespace TvtBridge.Services
                 }
                 else
                 {
-                    if (logicalChannel > 0) logicalChannel -= 1;
-                    else if (logicalChannel < 0) logicalChannel = 0;
+                    // NVR / DVR channels use 0-based index directly in TVT SDK (0 = Ch 1, 1 = Ch 2, etc.)
+                    if (logicalChannel < 0) logicalChannel = 0;
                 }
 
 
@@ -1326,9 +1323,27 @@ namespace TvtBridge.Services
                 // Only set volume if it's an SDK stream (handle > 0)
                 if (handle > 0)
                 {
-                    // If switching tracks, we might need to OpenSound for that track here.
-                    // Placeholder for actual track-switching logic if the SDK supports it.
-                    DevSdkHelper.NET_SDK_Volume(handle, (ushort)Math.Clamp(volume, 0, 100));
+                    try
+                    {
+                        if (volume > 0)
+                        {
+                            bool closeOk = DevSdkHelper.NET_SDK_CloseSound();
+                            System.Threading.Thread.Sleep(30);
+                            bool openOk = DevSdkHelper.NET_SDK_OpenSound(handle);
+                            bool volOk = DevSdkHelper.NET_SDK_Volume(handle, 0xFFFF);
+                            _logger.LogInformation($"[LiveStream] Unmuted audio for Tile={tileId} Handle={handle}: CloseSound={closeOk}, OpenSound={openOk}, Volume={volOk}");
+                        }
+                        else
+                        {
+                            bool volOk = DevSdkHelper.NET_SDK_Volume(handle, 0);
+                            bool closeOk = DevSdkHelper.NET_SDK_CloseSound();
+                            _logger.LogInformation($"[LiveStream] Muted audio for Tile={tileId} Handle={handle}: Volume={volOk}, CloseSound={closeOk}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, $"[LiveStream] Failed to set audio volume for Tile={tileId}");
+                    }
                 }
             }
             await Task.CompletedTask;

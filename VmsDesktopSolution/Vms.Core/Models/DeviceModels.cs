@@ -27,6 +27,8 @@ namespace Vms.Core.Models
 
     public class ChannelInfo
     {
+        private int _channelIndex;
+
         [System.Text.Json.Serialization.JsonPropertyName("id")]
         public string Id { get; set; } = string.Empty;
 
@@ -37,10 +39,28 @@ namespace Vms.Core.Models
         public string Name { get; set; } = string.Empty;
         
         [System.Text.Json.Serialization.JsonPropertyName("channelId")]
-        public int ChannelIndex { get; set; }
+        public int ChannelId 
+        { 
+            get => _channelIndex; 
+            set => _channelIndex = value; 
+        }
+
+        [System.Text.Json.Serialization.JsonPropertyName("channelIndex")]
+        public int ChannelIndex 
+        { 
+            get => _channelIndex; 
+            set => _channelIndex = value; 
+        }
         
         [System.Text.Json.Serialization.JsonPropertyName("isOnline")]
         public bool IsOnline { get; set; } = true;
+
+        [System.Text.Json.Serialization.JsonPropertyName("online")]
+        public bool Online 
+        { 
+            get => IsOnline; 
+            set => IsOnline = value; 
+        }
     }
     
     public enum StreamType

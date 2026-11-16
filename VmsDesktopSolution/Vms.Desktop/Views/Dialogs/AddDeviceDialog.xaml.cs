@@ -1,16 +1,60 @@
+using System.Collections.Generic;
 using System.Windows;
 using Vms.Core.Models;
+using Vms.Desktop.Models;
+using Vms.Desktop.Services;
 
 namespace Vms.Desktop.Views.Dialogs
 {
     public partial class AddDeviceDialog : Window
     {
         public DeviceInfo? Result { get; private set; }
+        /// <summary>The OwnerId to assign this device to. Null = use logged-in user's ID.</summary>
+        public string? TargetOwnerId { get; private set; }
 
         public AddDeviceDialog()
         {
             InitializeComponent();
             Owner = Application.Current.MainWindow;
+            _ = LoadUsersAsync();
+        }
+
+        private async System.Threading.Tasks.Task LoadUsersAsync()
+        {
+            if (ServiceLocator.ApiService == null)
+            {
+                AssignUserPanel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            // Only show the assign-to-user panel for admins
+            bool isAdmin = ServiceLocator.ApiService.IsRemoteMode == true
+                ? ServiceLocator.ApiService.CurrentUserId != null // will check role separately
+                : true; // local mode = always admin
+
+            try
+            {
+                var users = await ServiceLocator.ApiService.GetUsersAsync();
+                if (users == null || users.Count == 0)
+                {
+                    AssignUserPanel.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
+                // Prepend "Myself" option
+                var items = new List<object> { new { Username = "— Myself (default) —", Id = (string?)null } };
+                foreach (var u in users)
+                    items.Add(new { u.Username, u.Id });
+
+                AssignUserCombo.ItemsSource = items;
+                AssignUserCombo.DisplayMemberPath = "Username";
+                AssignUserCombo.SelectedIndex = 0;
+                AssignUserPanel.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                AssignUserPanel.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void Add_Click(object sender, RoutedEventArgs e)
@@ -35,6 +79,13 @@ namespace Vms.Desktop.Views.Dialogs
 
             if (!int.TryParse(portStr, out int port)) port = isNvr ? 6036 : 9000;
 
+            // Resolve TargetOwnerId from selected user (null = assign to self)
+            if (AssignUserCombo.SelectedItem != null)
+            {
+                dynamic selected = AssignUserCombo.SelectedItem;
+                TargetOwnerId = selected.Id as string; // null for "Myself"
+            }
+
             Result = new DeviceInfo
             {
                 Name = name,
@@ -48,13 +99,11 @@ namespace Vms.Desktop.Views.Dialogs
             };
 
             DialogResult = true;
-            Close();
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
-            Close();
         }
 
         private void LanSearch_Click(object sender, RoutedEventArgs e)

@@ -470,18 +470,128 @@
                         </ToggleButton>
                         <Popup IsOpen="{Binding IsChecked, ElementName=GridMenuBtn}" StaysOpen="False" PlacementTarget="{Binding ElementName=GridMenuBtn}" Placement="Bottom" VerticalOffset="5" HorizontalOffset="-50">
                             <Border Padding="12" Background="{DynamicResource BgDarkBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10">
+                                <Border.Resources>
+                                    <Style x:Key="GridLayoutBtnStyle" TargetType="Button">
+                                        <Setter Property="Height" Value="28"/>
+                                        <Setter Property="Margin" Value="2"/>
+                                        <Setter Property="FontSize" Value="11"/>
+                                        <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </Border.Resources>
                                 <StackPanel>
                                     <TextBlock Text="GRID LAYOUT" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10"/>
                                     <UniformGrid Columns="3" Rows="3">
-                                        <Button Content="1x1" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="1x1" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
-                                        <Button Content="2x2" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="2x2" Background="{DynamicResource NavHoverBgBrush}" Foreground="{DynamicResource PrimaryBlueBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" Click="GridMenuBtn_Close"/>
-                                        <Button Content="3x3" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="3x3" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
-                                        <Button Content="4x4" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="4x4" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
-                                        <Button Content="6x6" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="6x6" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
-                                        <Button Content="8x8" Height="28" Margin="2" FontSize="11" HorizontalContentAlignment="Center" Command="{Binding UpdateLayoutCommand}" CommandParameter="8x8" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Click="GridMenuBtn_Close"/>
+                                         <Button Content="1x1" Command="{Binding UpdateLayoutCommand}" CommandParameter="1x1" Click="GridMenuBtn_Close">
+                                             <Button.Style>
+                                                 <Style TargetType="Button" BasedOn="{StaticResource GridLayoutBtnStyle}">
+                                                     <Style.Triggers>
+                                                         <DataTrigger Binding="{Binding CurrentLayout}" Value="1x1">
+                                                             <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                         </DataTrigger>
+                                                     </Style.Triggers>
+                                                 </Style>
+                                             </Button.Style>
+                                         </Button>
+
+                                         <Button Content="2x2" Command="{Binding UpdateLayoutCommand}" CommandParameter="2x2" Click="GridMenuBtn_Close">
+                                             <Button.Style>
+                                                 <Style TargetType="Button" BasedOn="{StaticResource GridLayoutBtnStyle}">
+                                                     <Style.Triggers>
+                                                         <DataTrigger Binding="{Binding CurrentLayout}" Value="2x2">
+                                                             <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                         </DataTrigger>
+                                                     </Style.Triggers>
+                                                 </Style>
+                                             </Button.Style>
+                                         </Button>
+
+                                         <Button Content="3x3" Command="{Binding UpdateLayoutCommand}" CommandParameter="3x3" Click="GridMenuBtn_Close">
+                                             <Button.Style>
+                                                 <Style TargetType="Button" BasedOn="{StaticResource GridLayoutBtnStyle}">
+                                                     <Style.Triggers>
+                                                         <DataTrigger Binding="{Binding CurrentLayout}" Value="3x3">
+                                                             <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                         </DataTrigger>
+                                                     </Style.Triggers>
+                                                 </Style>
+                                             </Button.Style>
+                                         </Button>
+
+                                         <Button Content="4x4" Command="{Binding UpdateLayoutCommand}" CommandParameter="4x4" Click="GridMenuBtn_Close">
+                                             <Button.Style>
+                                                 <Style TargetType="Button" BasedOn="{StaticResource GridLayoutBtnStyle}">
+                                                     <Style.Triggers>
+                                                         <DataTrigger Binding="{Binding CurrentLayout}" Value="4x4">
+                                                             <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                         </DataTrigger>
+                                                     </Style.Triggers>
+                                                 </Style>
+                                             </Button.Style>
+                                         </Button>
+
+                                         <Button Content="6x6" Command="{Binding UpdateLayoutCommand}" CommandParameter="6x6" Click="GridMenuBtn_Close">
+                                             <Button.Style>
+                                                 <Style TargetType="Button" BasedOn="{StaticResource GridLayoutBtnStyle}">
+                                                     <Style.Triggers>
+                                                         <DataTrigger Binding="{Binding CurrentLayout}" Value="6x6">
+                                                             <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                         </DataTrigger>
+                                                     </Style.Triggers>
+                                                 </Style>
+                                             </Button.Style>
+                                         </Button>
+
+                                         <Button Content="8x8" Command="{Binding UpdateLayoutCommand}" CommandParameter="8x8" Click="GridMenuBtn_Close">
+                                             <Button.Style>
+                                                 <Style TargetType="Button" BasedOn="{StaticResource GridLayoutBtnStyle}">
+                                                     <Style.Triggers>
+                                                         <DataTrigger Binding="{Binding CurrentLayout}" Value="8x8">
+                                                             <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                         </DataTrigger>
+                                                     </Style.Triggers>
+                                                 </Style>
+                                             </Button.Style>
+                                         </Button>
                                         
                                         <Button Grid.Row="2" Grid.ColumnSpan="3" Content="🖥 Global Fullscreen" Height="30" Margin="2,6,2,2" FontSize="11" 
-                                                Command="{Binding ToggleMonitorFullscreenCommand}" Background="{DynamicResource NavHoverBgBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" Foreground="{DynamicResource PrimaryBlueBrush}" Click="GridMenuBtn_Close"/>
+                                                Command="{Binding ToggleMonitorFullscreenCommand}" Click="GridMenuBtn_Close">
+                                             <Button.Style>
+                                                 <Style TargetType="Button" BasedOn="{StaticResource GridLayoutBtnStyle}">
+                                                     <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                                     <Setter Property="Foreground" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBlueBrush}"/>
+                                                 </Style>
+                                             </Button.Style>
+                                         </Button>
                                     </UniformGrid>
                                 </StackPanel>
                             </Border>
@@ -501,6 +611,11 @@
                         </Style.Triggers>
                     </Style>
                 </ItemsControl.Style>
+                <ItemsControl.ItemContainerStyle>
+                    <Style TargetType="ContentPresenter">
+                        <Setter Property="Visibility" Value="{Binding IsTileVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </Style>
+                </ItemsControl.ItemContainerStyle>
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="{Binding Rows}" Columns="{Binding Columns}"/>
@@ -723,7 +838,7 @@
                         </Button>
 
                         <TextBlock Text="TILE ACTIONS" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" HorizontalAlignment="Center"/>
-                        <UniformGrid Columns="3">
+                        <UniformGrid Columns="4">
                             <Button x:Name="TalkBtn" PreviewMouseLeftButtonDown="TalkBtn_PreviewMouseDown" Width="38" Height="38" ToolTip="Talk (Two-Way Audio)">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource PtzButtonStyle}">
@@ -771,6 +886,28 @@
                             </Button>
                             <Button Command="{Binding TakeSnapshotCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Snapshot">
                                 <Path Data="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                            </Button>
+                            <Button Command="{Binding ToggleLightAlarmCommand}" Width="32" Height="32" ToolTip="Light Alarm (Strobe / White Light)">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PtzButtonStyle}">
+                                        <Setter Property="Content">
+                                            <Setter.Value>
+                                                <Path Data="M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTile.IsLightAlarmActive}" Value="True">
+                                                <Setter Property="Background" Value="#F59E0B"/>
+                                                <Setter Property="BorderBrush" Value="White"/>
+                                                <Setter Property="Content">
+                                                    <Setter.Value>
+                                                        <Path Data="M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z" Stroke="White" StrokeThickness="2" Width="14" Height="14" Stretch="Uniform"/>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
                             </Button>
                             <Button Command="{Binding GoToPlaybackCommand}" Style="{StaticResource PtzButtonStyle}" Width="32" Height="32" ToolTip="Playback">
                                 <Path Data="M12 8v4l3 3 M12 2a10 10 0 1 0 10 10 10 10 0 0 0-10-10" Stroke="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform"/>

@@ -9,7 +9,6 @@ namespace TvtBridge.Models
     public class SavedUser
     {
         [BsonId]
-        [BsonRepresentation(BsonType.ObjectId)]
         [JsonPropertyName("id")]
         public string Id { get; set; } = ObjectId.GenerateNewId().ToString();
 
@@ -40,5 +39,9 @@ namespace TvtBridge.Models
         [BsonElement("userip")]
         [JsonPropertyName("userIp")]
         public string? UserIp { get; set; }
+
+        [BsonElement("assignedDeviceIds")]
+        [JsonPropertyName("assignedDeviceIds")]
+        public System.Collections.Generic.List<string> AssignedDeviceIds { get; set; } = new();
     }
 }

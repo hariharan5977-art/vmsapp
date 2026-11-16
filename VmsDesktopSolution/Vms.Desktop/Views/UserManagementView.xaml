@@ -4,10 +4,13 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:vm="clr-namespace:Vms.Desktop.ViewModels"
+             xmlns:conv="clr-namespace:Vms.Desktop.Converters"
              mc:Ignorable="d" 
              Background="{DynamicResource BgDarkBrush}">
 
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <conv:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter"/>
 
         <!-- Dark DataGrid column header -->
         <Style TargetType="DataGridColumnHeader">
@@ -15,7 +18,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Padding" Value="16,12"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="Template">
@@ -49,6 +52,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="0,0,0,1"
+                                Padding="0,4"
                                 SnapsToDevicePixels="True">
                             <SelectiveScrollingGrid>
                                 <DataGridCellsPresenter x:Name="PART_CellsPresenter"
@@ -58,11 +62,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
+                                <Setter TargetName="RowBorder" Property="Background" Value="#1A2536"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource PrimaryBlueBrush}"/>
-                                <Setter Property="Foreground" Value="White"/>
+                                <Setter TargetName="RowBorder" Property="Background" Value="#1E293B"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -75,7 +78,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Padding" Value="16,10"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="DataGridCell">
@@ -86,162 +89,324 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="Transparent"/>
-                    <Setter Property="Foreground" Value="White"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
-
-        <!-- Scrollbar dark styling -->
-        <Style TargetType="ScrollBar">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Width" Value="6"/>
-        </Style>
-
     </UserControl.Resources>
 
-    <Grid Margin="28">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <Grid>
+        <!-- Main Content -->
+        <Grid Margin="28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-        <!-- Page header -->
-        <Grid Grid.Row="0" Margin="0,0,0,24">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="User Management" Style="{StaticResource TitleText}" FontSize="24"/>
-                <TextBlock Text="Manage system users and their permissions" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
-            </StackPanel>
-            <Button Grid.Column="1" HorizontalAlignment="Right" Width="140" Height="40" Background="{DynamicResource PrimaryBlueBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" Command="{Binding AddUserCommand}">
-                <StackPanel Orientation="Horizontal">
-                    <Path Data="M12 5v14M5 12h14" Stroke="White" StrokeThickness="2" Width="12" Height="12" Margin="0,0,8,0" Stretch="Uniform"/>
-                    <TextBlock Text="Add New User" Foreground="White" FontWeight="SemiBold"/>
+            <!-- Page header -->
+            <Grid Grid.Row="0" Margin="0,0,0,24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Role-Based User Management" Style="{StaticResource TitleText}" FontSize="24"/>
+                    <TextBlock Text="Create system users, define access roles, and assign individual NVRs and IP cameras" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
-            </Button>
+                <Button Grid.Column="1" HorizontalAlignment="Right" Height="40" Padding="16,0" Background="{DynamicResource PrimaryBlueBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" Command="{Binding AddUserCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="M12 5v14M5 12h14" Stroke="White" StrokeThickness="2" Width="12" Height="12" Margin="0,0,8,0" Stretch="Uniform"/>
+                        <TextBlock Text="Add New User" Foreground="White" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- Stats strip -->
+            <Grid Grid.Row="1" Margin="0,0,0,24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                
+                <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="18" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Users.Count}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold"/>
+                        <TextBlock Text="Total Users" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                
+                <Border Grid.Column="1" Background="{DynamicResource CardBgBrush}" BorderBrush="#8B5CF6" BorderThickness="0,0,0,3" CornerRadius="12" Padding="18" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="{Binding AdminCount}" Foreground="#A78BFA" FontSize="24" FontWeight="Bold"/>
+                        <TextBlock Text="Administrators (Full Access)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" BorderThickness="0,0,0,3" CornerRadius="12" Padding="18" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="{Binding OperatorCount}" Foreground="{DynamicResource PrimaryBlueBrush}" FontSize="24" FontWeight="Bold"/>
+                        <TextBlock Text="Operators (Live, Playback, PTZ)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="3" Background="{DynamicResource CardBgBrush}" BorderBrush="#10B981" BorderThickness="0,0,0,3" CornerRadius="12" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ViewerCount}" Foreground="#10B981" FontSize="24" FontWeight="Bold"/>
+                        <TextBlock Text="Viewers (Live Monitoring Only)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Users DataGrid -->
+            <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="4">
+                <DataGrid ItemsSource="{Binding Users}" AutoGenerateColumns="False" CanUserAddRows="False"
+                          GridLinesVisibility="None" HeadersVisibility="Column" Background="Transparent"
+                          BorderThickness="0" RowHeaderWidth="0">
+                    <DataGrid.Columns>
+                        <!-- User / Name Column -->
+                        <DataGridTemplateColumn Header="USER ACCOUNT" Width="2*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="36" Height="36" CornerRadius="18" Background="#1E293B" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding RoleIcon}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Username}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock Text="{Binding Email}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Role Column -->
+                        <DataGridTemplateColumn Header="ROLE" Width="1.2*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="6" Padding="8,4" HorizontalAlignment="Left" Background="#1E293B" BorderBrush="{Binding RoleBadgeColor}" BorderThickness="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding RoleIcon}" Margin="0,0,4,0" FontSize="11"/>
+                                            <TextBlock Text="{Binding Role}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Assigned Devices Column -->
+                        <DataGridTemplateColumn Header="ASSIGNED HARDWARE (NVRS &amp; IPCS)" Width="2.5*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="6" Padding="8,4" HorizontalAlignment="Left" Background="#0F172A" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="📹" Margin="0,0,6,0" FontSize="11"/>
+                                            <TextBlock Text="{Binding AssignedDevicesSummary}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="Medium"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Status Column -->
+                        <DataGridTemplateColumn Header="STATUS" Width="1*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="#064E3B" CornerRadius="12" Padding="8,3" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="6" Height="6" Fill="#10B981" Margin="0,0,6,0"/>
+                                            <TextBlock Text="Active" Foreground="#6EE7B7" FontSize="11" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Actions Column -->
+                        <DataGridTemplateColumn Header="ACTIONS" Width="2*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button Height="30" Padding="10,0" Margin="0,0,8,0" Background="#1E293B" BorderBrush="{DynamicResource BorderBrush}"
+                                                Command="{Binding DataContext.EditUserCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="✏️" Margin="0,0,4,0" FontSize="11"/>
+                                                <TextBlock Text="Edit &amp; Assign Devices" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" FontWeight="Medium"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Width="32" Height="30" Background="#450A0A" BorderBrush="#7F1D1D"
+                                                Command="{Binding DataContext.DeleteUserCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" ToolTip="Delete User">
+                                            <TextBlock Text="🗑️" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Button>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
         </Grid>
 
-        <!-- Stats strip -->
-        <Grid Grid.Row="1" Margin="0,0,0,24">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            
-            <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,16,0">
-                <StackPanel>
-                    <TextBlock Text="{Binding Users.Count}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold"/>
-                    <TextBlock Text="Total Users" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium"/>
-                </StackPanel>
-            </Border>
-            
-            <Border Grid.Column="1" Background="{DynamicResource CardBgBrush}" BorderBrush="#EF4444" BorderThickness="0,0,0,3" CornerRadius="12" Padding="20" Margin="0,0,16,0">
-                <StackPanel>
-                    <TextBlock Text="1" Foreground="{DynamicResource LiveRedBrush}" FontSize="24" FontWeight="Bold"/>
-                    <TextBlock Text="Administrators" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium"/>
-                </StackPanel>
-            </Border>
- 
-            <Border Grid.Column="2" Background="{DynamicResource CardBgBrush}" BorderBrush="#2563EB" BorderThickness="0,0,0,3" CornerRadius="12" Padding="20" Margin="0,0,16,0">
-                <StackPanel>
-                    <TextBlock Text="2" Foreground="{DynamicResource PrimaryBlueBrush}" FontSize="24" FontWeight="Bold"/>
-                    <TextBlock Text="Operators" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium"/>
-                </StackPanel>
-            </Border>
- 
-            <Border Grid.Column="3" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
-                <StackPanel>
-                    <TextBlock Text="0" Foreground="{DynamicResource SuccessBrush}" FontSize="24" FontWeight="Bold"/>
-                    <TextBlock Text="Viewers" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="Medium"/>
-                </StackPanel>
-            </Border>
-        </Grid>
+        <!-- Modal Overlay for Creating / Editing User & Assigning Devices -->
+        <Grid Visibility="{Binding IsModalOpen, Converter={StaticResource BooleanToVisibilityConverter}}"
+              Background="#B3000000">
+            <Border Width="640" MaxHeight="680" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="16" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-        <!-- Table Container -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
-            <DataGrid ItemsSource="{Binding Users}"
-                      AutoGenerateColumns="False"
-                      Background="Transparent"
-                      BorderThickness="0"
-                      RowBackground="Transparent"
-                      AlternatingRowBackground="{DynamicResource SidebarBgBrush}"
-                      Foreground="{DynamicResource TextPrimaryBrush}"
-                      CanUserAddRows="False"
-                      GridLinesVisibility="None"
-                      HeadersVisibility="Column"
-                      SelectionMode="Single"
-                      RowHeight="60"
-                      ColumnHeaderHeight="48">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="70">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Border Width="36" Height="36" Background="{DynamicResource NavHoverBgBrush}" CornerRadius="18" HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource IconUsers}" Fill="{DynamicResource TextSecondaryBrush}" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                    <!-- Modal Header -->
+                    <Grid Grid.Row="0" Margin="0,0,0,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{Binding ModalTitle}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" FontWeight="Bold"/>
+                            <TextBlock Text="Configure user credentials, role permissions, and individual hardware access." Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Width="28" Height="28" Background="Transparent" BorderThickness="0" Command="{Binding CancelModalCommand}">
+                            <TextBlock Text="✕" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="14" FontWeight="Bold"/>
+                        </Button>
+                    </Grid>
 
-                    <DataGridTextColumn Header="USERNAME" Binding="{Binding Username}" Width="180">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter Property="VerticalAlignment" Value="Center"/>
-                                <Setter Property="FontSize" Value="14"/>
-                                <Setter Property="Padding" Value="10,0"/>
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                    <!-- Modal Body (Scrollable Form & Device Matrix) -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,0,20">
+                        <StackPanel>
+                            <!-- Username -->
+                            <TextBlock Text="Username *" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <TextBox Text="{Binding FormUsername, UpdateSourceTrigger=PropertyChanged}" 
+                                     Style="{StaticResource ModernTextBox}"
+                                     Height="38" Padding="12,0" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
 
-                    <DataGridTextColumn Header="EMAIL" Binding="{Binding Email}" Width="*">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-                                <Setter Property="VerticalAlignment" Value="Center"/>
-                                <Setter Property="Padding" Value="10,0"/>
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                            <!-- Display Name / Email -->
+                            <TextBlock Text="Display Name / Email" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <TextBox Text="{Binding FormDisplayName, UpdateSourceTrigger=PropertyChanged}" 
+                                     Style="{StaticResource ModernTextBox}"
+                                     Height="38" Padding="12,0" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
 
-                    <DataGridTemplateColumn Header="ROLE" Width="130">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Border Background="#202563EB" CornerRadius="4" Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Role}" Foreground="{DynamicResource PrimaryBlueBrush}" FontSize="11" FontWeight="Bold"/>
-                                </Border>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                            <!-- Role Selector -->
+                            <TextBlock Text="User Role &amp; Permissions *" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <ComboBox ItemsSource="{Binding RoleOptions}" SelectedItem="{Binding FormRole}" 
+                                      Height="38" Padding="12,0" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
 
-                    <DataGridTemplateColumn Header="ACTIONS" Width="120">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,16,0">
-                                    <Button Command="{Binding DataContext.EditUserCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" 
-                                            CommandParameter="{Binding}"
-                                            Style="{StaticResource SecondaryActionBtn}" Width="32" Height="32" Padding="0" Margin="0,0,8,0">
-                                        <Path Data="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7 M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" Fill="{DynamicResource TextSecondaryBrush}" Width="12" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Button>
-                                    <Button Command="{Binding DataContext.DeleteUserCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                            CommandParameter="{Binding}"
-                                            Width="32" Height="32" Padding="0" Background="#20EF4444" BorderThickness="0">
-                                        <Path Data="M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" Fill="{DynamicResource LiveRedBrush}" Width="12" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Button>
+                            <!-- Password Fields -->
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Password -->
+                                <StackPanel Grid.Column="0">
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="Password" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold"/>
+                                        <Button HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Command="{Binding ToggleShowPasswordCommand}">
+                                            <TextBlock Text="{Binding ShowPassword, Converter={StaticResource InverseBooleanToVisibilityConverter}}" Foreground="{DynamicResource PrimaryBlueBrush}" FontSize="11"/>
+                                        </Button>
+                                    </Grid>
+                                    <PasswordBox x:Name="FormPasswordBox" Style="{StaticResource ModernPasswordStyle}"
+                                                 Height="38" Padding="12,0" VerticalContentAlignment="Center"
+                                                 Visibility="{Binding ShowPassword, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                                    <TextBox Text="{Binding FormPassword, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ModernTextBox}"
+                                             Height="38" Padding="12,0" VerticalContentAlignment="Center"
+                                             Visibility="{Binding ShowPassword, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-        </Border>
+
+                                <!-- Confirm Password -->
+                                <StackPanel Grid.Column="2">
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="Confirm Password" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold"/>
+                                        <Button HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Command="{Binding ToggleShowConfirmPasswordCommand}">
+                                            <TextBlock Text="{Binding ShowConfirmPassword, Converter={StaticResource InverseBooleanToVisibilityConverter}}" Foreground="{DynamicResource PrimaryBlueBrush}" FontSize="11"/>
+                                        </Button>
+                                    </Grid>
+                                    <PasswordBox x:Name="FormConfirmPasswordBox" Style="{StaticResource ModernPasswordStyle}"
+                                                 Height="38" Padding="12,0" VerticalContentAlignment="Center"
+                                                 Visibility="{Binding ShowConfirmPassword, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                                    <TextBox Text="{Binding FormConfirmPassword, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ModernTextBox}"
+                                             Height="38" Padding="12,0" VerticalContentAlignment="Center"
+                                             Visibility="{Binding ShowConfirmPassword, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Device Assignment Matrix Header -->
+                            <Border Background="#1E293B" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,8,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Assigned NVRs &amp; Standalone IP Cameras" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                                        <TextBlock Text="Check the specific devices this user is authorized to access." Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Select All" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource PrimaryBlueBrush}" FontWeight="SemiBold" FontSize="11" Command="{Binding SelectAllDevicesCommand}" Margin="0,0,12,0"/>
+                                        <Button Content="Clear All" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold" FontSize="11" Command="{Binding ClearAllDevicesCommand}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Admin Notice -->
+                            <Border Visibility="{Binding IsAdminRole, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Background="#2E1065" BorderBrush="#8B5CF6" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                                <TextBlock Text="👑 Administrator users automatically have unrestricted access to all NVRs and IP cameras across the system." Foreground="#E9D5FF" FontSize="11" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <!-- Available Devices ItemsControl -->
+                            <ItemsControl ItemsSource="{Binding AvailableDevices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- Checkbox -->
+                                                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+
+                                                <!-- Device Details -->
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding TypeIcon}" Margin="0,0,6,0" FontSize="13"/>
+                                                        <TextBlock Text="{Binding DeviceName}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="12"/>
+                                                        <Border Background="#1E293B" CornerRadius="4" Padding="6,1" Margin="8,0,0,0">
+                                                            <TextBlock Text="{Binding DeviceType}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" FontWeight="SemiBold"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding ConnectionInfo}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="20,2,0,0"/>
+                                                </StackPanel>
+
+                                                <!-- Channels Count Badge -->
+                                                <Border Grid.Column="2" Background="#0F172A" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,4" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ChannelsSummary}" Foreground="{DynamicResource PrimaryBlueBrush}" FontSize="11" FontWeight="SemiBold"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Modal Footer Buttons -->
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Width="100" Height="36" Background="Transparent" BorderBrush="{DynamicResource BorderBrush}" Foreground="{DynamicResource TextPrimaryBrush}" Command="{Binding CancelModalCommand}" Margin="0,0,12,0"/>
+                        <Button Content="💾 Save User &amp; Permissions" Height="36" Padding="16,0" Background="{DynamicResource PrimaryBlueBrush}" BorderBrush="{DynamicResource PrimaryBlueBrush}" Foreground="White" FontWeight="SemiBold" Command="{Binding ConfirmSaveUserCommand}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

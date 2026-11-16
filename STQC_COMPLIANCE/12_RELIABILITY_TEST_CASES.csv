@@ -1,0 +1,10 @@
+Test Case ID,Reliability Domain,Failure Injection Scenario,Recovery Mechanism,Expected Outcome,STQC Assessment Status
+TC-REL-01,Network Resiliency,Physical Ethernet cable disconnect during 16-ch live view,Automatic reconnection loop with exponential backoff (2s to 30s),Tiles display "Reconnecting..."; resume streaming when link restored without crash,PASS
+TC-REL-02,Process Isolation,Forced termination of TvtBridge.exe via Task Manager,Desktop watchdog monitors heartbeat on localhost:5001,Vms.Desktop detects bridge loss, respawns TvtBridge.exe, and restores streams,PASS
+TC-REL-03,Display Device Reset,Direct3D device lost event (GPU driver reset / DXGI_ERROR_DEVICE_RESET),D3D11 render target recreation handler,VMS recreates Direct3D device context and resumes rendering without black screen,PASS
+TC-REL-04,Operating System Sleep,Windows 11 enters Sleep / Modern Standby and resumes,PowerModes.Resume event handler in WPF,VMS reconnects all active camera sessions upon system wake,PASS
+TC-REL-05,Storage Outage,Local disk full condition during manual snapshot / recording,Disk free space pre-check (< 200 MB threshold),Recording stops safely; warning dialog alerts operator; no file corruption,PASS
+TC-REL-06,Corrupt Config Recovery,devices.json replaced with corrupted null bytes,Automatic backup restoration (.bak file),VMS logs parse error and restores last-known good configuration,PASS
+TC-REL-07,Invalid Packet Injection,Malformed RTSP packets injected into video parser,FFmpeg / native parser defensive bounds checking,Corrupt packets dropped; stream continues without memory fault,PASS
+TC-REL-08,Long-Duration Endurance,72-hour continuous 16-channel soak test,Periodic GC heap compaction & buffer recycling,Zero crashes, zero memory leaks, continuous rendering maintained,PASS
+

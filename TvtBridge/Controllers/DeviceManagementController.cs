@@ -110,7 +110,7 @@ namespace TvtBridge.Controllers
             if (input["password"] != null) 
             {
                 string newPass = input["password"]!.GetValue<string>();
-                if (existing.Password != newPass && newPass != "****") { existing.Password = newPass; }
+                if (existing.Password != newPass && newPass != "****" && newPass != "********") { existing.Password = newPass; }
             }
             if (input["cloudId"] != null) existing.CloudId = input["cloudId"]!.GetValue<string>();
             if (input["remoteIpAddress"] != null) existing.RemoteIpAddress = input["remoteIpAddress"]!.GetValue<string>();

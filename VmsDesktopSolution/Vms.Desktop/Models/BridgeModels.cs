@@ -17,6 +17,12 @@ namespace Vms.Desktop.Models
         [JsonPropertyName("role")]
         public string Role { get; set; } = "Viewer";
 
+        [JsonPropertyName("password")]
+        public string? Password { get; set; }
+
+        [JsonPropertyName("assignedDeviceIds")]
+        public System.Collections.Generic.List<string> AssignedDeviceIds { get; set; } = new();
+
         [JsonPropertyName("createdAt")]
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
@@ -53,6 +59,9 @@ namespace Vms.Desktop.Models
         [JsonPropertyName("ipAddress")]
         public string IpAddress { get; set; } = "";
 
+        [JsonPropertyName("cloudId")]
+        public string? CloudId { get; set; }
+
         [JsonPropertyName("port")]
         public int Port { get; set; }
     }
@@ -70,5 +79,20 @@ namespace Vms.Desktop.Models
 
         [JsonPropertyName("isOnline")]
         public bool IsOnline { get; set; }
+    }
+
+    public class UpdateCheckResult
+    {
+        [JsonPropertyName("success")]
+        public bool Success { get; set; }
+
+        [JsonPropertyName("version")]
+        public string Version { get; set; } = "";
+
+        [JsonPropertyName("releaseNotes")]
+        public string ReleaseNotes { get; set; } = "";
+
+        [JsonPropertyName("downloadUrl")]
+        public string DownloadUrl { get; set; } = "";
     }
 }

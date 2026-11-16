@@ -75,8 +75,9 @@ namespace TvtBridge.Services
                 var sdkInfo = loginResult.DeviceInfo ?? new NET_SDK_DEVICEINFO();
 
                 // 2. Extract Device Metadata
-                int channels = (int)sdkInfo.localVideoInputNum > 0 ? (int)sdkInfo.localVideoInputNum : ((int)sdkInfo.videoInputNum > 0 ? (int)sdkInfo.videoInputNum : 32);
-                string deviceType = (sdkInfo.deviceType == 1 || channels > 1) ? "nvr" : "camera";
+                bool isIpc = sdkInfo.deviceType == (byte)NET_SDK_DEVICE_TYPE.NET_SDK_IPCAMERA;
+                int channels = isIpc ? 1 : ((int)sdkInfo.localVideoInputNum > 0 ? (int)sdkInfo.localVideoInputNum : ((int)sdkInfo.videoInputNum > 0 ? (int)sdkInfo.videoInputNum : 32));
+                string deviceType = isIpc ? "camera" : "nvr";
                 string model = sdkInfo.szSN != null ? Encoding.UTF8.GetString(sdkInfo.szSN).TrimEnd('\0').Trim() : "Unknown";
 
                 // 3. Probe Channels (Get real names)

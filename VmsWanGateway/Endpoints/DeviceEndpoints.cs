@@ -38,6 +38,24 @@ public static class DeviceEndpoints
             return Results.Stream(content, "application/json");
         });
 
+        // POST /wan/device/add  [Admin only]
+        group.MapPost("/add", async ([FromBody] JsonNode body, TvtBridgeClient bridge, HttpContext httpContext, CancellationToken ct) =>
+        {
+            var resp = await bridge.ProxyPostAsync("/api/device/add", JsonContent.Create(body), ct);
+            httpContext.Response.StatusCode = (int)resp.StatusCode;
+            var content = await resp.Content.ReadAsStreamAsync(ct);
+            return Results.Stream(content, "application/json");
+        }).RequireAuthorization("AdminOnly");
+
+        // POST /wan/device/add-nat  [Admin only] — Verify & add P2P/NAT device by serial number
+        group.MapPost("/add-nat", async ([FromBody] JsonNode body, TvtBridgeClient bridge, HttpContext httpContext, CancellationToken ct) =>
+        {
+            var resp = await bridge.ProxyPostAsync("/api/device/add-nat", JsonContent.Create(body), ct);
+            httpContext.Response.StatusCode = (int)resp.StatusCode;
+            var content = await resp.Content.ReadAsStreamAsync(ct);
+            return Results.Stream(content, "application/json");
+        }).RequireAuthorization("AdminOnly");
+
         // PUT /wan/device/{deviceId}  [Admin only]
         group.MapPut("/{deviceId}", async (string deviceId, [FromBody] JsonNode body, TvtBridgeClient bridge, CancellationToken ct) =>
         {

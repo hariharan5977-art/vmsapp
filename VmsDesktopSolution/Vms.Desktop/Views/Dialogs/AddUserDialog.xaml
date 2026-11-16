@@ -1,10 +1,10 @@
 <Window x:Class="Vms.Desktop.Views.Dialogs.AddUserDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Style="{StaticResource DialogWindowStyle}"
         Title="Add User" Height="450" Width="400"
         WindowStartupLocation="CenterOwner"
-        AllowsTransparency="True" WindowStyle="None">
+        WindowStyle="None" ResizeMode="NoResize"
+        Background="{DynamicResource BgDarkBrush}">
     <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource BgDarkBrush}">
         <Grid Margin="30">
             <Grid.RowDefinitions>
@@ -24,11 +24,11 @@
                 <TextBlock Text="Username" Style="{StaticResource StandardLabel}"/>
                 <TextBox x:Name="UsernameBox" Style="{StaticResource ModernTextBox}" Margin="0,0,0,20"/>
 
-                <TextBlock Text="Email Address" Style="{StaticResource StandardLabel}"/>
-                <TextBox x:Name="EmailBox" Style="{StaticResource ModernTextBox}" Margin="0,0,0,20"/>
+                <TextBlock Text="Password" Style="{StaticResource StandardLabel}"/>
+                <PasswordBox x:Name="PasswordBox" Style="{StaticResource ModernPasswordStyle}" Margin="0,0,0,20"/>
 
                 <TextBlock Text="Role" Style="{StaticResource StandardLabel}"/>
-                <ComboBox x:Name="RoleBox" Style="{StaticResource ModernTextBox}" Margin="0,0,0,20">
+                <ComboBox x:Name="RoleBox" Height="40" Margin="0,0,0,20">
                     <ComboBoxItem Content="Admin" IsSelected="True"/>
                     <ComboBoxItem Content="Operator"/>
                     <ComboBoxItem Content="Viewer"/>

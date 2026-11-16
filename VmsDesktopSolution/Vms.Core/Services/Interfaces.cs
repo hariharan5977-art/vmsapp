@@ -24,12 +24,21 @@ namespace Vms.Core.Services
         // Returns a handle/session key for the live stream
         string StartLive(DeviceInfo device, int channelIndex, StreamType streamType, IntPtr hwnd);
         void RequestStopLive(string sessionKey);
+        
+        /// <summary>
+        /// Seamlessly switches stream quality on an existing session.
+        /// Starts the new quality stream first, stops the old one only after the new one
+        /// is confirmed playing. Returns the new session key, or the old one if switch failed.
+        /// </summary>
+        string SwitchStreamQuality(string currentSessionKey, DeviceInfo device, int channelIndex, StreamType newStreamType, IntPtr hwnd);
+        
         void PtzControl(DeviceInfo device, int channelIndex, int command, int speed, bool stop);
         void PtzPreset(DeviceInfo device, int channelIndex, int command, int presetIndex);
         void SetAudio(string sessionKey, bool enable, int volume = 50);
         bool CaptureSnapshot(string sessionKey, string filePath);
         bool StartTalk(DeviceInfo device, int channelIndex);
         void StopTalk(DeviceInfo device);
+        bool ToggleLightAlarm(DeviceInfo device, int channelIndex, bool enable);
         /// <summary>
         /// Force-mutes ALL active live stream sessions.
         /// Call this after enabling playback audio to prevent SDK-level audio bleed

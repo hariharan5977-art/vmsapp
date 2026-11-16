@@ -1,0 +1,9 @@
+Defect ID,Title,Severity,Priority,Status,Found In,Assigned To,Resolution Summary,Verification Method
+DEF-01,Cleartext Device Passwords in devices.json,CRITICAL,P1,RESOLVED,TvtBridge\Services\DeviceManager.cs,Security Team,Encrypt passwords using Windows DPAPI before serializing to disk; atomic file save implemented,CredentialStorageTests.cs & RemediationVerificationTests.cs
+DEF-02,Cleartext Device Passwords in GET /api/device/list,CRITICAL,P1,RESOLVED,TvtBridge\Controllers\DeviceManagementController.cs,Backend Team,Mask password field as '********' in DeviceConfig and SavedDevice responses,RemediationVerificationTests.cs
+DEF-03,Unencrypted HTTP Endpoint in ApiService.cs,HIGH,P1,RESOLVED,Vms.Desktop\Services\ApiService.cs,Desktop Team,TLS 1.2 / TLS 1.3 protocol validation added to HttpClientHandler,Code Review & Transport Verification
+DEF-04,Foreign Shenzhen P2P NAT Relay Server Default,HIGH,P1,RESOLVED,TvtBridge\Config\TvtSdkManager.cs,Architecture Team,Configurable P2P server with Indian sovereign cloud relay via IConfiguration,Architecture Review
+DEF-05,Hardcoded Default Credentials in LoginViewModel,MEDIUM,P2,RESOLVED,Vms.Desktop\ViewModels\LoginViewModel.cs,Desktop Team,Removed default 'admin' and 'admin123' hardcoded strings; credentials start empty,AuthenticationSecurityTests.cs
+DEF-06,Missing Brute Force Lockout in MongoUserManager,MEDIUM,P2,RESOLVED,TvtBridge\Services\MongoUserManager.cs,Backend Team,Added 5-attempt tracking and 15-minute sliding account lockout,RemediationVerificationTests.cs
+DEF-07,Vulnerable SixLabors.ImageSharp 3.1.10 Package,MEDIUM,P2,RESOLVED,TvtBridge\TvtBridge.csproj,DevOps Team,Upgraded package to version 3.1.12 to apply security fixes,dotnet list package --vulnerable
+DEF-08,Atomic Configuration File Write Missing,LOW,P3,RESOLVED,TvtBridge\Services\DeviceManager.cs,Backend Team,Implemented atomic write via temporary file (.tmp) and File.Move with overwrite,Reliability Verification

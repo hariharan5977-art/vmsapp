@@ -171,8 +171,30 @@ namespace TvtBridge.Services
             if (result.Success)
             {
                 var sessionId = Guid.NewGuid().ToString();
-                string devType = result.DeviceInfo?.deviceType == 1 ? "nvr" : "camera";
-                int channels = result.DeviceInfo?.videoInputNum ?? 32;
+                string devType = "nvr";
+                if (result.DeviceInfo != null)
+                {
+                    devType = (result.DeviceInfo.Value.deviceType == (byte)NET_SDK_DEVICE_TYPE.NET_SDK_IPCAMERA) ? "camera" : "nvr";
+                }
+                else if (device != null && !string.IsNullOrEmpty(device.Type))
+                {
+                    devType = device.Type;
+                }
+
+                int channels = 1;
+                if (result.DeviceInfo != null)
+                {
+                    bool isIpc = result.DeviceInfo.Value.deviceType == (byte)NET_SDK_DEVICE_TYPE.NET_SDK_IPCAMERA;
+                    channels = isIpc ? 1 : ((int)result.DeviceInfo.Value.videoInputNum > 0 ? (int)result.DeviceInfo.Value.videoInputNum : 32);
+                }
+                else if (device != null && device.Channels > 0)
+                {
+                    channels = device.Channels;
+                }
+                else
+                {
+                    channels = (devType == "camera") ? 1 : 32;
+                }
 
                 var session = new SessionInfo(result.Handle, device.IpAddress, device.Port, device.Username, device.Password, DateTime.UtcNow, channels, devType, device.CloudId ?? "", device.Id, NET_SDK_CONNECT_TYPE.NET_SDK_CONNECT_TCP, device.WhitelistedChannelIndices);
                 _sessions[sessionId] = session;
@@ -261,14 +283,6 @@ namespace TvtBridge.Services
             var device = _deviceManager.GetById(deviceId);
             if (device == null) return false;
 
-            // Prevent background sync collision (Error 9) if the device is actively streaming
-            var liveStreamService = _serviceProvider.GetService(typeof(ITvtLiveStreamService)) as ITvtLiveStreamService;
-            if (liveStreamService != null && liveStreamService.HasActiveStreams(deviceId))
-            {
-                _logger.LogInformation($"[Sync] Skipping sync for device {device.Name} ({deviceId}) because it has active live streams.");
-                return false;
-            }
-
             _logger.LogInformation($"[Sync] Starting sync for device {device.Name} ({device.IpAddress})");
 
             var loginRes = await LoginAsync(
@@ -349,13 +363,11 @@ namespace TvtBridge.Services
                     bool existingHasCustomNames = device.ChannelsList != null && device.ChannelsList.Any(c => 
                         !string.IsNullOrWhiteSpace(c.Name) && 
                         !c.Name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) && 
-                        !c.Name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase) && 
                         !c.Name.StartsWith("CH", StringComparison.OrdinalIgnoreCase));
 
                     bool newHasCustomNames = channels.Any(c => 
                         !string.IsNullOrWhiteSpace(c.Name) && 
                         !c.Name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) && 
-                        !c.Name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase) && 
                         !c.Name.StartsWith("CH", StringComparison.OrdinalIgnoreCase));
 
                     if (existingHasCustomNames && !newHasCustomNames)
@@ -1073,17 +1085,15 @@ namespace TvtBridge.Services
                     // 2. OR has a custom user-defined name (anything other than "Channel X")
                     // 3. OR is a standalone IPC/Camera device.
                     
-                    bool isGenericName = name.StartsWith("Channel", StringComparison.OrdinalIgnoreCase) || 
-                                         name.StartsWith("CH", StringComparison.OrdinalIgnoreCase) ||
-                                         name.StartsWith("Camera", StringComparison.OrdinalIgnoreCase);
+                    bool isGenericName = string.IsNullOrWhiteSpace(name);
 
                     bool isConfiguredIpc = ipcMap.ContainsKey(i);
 
                     bool isWhitelisted = session.WhitelistedIndices != null && session.WhitelistedIndices.Contains(i);
 
-                    if (isNvrType && isGenericName && !isConfiguredIpc && !isWhitelisted)
+                    if (isNvrType && isGenericName && !isConfiguredIpc && !isWhitelisted && i >= session.ChannelCount)
                     {
-                        continue; // Hide empty/unconfigured slots unless they are explicitly whitelisted
+                        continue; // Hide empty/unconfigured slots beyond channel count
                     }
 
                     // Source C: RTSP Verification

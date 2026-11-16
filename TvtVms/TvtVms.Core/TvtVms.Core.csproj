@@ -8,6 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Platforms>x64</Platforms>
     <RootNamespace>TvtVms.Core</RootNamespace>
+    <AssemblyName>VmsBridge.Core</AssemblyName>
   </PropertyGroup>
 
   <!-- Native TVT SDK managed wrapper — your existing DLL -->

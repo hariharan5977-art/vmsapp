@@ -87,11 +87,15 @@ namespace Vms.Desktop.Views
         private void LiveTileControl_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
             if (e.OldValue is LiveTileViewModel oldVm)
+            {
                 oldVm.PropertyChanged -= TileVm_PropertyChanged;
+                oldVm.RestartStreamRequested -= OnRestartStreamRequested;
+            }
             
             if (e.NewValue is LiveTileViewModel newVm)
             {
                 newVm.PropertyChanged += TileVm_PropertyChanged;
+                newVm.RestartStreamRequested += OnRestartStreamRequested;
 
                 // Restore this tile's own zoom from its ViewModel
                 this.Dispatcher.BeginInvoke(new Action(() => ApplyVmZoomToSurface(newVm)),
@@ -100,6 +104,69 @@ namespace Vms.Desktop.Views
                 if (newVm.ActiveChannel != null)
                     StartStream(newVm.ActiveChannel);
             }
+        }
+
+        /// <summary>
+        /// Called when the ViewModel requests a stream quality switch.
+        /// Uses SwitchStreamQuality for a seamless hot-swap: starts new quality stream
+        /// first, stops old one only after new is confirmed — no black screen gap.
+        /// </summary>
+        private void OnRestartStreamRequested()
+        {
+            if (DataContext is not LiveTileViewModel tileVm) return;
+            if (tileVm.ActiveChannel == null) return;
+            if (tileVm.ActiveChannel.ParentDevice == null) return;
+
+            // Capture everything needed for the background task on the UI thread.
+            string oldSessionKey = tileVm.SessionKey;
+            var channel = tileVm.ActiveChannel;
+            StreamType newStreamType = tileVm.CurrentStreamType;
+            IntPtr hwnd = _vlcSurface.Handle;
+
+            if (hwnd == IntPtr.Zero) return;
+
+            if (string.IsNullOrEmpty(oldSessionKey))
+            {
+                StartStream(channel);
+                return;
+            }
+
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] SwitchQuality to {newStreamType} for {channel.Name}");
+
+                    // Seamless hot-swap: new quality stream starts while old stream plays.
+                    // Old stream is only stopped after new one is confirmed active.
+                    string newKey = ServiceLocator.LiveService.SwitchStreamQuality(
+                        oldSessionKey, channel.ParentDevice, channel.ChannelIndex, newStreamType, hwnd);
+
+                    // Use BeginInvoke (non-blocking) — background thread should not wait
+                    // on the Dispatcher since the Dispatcher may be processing other work.
+                    this.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (DataContext is LiveTileViewModel vm && vm.ActiveChannel == channel)
+                        {
+                            // Only update session key if the new stream is different from old.
+                            // If SwitchStreamQuality returned oldSessionKey (failure fallback),
+                            // SessionKey is already correct — no change needed.
+                            if (!string.IsNullOrEmpty(newKey) && newKey != vm.SessionKey)
+                            {
+                                vm.SessionKey = newKey;
+                                ServiceLocator.LiveService.SetAudio(newKey, !vm.IsMuted, 100);
+                                System.Diagnostics.Debug.WriteLine($"[LiveTile] Quality switched. Key={newKey}");
+                            }
+                            var liveVm = FindParentLiveViewModel();
+                            liveVm?.UpdatePlayingStates();
+                        }
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] SwitchQuality exception: {ex.Message}");
+                }
+            });
         }
 
         private void TileVm_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -134,8 +201,17 @@ namespace Vms.Desktop.Views
         {
             if (!string.IsNullOrEmpty(tileVm.SessionKey))
             {
-                global::Vms.Desktop.ServiceLocator.LiveService.RequestStopLive(tileVm.SessionKey);
+                string keyToStop = tileVm.SessionKey;
                 tileVm.SessionKey = string.Empty;
+
+                // Run on background thread: RequestStopLive is now synchronous
+                // and blocks until NET_SDK_StopLivePlay completes. Calling it here
+                // on the UI thread would freeze the interface.
+                Task.Run(() =>
+                {
+                    try { global::Vms.Desktop.ServiceLocator.LiveService.RequestStopLive(keyToStop); }
+                    catch { }
+                });
 
                 // Sync indicator state: stream stopped, so clear live-playing flags
                 var liveVm = FindParentLiveViewModel();
@@ -148,11 +224,16 @@ namespace Vms.Desktop.Views
             if (channel.ParentDevice == null) return;
             if (DataContext is not LiveTileViewModel tileVm) return;
 
-            StopExistingStream(tileVm);
+            // Grab the old session key BEFORE clearing it, so the background task
+            // can stop the old stream first, then start the new one — all sequentially
+            // on the same background thread. This prevents concurrent Stop+Start calls
+            // into the native SDK on the same HWND, which caused internal SDK deadlock.
+            string oldSessionKey = tileVm.SessionKey;
 
+            // Clear UI state immediately so we don't double-stop
+            tileVm.SessionKey = string.Empty;
             tileVm.ActiveChannel = channel;
             tileVm.Title = channel.Name;
-            tileVm.SessionKey = string.Empty;
 
             // Force handle creation with real dimensions — MUST happen on UI thread
             if (!_vlcSurface.IsHandleCreated)
@@ -176,11 +257,25 @@ namespace Vms.Desktop.Views
             StreamType primaryType = tileVm.CurrentStreamType;
             StreamType secondaryType = (primaryType == StreamType.Main) ? StreamType.Sub : StreamType.Main;
 
-            // Run blocking SDK login + stream start on a background thread so we never freeze the UI.
-            // SDK login can take up to 12 seconds; blocking the UI thread also starves the WinForms
-            // message pump inside WindowsFormsHost, which prevents the SDK from rendering to the HWND.
+            // Run blocking SDK stop + start on a SINGLE background thread so they are
+            // always sequential. Stop must fully complete before the new LivePlay begins,
+            // otherwise both sessions fight over the same HWND inside the native SDK.
             _ = Task.Run(() =>
             {
+                // 1. Stop old stream first (if any)
+                if (!string.IsNullOrEmpty(oldSessionKey))
+                {
+                    try
+                    {
+                        ServiceLocator.LiveService.RequestStopLive(oldSessionKey);
+                        System.Diagnostics.Debug.WriteLine($"[LiveTile][BG] Stopped old session {oldSessionKey}");
+                        // Small pause to let the SDK fully release the HWND renderer
+                        // before attaching a new player session to the same window.
+                        Thread.Sleep(150);
+                    }
+                    catch { }
+                }
+
                 string sessionKey = string.Empty;
                 try
                 {
@@ -242,10 +337,13 @@ namespace Vms.Desktop.Views
                         else
                         {
                             System.Diagnostics.Debug.WriteLine($"[LiveTile] ERROR: Stream failed for {channel.Name}");
-                            
-                            // We no longer mark the device/channel as Offline here just because a stream failed.
-                            // The real-time connectivity is managed by SuperVmsMainViewModel's probing logic.
-                            // This prevents "false offline" reports when a camera is reachable but a stream limit is hit.
+                            vm.IsStreamFailed = true;
+                            channel.IsOnline = false;
+                            var liveVm = FindParentLiveViewModel();
+                            if (liveVm != null)
+                            {
+                                liveVm.UpdatePlayingStates();
+                            }
                         }
                     }
                     else

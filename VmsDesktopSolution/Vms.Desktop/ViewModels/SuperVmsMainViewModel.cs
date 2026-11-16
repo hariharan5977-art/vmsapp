@@ -27,7 +27,9 @@ namespace Vms.Desktop.ViewModels
         {
             try
             {
-                string path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, logName);
+                var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ColorOnVms", "Logs");
+                if (!System.IO.Directory.Exists(dir)) System.IO.Directory.CreateDirectory(dir);
+                string path = System.IO.Path.Combine(dir, logName);
                 string logLine = $"[{DateTime.Now:HH:mm:ss.fff}] {message}";
                 System.IO.File.AppendAllText(path, logLine + Environment.NewLine);
             }
@@ -48,6 +50,11 @@ namespace Vms.Desktop.ViewModels
 
         private bool _isLoggedIn = false;
         public bool IsLoggedIn { get => _isLoggedIn; set { _isLoggedIn = value; OnPropertyChanged(); } }
+
+        private string _currentUserName = "Admin";
+        public string CurrentUserName { get => _currentUserName; set { _currentUserName = value; OnPropertyChanged(); OnPropertyChanged(nameof(CurrentUserInitials)); } }
+
+        public string CurrentUserInitials => !string.IsNullOrEmpty(CurrentUserName) ? CurrentUserName.Substring(0, Math.Min(2, CurrentUserName.Length)).ToUpper() : "AD";
 
         private bool _isAppInitialized = false;
         public bool IsAppInitialized { get => _isAppInitialized; set { _isAppInitialized = value; OnPropertyChanged(); } }
@@ -120,6 +127,11 @@ namespace Vms.Desktop.ViewModels
         private readonly IDeviceService _deviceService;
         private readonly IIpCameraProbeService _probeService;
         private string? _currentUserId;
+        private string _currentLoginUsername = string.Empty;
+        private List<string> _currentUserAssignedDevices = new();
+        private string _currentUserRole = "Administrator";
+        public string CurrentUserRole { get => _currentUserRole; set { _currentUserRole = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsAdmin)); } }
+        public bool IsAdmin => _currentUserRole.Equals("Admin", StringComparison.OrdinalIgnoreCase) || _currentUserRole.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
 
         public ICommand NavigateCommand { get; }
         public ICommand LoadRealDevicesCommand { get; }
@@ -145,7 +157,11 @@ namespace Vms.Desktop.ViewModels
             PlaybackViewModel = new PlaybackViewModel(Devices);
             
             LogToFile("Creating DashboardViewModel...");
-            _dashboardViewModel = new DashboardViewModel(Devices);
+            _dashboardViewModel = new DashboardViewModel(Devices, () => 
+            {
+                Navigate("Settings");
+                SettingsViewModel.SelectedTabIndex = 2;
+            });
 
             _probeService = ServiceLocator.ProbeService;
             _deviceService = ServiceLocator.DeviceService;
@@ -161,6 +177,7 @@ namespace Vms.Desktop.ViewModels
             _dashboardView = new DashboardView { DataContext = _dashboardViewModel };
             _devicesView = new DevicesView { DataContext = this };
             _settingsView = new SettingsView { DataContext = SettingsViewModel };
+            SettingsViewModel.TestToastRequested += (title, msg, type) => ShowToast(title, msg, type);
 
             LoginViewModel.OnLoginSuccess += (user, apiService) =>
             {
@@ -198,25 +215,73 @@ namespace Vms.Desktop.ViewModels
                     });
                 }
 
-                // IMPORTANT: Always use the actual user.Id for device scoping.
-                // Setting this to null would cause LoadRealDevices() to fetch ALL devices
-                // from ALL users (no ?ownerId= on URL), overloading the SDK with connections.
-                // The "remote" pseudo-user has Id="remote", so we only show all for that case.
-                _currentUserId = (user.Id == "remote") ? null : user.Id;
+                _currentUserId = user.Id;
+                _currentLoginUsername = user.Username ?? string.Empty;
+                _currentUserName = !string.IsNullOrEmpty(user.DisplayName) ? user.DisplayName : user.Username;
+                _currentUserRole = user.Role ?? "Viewer";
+                _currentUserAssignedDevices = user.AssignedDeviceIds != null ? new List<string>(user.AssignedDeviceIds) : new List<string>();
+                CurrentUserName = _currentUserName;
+                CurrentUserRole = _currentUserRole;
+                OnPropertyChanged(nameof(CurrentUserName));
+                OnPropertyChanged(nameof(CurrentUserRole));
+                OnPropertyChanged(nameof(CurrentUserInitials));
+                OnPropertyChanged(nameof(IsAdmin));
+
+                // Load real users list (Admin sees user management page)
+                _ = Task.Run(async () =>
+                {
+                    try { await _usersViewModel.LoadUsersAsync(); } catch { }
+                });
+
+                // Check for updates
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var update = await apiService.GetUpdateCheckAsync();
+                        if (update != null && update.Success)
+                        {
+                            var currentVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.4.5";
+                            if (update.Version != currentVersion)
+                            {
+                                _dashboardViewModel.TriggerUpdateNotification(update.Version, update.ReleaseNotes);
+                            }
+                        }
+                    }
+                    catch { }
+                });
+
 
                 // Hook remote SignalR events (only fires when in remote mode)
                 apiService.OnAlarmReceived += alarm =>
                 {
-                    var localAlarm = new Vms.Core.Models.AlarmInfo
+                    var dispatcher = global::System.Windows.Application.Current?.Dispatcher;
+                    dispatcher?.Invoke(() =>
                     {
-                        DeviceId = alarm.DeviceId,
-                        DeviceName = alarm.DeviceId,
-                        AlarmType = alarm.AlarmType,
-                        Channel = alarm.Channel,
-                        Timestamp = alarm.Timestamp
-                    };
-                    _alarmViewModel.AddAlarm(localAlarm);
-                    OnAlarmReceived(localAlarm);
+                        var devNode = Devices.FirstOrDefault(d => 
+                            string.Equals(d.Id, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) || 
+                            string.Equals(d.Name, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(d.IpAddress, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(d.CloudId, alarm.DeviceId, StringComparison.OrdinalIgnoreCase));
+
+                        // If user is non-admin and does not have this device assigned, discard the alarm
+                        if (devNode == null && !IsAdmin) return;
+
+                        string devName = devNode?.Name ?? alarm.DeviceId;
+
+                        var localAlarm = new Vms.Core.Models.AlarmInfo
+                        {
+                            DeviceId = alarm.DeviceId,
+                            DeviceName = devName,
+                            AlarmType = alarm.AlarmType,
+                            Channel = alarm.Channel,
+                            Timestamp = alarm.Timestamp
+                        };
+                        _alarmViewModel.AddAlarm(localAlarm);
+                        _dashboardViewModel?.OnAlarmReceived(localAlarm);
+                        _dashboardViewModel?.SyncFromAlarmLogs(_alarmViewModel.AlarmLogs);
+                        OnAlarmReceived(localAlarm);
+                    });
                 };
 
                 apiService.OnDeviceStatusChanged += statusDto =>
@@ -364,7 +429,21 @@ namespace Vms.Desktop.ViewModels
 
             _deviceService.AlarmReceived += (alarm) =>
             {
+                var devNode = Devices.FirstOrDefault(d => 
+                    string.Equals(d.Id, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) || 
+                    string.Equals(d.Name, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(d.IpAddress, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(d.CloudId, alarm.DeviceId, StringComparison.OrdinalIgnoreCase));
+
+                // If user is non-admin and does not have this device assigned, discard the alarm
+                if (devNode == null && !IsAdmin) return;
+
+                if (devNode != null && !string.IsNullOrWhiteSpace(devNode.Name))
+                    alarm.DeviceName = devNode.Name;
+
                 _alarmViewModel.AddAlarm(alarm);
+                _dashboardViewModel?.OnAlarmReceived(alarm);
+                _dashboardViewModel?.SyncFromAlarmLogs(_alarmViewModel.AlarmLogs);
                 OnAlarmReceived(alarm);
             };
 
@@ -453,6 +532,21 @@ namespace Vms.Desktop.ViewModels
                     LogToFile("LoadRealDevices: Fetching from ApiService...");
                     bridgeDevices = await ServiceLocator.ApiService.GetDevices<Vms.Desktop.ViewModels.BridgeDeviceStatusDto>(_currentUserId);
                     LogToFile($"LoadRealDevices: Fetched {bridgeDevices?.Count ?? 0} devices from API.");
+
+                    // If API returned 0 devices and we are non-admin or in remote mode, fallback to all known devices
+                    if ((bridgeDevices == null || bridgeDevices.Count == 0))
+                    {
+                        try
+                        {
+                            var allDevs = await ServiceLocator.ApiService.GetDevices<BridgeDeviceStatusDto>("all");
+                            if (allDevs != null && allDevs.Count > 0)
+                            {
+                                bridgeDevices = allDevs;
+                            }
+                        }
+                        catch { }
+                    }
+
                     if (bridgeDevices != null)
                     {
                         foreach (var d in bridgeDevices)
@@ -484,7 +578,76 @@ namespace Vms.Desktop.ViewModels
 
                             if (d.ChannelsList != null && d.ChannelsList.Count > 0) dev.Tag = d.ChannelsList;
                             return dev;
-                        }).ToList() ?? new();
+                        }).ToList() ?? new List<Vms.Core.Models.DeviceInfo>();
+
+                    // ── RBAC Hardware Scoping for Non-Admin Users ──────────────
+                    if (!IsAdmin)
+                    {
+                        var assignedList = new List<string>(_currentUserAssignedDevices);
+                        if (assignedList.Count == 0 && ServiceLocator.ApiService.CurrentUser?.AssignedDeviceIds != null)
+                        {
+                            assignedList.AddRange(ServiceLocator.ApiService.CurrentUser.AssignedDeviceIds);
+                        }
+
+                        if (assignedList.Count == 0)
+                        {
+                            var currentUserRecord = _usersViewModel.Users.FirstOrDefault(u => 
+                                (!string.IsNullOrEmpty(u.Id) && u.Id == _currentUserId) || 
+                                (!string.IsNullOrEmpty(_currentLoginUsername) && u.Username.Equals(_currentLoginUsername, StringComparison.OrdinalIgnoreCase)) ||
+                                (!string.IsNullOrEmpty(_currentUserName) && u.Username.Equals(_currentUserName, StringComparison.OrdinalIgnoreCase)) ||
+                                (!string.IsNullOrEmpty(_currentUserName) && u.Email.Equals(_currentUserName, StringComparison.OrdinalIgnoreCase)));
+                            if (currentUserRecord?.AssignedDeviceIds != null)
+                            {
+                                assignedList.AddRange(currentUserRecord.AssignedDeviceIds);
+                            }
+                        }
+
+                        if (assignedList.Count == 0)
+                        {
+                            string[] searchPaths = new[]
+                            {
+                                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TvtBridge", "local_users.json"),
+                                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ColorOnVms", "local_users.json"),
+                                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VmsEnterprise", "local_users.json"),
+                                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "local_users.json")
+                            };
+                            foreach (var p in searchPaths)
+                            {
+                                if (System.IO.File.Exists(p))
+                                {
+                                    try
+                                    {
+                                        var json = System.IO.File.ReadAllText(p);
+                                        var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                                        var users = System.Text.Json.JsonSerializer.Deserialize<List<Vms.Desktop.Models.SavedUser>>(json, opts);
+                                        var u = users?.FirstOrDefault(x => 
+                                            (!string.IsNullOrEmpty(x.Id) && x.Id == _currentUserId) || 
+                                            (!string.IsNullOrEmpty(_currentLoginUsername) && x.Username.Equals(_currentLoginUsername, StringComparison.OrdinalIgnoreCase)) ||
+                                            (!string.IsNullOrEmpty(_currentUserName) && x.Username.Equals(_currentUserName, StringComparison.OrdinalIgnoreCase)) ||
+                                            (!string.IsNullOrEmpty(_currentUserName) && !string.IsNullOrEmpty(x.DisplayName) && x.DisplayName.Equals(_currentUserName, StringComparison.OrdinalIgnoreCase)));
+                                        if (u?.AssignedDeviceIds != null && u.AssignedDeviceIds.Count > 0)
+                                        {
+                                            assignedList.AddRange(u.AssignedDeviceIds);
+                                            break;
+                                        }
+                                    }
+                                    catch { }
+                                }
+                            }
+                        }
+
+                        if (assignedList.Count > 0)
+                        {
+                            var assignedSet = new HashSet<string>(assignedList, StringComparer.OrdinalIgnoreCase);
+                            devicesToLoad = devicesToLoad.Where(d => 
+                                assignedSet.Contains(d.Id) || 
+                                assignedSet.Contains(d.Name) || 
+                                (!string.IsNullOrEmpty(d.IpAddress) && assignedSet.Contains(d.IpAddress)) ||
+                                (!string.IsNullOrEmpty(d.CloudId) && assignedSet.Contains(d.CloudId))
+                            ).ToList();
+                            LogToFile($"LoadRealDevices: Scoped to {devicesToLoad.Count} devices for non-admin user {_currentUserName}.");
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -637,9 +800,19 @@ namespace Vms.Desktop.ViewModels
             }
             else if (isNvrOrDvr)
             {
-                // NOTE: We no longer generate hardcoded "Channel X" fallbacks here. 
-                // We rely strictly on the Bridge-filtered channel list or the background sync to populate this.
-                // This prevents the UI from showing 32 generic offline slots.
+                int chCount = device.ChannelCount > 0 ? device.ChannelCount : 1;
+                for (int i = 0; i < chCount; i++)
+                {
+                    node.Channels.Add(new ChannelNodeViewModel
+                    {
+                        Name = $"{device.Name} CH{i + 1}",
+                        DeviceId = device.Id,
+                        ChannelIndex = i,
+                        Id = $"{device.Id}_{i}",
+                        IsOnline = node.IsOnline,
+                        ParentDevice = device
+                    });
+                }
             }
             else if (device.Type?.ToLower() == "camera" || device.Type?.ToLower() == "ipc" || device.Type?.ToLower() == "ptz")
             {
@@ -773,9 +946,20 @@ namespace Vms.Desktop.ViewModels
             else if (target == "Live") { CurrentView = _liveView; CurrentPageTitle = "Live View"; }
             else if (target == "Playback") { CurrentView = _playbackView; CurrentPageTitle = "Playback View"; }
             else if (target == "Alarms") { CurrentView = _alarmsView; CurrentPageTitle = "Real-time Alarms"; }
-            else if (target == "Users") { CurrentView = _usersView; CurrentPageTitle = "User Management"; }
+            else if (target == "Users") 
+            { 
+                _ = _usersViewModel.LoadUsersAsync(); 
+                CurrentView = _usersView; 
+                CurrentPageTitle = "User Management"; 
+            }
             else if (target == "Devices") { CurrentView = _devicesView; CurrentPageTitle = "Device Management"; }
-            else if (target == "Settings") { SettingsViewModel.LoadSettings(); CurrentView = _settingsView; CurrentPageTitle = "Settings"; }
+            else if (target == "Settings") 
+            { 
+                SettingsViewModel.LoadSettings(); 
+                SettingsViewModel.PopulateDevices(Devices);
+                CurrentView = _settingsView; 
+                CurrentPageTitle = "Settings"; 
+            }
         }
 
         public async Task AddDevice()
@@ -796,7 +980,8 @@ namespace Vms.Desktop.ViewModels
                         CloudId = d.CloudId,
                         Type = d.Type,
                         Channels = d.ChannelCount,
-                        OwnerId = _currentUserId ?? "69020ca5e480f349e9c13b3f" // Default for admin setup if no user logged in?
+                        // If admin selected a specific user, assign to that user; otherwise assign to self
+                        OwnerId = dialog.TargetOwnerId ?? _currentUserId ?? "69020ca5e480f349e9c13b3f"
                     };
                     var success = await ServiceLocator.ApiService.AddDevice(dto);
                     if (success)
@@ -857,6 +1042,7 @@ namespace Vms.Desktop.ViewModels
                     // For now, we'll stick to raw HTTP or add the method. 
                     // Let's add UpdateDeviceAsync to ApiService later if needed.
                     // Actually, I'll just fix the URL here to use ServiceLocator.ApiService's base
+                    await ServiceLocator.ApiService.EnsureTokenFreshAsync();
                     using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
                     if (ServiceLocator.ApiService.IsRemoteMode)
                     {
@@ -901,6 +1087,7 @@ namespace Vms.Desktop.ViewModels
             {
                 try
                 {
+                    await ServiceLocator.ApiService.EnsureTokenFreshAsync();
                     using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
                     if (ServiceLocator.ApiService.IsRemoteMode)
                     {
@@ -929,12 +1116,13 @@ namespace Vms.Desktop.ViewModels
             }
         }
 
-        public async Task SyncDevice(DeviceNodeViewModel node)
+        public async Task<bool> SyncDeviceInternal(DeviceNodeViewModel node)
         {
-            if (node == null || node.ParentDevice == null) return;
+            if (node == null || node.ParentDevice == null) return false;
 
             try
             {
+                await ServiceLocator.ApiService.EnsureTokenFreshAsync();
                 using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
                 if (ServiceLocator.ApiService.IsRemoteMode)
                 {
@@ -945,20 +1133,27 @@ namespace Vms.Desktop.ViewModels
 
                 System.Diagnostics.Debug.WriteLine($"[Bridge] Syncing device {node.ParentDevice.Id}: {url}");
                 var response = await http.PostAsync(url, null);
-
-                if (response.IsSuccessStatusCode)
-                {
-                    System.Windows.MessageBox.Show($"Synchronization successful for '{node.Name}'. Reloading list...", "Success", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
-                    LoadRealDevices();
-                }
-                else
-                {
-                    System.Windows.MessageBox.Show($"Failed to synchronize device.", "Sync Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-                }
+                return response.IsSuccessStatusCode;
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"Error during sync: {ex.Message}", "Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                System.Diagnostics.Debug.WriteLine($"[Bridge] Error during sync: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task SyncDevice(DeviceNodeViewModel node)
+        {
+            if (node == null) return;
+            bool ok = await SyncDeviceInternal(node);
+            if (ok)
+            {
+                ShowToast(node.Name, "Device synchronized successfully.", "Success");
+                LoadRealDevices();
+            }
+            else
+            {
+                ShowToast(node.Name, "Failed to synchronize device.", "Warning");
             }
         }
 
@@ -981,7 +1176,14 @@ namespace Vms.Desktop.ViewModels
             global::System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
                 // Find device and specific camera name
-                var deviceNode = Devices.FirstOrDefault(d => d.Id == alarm.DeviceId);
+                var deviceNode = Devices.FirstOrDefault(d => 
+                    string.Equals(d.Id, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) || 
+                    string.Equals(d.Name, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(d.IpAddress, alarm.DeviceId, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(d.CloudId, alarm.DeviceId, StringComparison.OrdinalIgnoreCase));
+
+                if (deviceNode == null && !IsAdmin) return;
+
                 string cameraName = alarm.DeviceName;
                 bool behavesAsNvr = false;
 
@@ -1044,53 +1246,46 @@ namespace Vms.Desktop.ViewModels
         {
             if (notification == null) return;
 
-            var deviceNode = Devices.FirstOrDefault(d => d.Id == notification.DeviceId);
+            // Robust multi-criteria device lookup
+            var deviceNode = Devices.FirstOrDefault(d => 
+                d.Id == notification.DeviceId || 
+                d.Name.Equals(notification.DeviceName, StringComparison.OrdinalIgnoreCase) ||
+                d.Name.Equals(notification.CameraName, StringComparison.OrdinalIgnoreCase) ||
+                d.ParentDevice?.Id == notification.DeviceId ||
+                d.ParentDevice?.CloudId == notification.DeviceId ||
+                d.ParentDevice?.IpAddress == notification.DeviceId)
+                ?? Devices.FirstOrDefault(d => d.Id != "loading");
+
             if (deviceNode == null) return;
 
-            // Find the channel
-            var channel = deviceNode.Channels.FirstOrDefault(c => c.ChannelIndex == notification.ChannelIndex);
-            if (channel == null && (deviceNode.Type?.ToLower().Contains("camera") == true || 
-                                    deviceNode.Type?.ToLower().Contains("ipc") == true || 
-                                    deviceNode.Type?.ToLower().Contains("ptz") == true))
-                channel = deviceNode.Channels.FirstOrDefault() ?? new ChannelNodeViewModel { Name = deviceNode.Name, ChannelIndex = 0, ParentDevice = deviceNode.ParentDevice };
+            // Find matching channel or fallback channel
+            var channel = deviceNode.Channels.FirstOrDefault(c => c.ChannelIndex == notification.ChannelIndex)
+                       ?? deviceNode.Channels.ElementAtOrDefault(notification.ChannelIndex);
+
+            if (channel == null && deviceNode.ParentDevice != null)
+            {
+                string chName = !string.IsNullOrWhiteSpace(notification.CameraName) ? notification.CameraName : $"{deviceNode.Name} CH{notification.ChannelIndex + 1}";
+                channel = new ChannelNodeViewModel
+                {
+                    Name = chName,
+                    ChannelIndex = notification.ChannelIndex,
+                    ParentDevice = deviceNode.ParentDevice,
+                    DeviceId = deviceNode.Id,
+                    IsOnline = deviceNode.IsOnline
+                };
+            }
 
             if (channel != null)
             {
                 Navigate("Playback");
 
-                // 1. Prepare configuration with a small delay to ensure page is mapped
-                global::System.Windows.Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(async () =>
+                global::System.Windows.Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
                 {
-                    await Task.Delay(500); // Wait for transition
-
                     PlaybackViewModel.SelectedDate = notification.Timestamp.Date;
                     PlaybackViewModel.CurrentTime = notification.Timestamp;
 
-                    // 2. Target the channel to a tile
+                    // PlayChannel updates tile, selected channel, triggers SearchAsync and starts playback
                     PlaybackViewModel.PlayChannel(channel);
-
-                    await Task.Delay(1000); // Wait for tile setup and HWND initialization
-
-                    // 3. Force search and wait for recordings to be indexed for navigation
-                    if (PlaybackViewModel.SearchCommand.CanExecute(null))
-                        await PlaybackViewModel.SearchAsync();
-
-                    int retries = 0;
-                    while (PlaybackViewModel.Segments.Count == 0 && retries < 15)
-                    {
-                        await Task.Delay(200);
-                        retries++;
-                    }
-
-                    // 4. Final synchronization: ensure time is correct and trigger play
-                    PlaybackViewModel.CurrentTime = notification.Timestamp;
-
-                    // Small buffer for SDK resources to settle after search
-                    await Task.Delay(500);
-
-                    // 5. Explicitly trigger playback for the active channel/tile using PlayAllSync
-                    if (PlaybackViewModel.PlayCommand.CanExecute(null))
-                        await PlaybackViewModel.PlayCommand.ExecuteAsync(null);
                 }));
             }
         }
@@ -1099,10 +1294,45 @@ namespace Vms.Desktop.ViewModels
         {
             System.Diagnostics.Debug.WriteLine("Logout requested. Redirecting to Login portal.");
 
-            // Set first to ensure UI switch starts
+            // 1. Stop all video streams immediately so live view stops!
+            try
+            {
+                LiveViewModel.StopAll();
+            }
+            catch { }
+            try
+            {
+                PlaybackViewModel.Stop();
+            }
+            catch { }
+
+            // 2. Clear devices, notifications, alarms, dashboard
+            Devices.Clear();
+            Notifications.Clear();
+            _dashboardViewModel.NvrStorages.Clear();
+            _dashboardViewModel.RecentEvents.Clear();
+            _dashboardViewModel.TodayEvents = 0;
+            _dashboardViewModel.TotalDevices = 0;
+            _dashboardViewModel.OnlineDevices = 0;
+            _dashboardViewModel.OfflineDevices = 0;
+            _dashboardViewModel.TotalNvrs = 0;
+            _dashboardViewModel.TotalCameras = 0;
+            _currentUserId = null;
+            _currentLoginUsername = string.Empty;
+            _currentUserAssignedDevices.Clear();
+
+            // 3. Reset user profile display
+            CurrentUserName = "Admin";
+            CurrentUserRole = "Administrator";
+            OnPropertyChanged(nameof(CurrentUserName));
+            OnPropertyChanged(nameof(CurrentUserRole));
+            OnPropertyChanged(nameof(CurrentUserInitials));
+            OnPropertyChanged(nameof(IsAdmin));
+
+            // 4. Set logged in state to false
             IsLoggedIn = false;
 
-            // Clear credentials
+            // 5. Clear credentials
             if (LoginViewModel != null)
             {
                 LoginViewModel.IsLoginBoxVisible = false;
@@ -1152,6 +1382,7 @@ namespace Vms.Desktop.ViewModels
             try
             {
                 // 1. Fetch current device data from Bridge to get existing whitelist
+                await ServiceLocator.ApiService.EnsureTokenFreshAsync();
                 using var http = new HttpClient { BaseAddress = ServiceLocator.ApiService.GetBaseAddress() };
                 if (ServiceLocator.ApiService.IsRemoteMode)
                 {
@@ -1209,11 +1440,17 @@ namespace Vms.Desktop.ViewModels
                 return;
             }
 
+            bool anySuccess = false;
             foreach (var node in nodesToSync)
             {
-                await SyncDevice(node);
+                bool ok = await SyncDeviceInternal(node);
+                if (ok) anySuccess = true;
             }
-            // SyncDevice already calls LoadRealDevices() on success.
+            LoadRealDevices();
+            if (anySuccess)
+            {
+                ShowToast("Sync Complete", "Device channels and names successfully synchronized.", "Success");
+            }
         }
     }
 

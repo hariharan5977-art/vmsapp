@@ -271,9 +271,9 @@ namespace Vms.Desktop.ViewModels
                 
                 if (token.IsCancellationRequested) return;
 
-                Segments.Clear();
                 var dayStart = targetDate;
                 var dayEnd = targetDate.AddDays(1);
+                var newSegments = new List<RecordingSegment>();
 
                 int matches = 0;
                 foreach (var f in files)
@@ -308,7 +308,7 @@ namespace Vms.Desktop.ViewModels
                     else if ((f.RecordType & 0x02) != 0 || (f.RecordType & 0x01) != 0) type = "Regular";
                     else if (f.RecordType != 0) type = "Alarm";
 
-                    Segments.Add(new RecordingSegment { 
+                    newSegments.Add(new RecordingSegment { 
                         Start = visualStart, 
                         End = visualEnd, 
                         Type = type 
@@ -317,10 +317,19 @@ namespace Vms.Desktop.ViewModels
                 
                 LogToFile($"SearchAsync matches for day {targetDate:yyyy-MM-dd}: {matches} (out of {files.Count} total raw results)");
 
-                if (Segments.Count > 0 && CurrentTime.Date == SelectedDate.Date && CurrentTime.Hour == 0)
+                System.Windows.Application.Current.Dispatcher.Invoke(() =>
                 {
-                    CurrentTime = Segments[0].Start;
-                }
+                    Segments.Clear();
+                    foreach (var seg in newSegments)
+                    {
+                        Segments.Add(seg);
+                    }
+
+                    if (Segments.Count > 0 && CurrentTime.Date == SelectedDate.Date && CurrentTime.Hour == 0)
+                    {
+                        CurrentTime = Segments[0].Start;
+                    }
+                });
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) { Debug.WriteLine($"[PlaybackSearch] UI Error: {ex.Message}"); }
@@ -464,10 +473,9 @@ namespace Vms.Desktop.ViewModels
         }
 
         [RelayCommand]
-        private void Stop()
+        public void Stop()
         {
             IsPlaying = false;
-            Segments.Clear();
             foreach (var tile in PlaybackTiles)
             {
                 if (!string.IsNullOrEmpty(tile.PlaybackHandle))
@@ -475,7 +483,11 @@ namespace Vms.Desktop.ViewModels
                     _playbackService.StopPlayback(tile.PlaybackHandle);
                     tile.PlaybackHandle = null;
                 }
+                tile.ActiveChannel = null;
+                tile.Title = "Tile";
             }
+            Segments.Clear();
+            SelectedChannel = null;
             UpdatePlayingStates();
         }
 
@@ -678,9 +690,8 @@ namespace Vms.Desktop.ViewModels
                 {
                     if (!token.IsCancellationRequested)
                     {
-                        AvailableDates.Clear();
-                        var dates = files.Select(f => f.StartTime.Date).Distinct();
-                        foreach (var d in dates) AvailableDates.Add(d);
+                        var dates = files.Select(f => f.StartTime.Date).Distinct().ToList();
+                        AvailableDates = new ObservableCollection<DateTime>(dates);
                     }
                 }, null);
             }
@@ -706,6 +717,33 @@ namespace Vms.Desktop.ViewModels
                     }
                 }
             });
+        }
+
+        public async Task RestorePausedFrameAsync()
+        {
+            var activeTiles = PlaybackTiles.Where(t => !string.IsNullOrEmpty(t.PlaybackHandle)).ToList();
+            if (activeTiles.Count == 0) return;
+
+            try
+            {
+                // Resume temporarily to force native decoder to output frames to restored handle
+                foreach (var tile in activeTiles)
+                {
+                    _playbackService.PausePlayback(tile.PlaybackHandle!, false);
+                }
+
+                await Task.Delay(150);
+
+                // Pause again
+                foreach (var tile in activeTiles)
+                {
+                    _playbackService.PausePlayback(tile.PlaybackHandle!, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Playback] RestorePausedFrameAsync error: {ex.Message}");
+            }
         }
     }
 

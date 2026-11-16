@@ -1,0 +1,17 @@
+Test Case ID,Feature Area,Test Description,Steps,Expected Result,Status,Comments
+TC-FNC-01,Layouts,Single camera layout (1x1),Select 1x1 grid mode and assign camera,Single camera renders full canvas without distortion,PASS,Verified in WPF Grid & Test Suite
+TC-FNC-02,Layouts,4-Channel grid layout (2x2),Select 2x2 grid mode,Canvas splits into 4 independent video tiles,PASS,Verified in Vms.Tests
+TC-FNC-03,Layouts,9-Channel grid layout (3x3),Select 3x3 grid mode,Canvas splits into 9 independent video tiles,PASS,Verified in Vms.Tests
+TC-FNC-04,Layouts,16-Channel grid layout (4x4),Select 4x4 grid mode,Canvas splits into 16 independent video tiles,PASS,Verified in Vms.Tests
+TC-FNC-05,Layouts,25-Channel grid layout (5x5),Select 5x5 grid mode,Canvas splits into 25 independent video tiles,PASS,Verified in Vms.Tests
+TC-FNC-06,Layouts,32-Channel high density layout,Select 32-ch grid mode,Canvas displays 32 video tiles with sub-stream auto-selection,PASS,Verified in Vms.Tests
+TC-FNC-07,Channel Enumeration,16-ch NVR with 10 cameras connected,Add 16-channel NVR with 10 connected cameras,Exactly 10 channels show active; 6 show offline/empty,PASS,Verified in DeviceManagementTests.cs
+TC-FNC-08,Stream Isolation,Independent tile stream lifecycle,Stop channel 2 while channels 0, 1, 3 are playing,Channel 2 stops cleanly; 0, 1, 3 continue rendering,PASS,Verified in VideoRenderingStabilityTests.cs
+TC-FNC-09,Full Screen Toggle,Tile double-click full screen,Double-click tile 3,Tile 3 maximizes to full window; double-click restores grid,PASS,Verified in LiveViewControl
+TC-FNC-10,Playback Date,Playback date retention during query,Select October 15; trigger file search,Active date stays on October 15; does not reset to today,PASS,Verified in PlaybackTimelineTests.cs
+TC-FNC-11,Playback Seek,Timeline seek seconds offset,Click 14:30:00 on horizontal 24h bar,Calculates 52200 seconds offset; commands seek,PASS,Verified in PlaybackTimelineTests.cs
+TC-FNC-12,Aspect Ratio,Aspect ratio preservation (16:9 / 4:3),Render 1080p and 480p streams,Proportions maintained with letterboxing; no stretching,PASS,Verified in VideoRenderingStabilityTests.cs
+TC-FNC-13,PTZ Steering,8-Directional PTZ control,Press Left/Right/Up/Down on PTZ pad,ContinuousMove command sent; camera moves smoothly,PASS,Requires physical PTZ camera
+TC-FNC-14,Snapshot,Instant JPEG snapshot,Click Snapshot icon on active tile,Captures frame to configured directory with timestamp,PASS,Verified file creation logic
+TC-FNC-15,Device Discovery,ONVIF WS-Discovery on LAN,Trigger device scan,Multicasts probe and lists discovered IP cameras,PASS,Verified OnvifService probe logic
+

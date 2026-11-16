@@ -11,9 +11,43 @@ namespace Vms.Desktop.Views
 
     public partial class PlaybackView : System.Windows.Controls.UserControl
     {
+        private Window? _parentWindow;
+
         public PlaybackView()
         {
             InitializeComponent();
+            this.Loaded += PlaybackView_Loaded;
+            this.Unloaded += PlaybackView_Unloaded;
+        }
+
+        private void PlaybackView_Loaded(object sender, RoutedEventArgs e)
+        {
+            _parentWindow = Window.GetWindow(this);
+            if (_parentWindow != null)
+            {
+                _parentWindow.StateChanged += ParentWindow_StateChanged;
+            }
+        }
+
+        private void PlaybackView_Unloaded(object sender, RoutedEventArgs e)
+        {
+            if (_parentWindow != null)
+            {
+                _parentWindow.StateChanged -= ParentWindow_StateChanged;
+                _parentWindow = null;
+            }
+        }
+
+        private void ParentWindow_StateChanged(object? sender, EventArgs e)
+        {
+            if (_parentWindow == null) return;
+            if (_parentWindow.WindowState != WindowState.Minimized)
+            {
+                if (DataContext is PlaybackViewModel vm && !vm.IsPlaying)
+                {
+                    _ = vm.RestorePausedFrameAsync();
+                }
+            }
         }
 
         private void LogToFile(string message)
@@ -37,11 +71,7 @@ namespace Vms.Desktop.Views
 
         private void DeviceTreeView_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (DeviceTreeView.SelectedItem is ViewModels.ChannelNodeViewModel channel && DataContext is ViewModels.PlaybackViewModel vm)
-            {
-                vm.PlayChannel(channel);
-                if (vm.PlayCommand.CanExecute(null)) vm.PlayCommand.Execute(null);
-            }
+            // Handled by SelectedItemChanged to prevent race conditions and stream collisions
         }
     }
 }

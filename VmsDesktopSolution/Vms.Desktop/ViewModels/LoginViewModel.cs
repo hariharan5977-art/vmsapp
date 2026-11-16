@@ -13,15 +13,22 @@ namespace Vms.Desktop.ViewModels
         private readonly IAuthenticationService _authService;
         private readonly SettingsService _settings;
 
-        [ObservableProperty] private string _username = "admin";
-        [ObservableProperty] private string _password = "admin123";
-        [ObservableProperty] private string _serverAddress = "vms-alb-106034903.ap-south-1.elb.amazonaws.com";
+        [ObservableProperty] private string _username = string.Empty;
+        [ObservableProperty] private string _password = string.Empty;
+        [ObservableProperty] private string _confirmPassword = string.Empty;
+        [ObservableProperty] private bool _showPassword;
+        [ObservableProperty] private bool _showConfirmPassword;
+        [ObservableProperty] private string _serverAddress = "vms-wan-gateway.onrender.com";
         [ObservableProperty] private bool _isRememberMeChecked;
         [ObservableProperty] private bool _isBusy;
         [ObservableProperty] private string _errorMessage = string.Empty;
         [ObservableProperty] private bool _isSplashVisible = true;
         [ObservableProperty] private bool _isLoginBoxVisible = false;
         [ObservableProperty] private bool _isLogoToggled = true; // Starts in "OFF" position
+        [ObservableProperty] private bool _isRegisterMode = false;
+        [ObservableProperty] private string _selectedRole = "Viewer";
+
+        public string[] AvailableRoles { get; } = { "Admin", "Operator", "Viewer" };
 
         // Action to call when we need to close the window
         public Action? RequestClose { get; set; }
@@ -35,9 +42,82 @@ namespace Vms.Desktop.ViewModels
 
             LoginCommand = new AsyncRelayCommand(ExecuteLoginAsync);
             ToggleLogoCommand = new RelayCommand<object>(OnToggleLogo);
+            ToggleRegisterModeCommand = new RelayCommand(OnToggleRegisterMode);
+            RegisterCommand = new AsyncRelayCommand(ExecuteRegisterAsync);
             
             // Start the sequence (Branding phase only)
             _ = InitializeStartupSequenceAsync();
+        }
+
+        [RelayCommand]
+        private void ToggleShowPassword()
+        {
+            ShowPassword = !ShowPassword;
+        }
+
+        [RelayCommand]
+        private void ToggleShowConfirmPassword()
+        {
+            ShowConfirmPassword = !ShowConfirmPassword;
+        }
+
+        private void OnToggleRegisterMode()
+        {
+            IsRegisterMode = !IsRegisterMode;
+            ErrorMessage = string.Empty;
+            ConfirmPassword = string.Empty;
+            ShowPassword = false;
+            ShowConfirmPassword = false;
+            SelectedRole = "Viewer";
+        }
+
+        private async Task ExecuteRegisterAsync()
+        {
+            if (string.IsNullOrWhiteSpace(Username) || string.IsNullOrWhiteSpace(Password) || string.IsNullOrWhiteSpace(ConfirmPassword))
+            {
+                ErrorMessage = "Please enter all fields";
+                return;
+            }
+
+            if (Password != ConfirmPassword)
+            {
+                ErrorMessage = "Passwords do not match";
+                return;
+            }
+
+            IsBusy = true;
+            ErrorMessage = string.Empty;
+
+            try
+            {
+                bool isLocalhost = string.IsNullOrEmpty(ServerAddress) || 
+                                   ServerAddress.Equals("localhost", StringComparison.OrdinalIgnoreCase) || 
+                                   ServerAddress.Equals("127.0.0.1") || 
+                                   ServerAddress.Equals("::1");
+
+                var api = isLocalhost ? new ApiService("localhost") : new ApiService(ServerAddress);
+                var registeredUser = await api.RegisterUser(Username, Password, Username, SelectedRole);
+                if (registeredUser != null)
+                {
+                    ErrorMessage = "Registration successful! Please log in.";
+                    IsRegisterMode = false;
+                    ConfirmPassword = string.Empty;
+                    ShowPassword = false;
+                    ShowConfirmPassword = false;
+                }
+                else
+                {
+                    ErrorMessage = "Registration failed. Username may already exist.";
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = $"Registration error: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
         }
 
         private void OnToggleLogo(object? param)
@@ -58,6 +138,8 @@ namespace Vms.Desktop.ViewModels
 
         public ICommand LoginCommand { get; }
         public ICommand ToggleLogoCommand { get; }
+        public ICommand ToggleRegisterModeCommand { get; }
+        public ICommand RegisterCommand { get; }
 
         private async Task InitializeStartupSequenceAsync()
         {
@@ -119,9 +201,9 @@ namespace Vms.Desktop.ViewModels
             IsRememberMeChecked = _settings.Current.RememberMe;
             
             string savedServer = _settings.Current.LastServer;
-            if (string.IsNullOrWhiteSpace(savedServer))
+            if (string.IsNullOrWhiteSpace(savedServer) || savedServer.Contains("amazonaws.com"))
             {
-                ServerAddress = "vms-alb-106034903.ap-south-1.elb.amazonaws.com";
+                ServerAddress = "vms-wan-gateway.onrender.com";
             }
             else
             {

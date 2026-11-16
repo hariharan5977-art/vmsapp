@@ -1,20 +1,21 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
 
-  <Package Language="1033" Manufacturer="ColorOn Tech" Name="Advanced Video Management System" Scope="perMachine" UpgradeCode="78A1B2C3-D4E5-4F60-8090-0A1B2C3D4E5F" Version="1.1.6.0">
+  <Package Language="1033" Manufacturer="ColorOn Tech" Name="Advanced Video Management System" Scope="perMachine" UpgradeCode="78A1B2C3-D4E5-4F60-8090-0A1B2C3D4E5F" Version="1.4.7.0">
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."/>
     
     <CustomAction Id="KillVmsDesktop" Directory="INSTALLFOLDER" ExeCommand="C:\Windows\System32\taskkill.exe /f /im Vms.Desktop.exe" Execute="immediate" Return="ignore" />
-    <CustomAction Id="KillTvtBridge" Directory="INSTALLFOLDER" ExeCommand="C:\Windows\System32\taskkill.exe /f /im TvtBridge.exe" Execute="immediate" Return="ignore" />
+    <CustomAction Id="KillVmsBridge" Directory="INSTALLFOLDER" ExeCommand="C:\Windows\System32\taskkill.exe /f /im VmsBridge.exe" Execute="immediate" Return="ignore" />
 
     <InstallExecuteSequence>
       <Custom Action="KillVmsDesktop" Before="InstallValidate" />
-      <Custom Action="KillTvtBridge" Before="InstallValidate" />
+      <Custom Action="KillVmsBridge" Before="InstallValidate" />
     </InstallExecuteSequence>
 
     <MediaTemplate EmbedCab="yes"/>
 
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="Resources\License.rtf" />
     
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="CompanyFolder" Name="ColorOn">

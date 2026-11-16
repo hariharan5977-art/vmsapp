@@ -1,0 +1,14 @@
+Test Case ID,Security Test Domain,Test Scenario,Test Input / Precondition,Expected Result,Automated/Manual,Status,Remediation Action
+TC-SEC-01,Authentication,Blank username rejection,Username="", Password="ValidPass@123",Application immediately rejects login with validation error,Automated (Vms.Tests),PASS,None
+TC-SEC-02,Authentication,Blank password rejection,Username="admin", Password="",Application immediately rejects login with validation error,Automated (Vms.Tests),PASS,None
+TC-SEC-03,Authentication,Password hashing verification,Plaintext password input,Password hashed with salted BCrypt (work factor >= 11),Automated (Vms.Tests),PASS,None
+TC-SEC-04,Authentication,Password complexity validation,Password="simple",Password rejected due to lack of uppercase/digits/special characters,Automated (Vms.Tests),PASS,None
+TC-SEC-05,Authentication,Brute force account lockout,5 consecutive invalid passwords,Account locked for 15 minutes; prevents further attempts,Automated (Vms.Tests),FAIL,Implement failed-attempt counter in MongoUserManager
+TC-SEC-06,Credential Storage,Windows DPAPI encryption,Device configuration saved to disk,Device password stored as DPAPI-encrypted byte blob,Automated (Vms.Tests),PASS,Migrate devices.json plaintext fields to DPAPI
+TC-SEC-07,Credential Storage,API credential leakage check,GET /api/device/list,Password field masked or omitted entirely from response JSON,Automated,FAIL,Sanitize DeviceConfig DTO to redact password
+TC-SEC-08,Transport Security,Cloud relay transport protocol,Connection to AWS ALB endpoint,Must strictly enforce HTTPS/TLS 1.3; plain HTTP rejected,Manual/Code Audit,FAIL,Update ApiService.cs to use https:// and wss://
+TC-SEC-09,Data Sovereignty,P2P NAT server jurisdiction,Check DevSdkHelper NAT configuration,Relay server must reside in India (ap-south-1); Shenzhen banned,Code Audit,FAIL,Replace d2020.autonat.com with Indian sovereign relay
+TC-SEC-10,Audio Privacy,Default microphone mute state,Live camera tile initialized,Audio output and two-way mic must be MUTED by default,Automated (Vms.Tests),PASS,None
+TC-SEC-11,Authorization,Viewer role privilege escalation,Viewer user submits PTZ or delete request,Request rejected with HTTP 403 Forbidden,Automated,PASS,Maintain RBAC enforcement on bridge
+TC-SEC-12,Integrity,Video export SHA-256 digest,Export 15-minute MP4 clip,System generates SHA-256 checksum file alongside exported MP4,Manual,PASS,None
+

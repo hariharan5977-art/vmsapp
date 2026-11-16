@@ -5,6 +5,7 @@
              xmlns:controls="clr-namespace:Vms.Desktop.Views.Controls"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Vms.Desktop.ViewModels"
+             xmlns:converters="clr-namespace:Vms.Desktop.Converters"
              mc:Ignorable="d"
              d:DesignHeight="720" d:DesignWidth="1080">
 
@@ -99,12 +100,134 @@
             </Style>
 
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+            <converters:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis"/>
+
+            <!-- ToggleButton for ComboBox -->
+            <Style x:Key="ComboBoxToggleButton" TargetType="ToggleButton">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Border" 
+                                    Background="#1E293B" 
+                                    BorderBrush="#334155" 
+                                    BorderThickness="1" 
+                                    CornerRadius="20">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="36" />
+                                    </Grid.ColumnDefinitions>
+                                    <Path x:Name="Arrow"
+                                          Grid.Column="1"     
+                                          Fill="#8B94A3"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Data="M 0 0 L 4 4 L 8 0 Z"/>
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="true">
+                                    <Setter TargetName="Border" Property="Background" Value="#2A3547"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="true">
+                                    <Setter TargetName="Border" Property="BorderBrush" Value="#F04A2A"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="EnterpriseComboBoxStyle" TargetType="ComboBox">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="BorderBrush" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="16,10"/>
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="Margin" Value="0,0,0,16"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ComboBox">
+                            <Grid>
+                                <ToggleButton Name="ToggleButton" 
+                                              Style="{StaticResource ComboBoxToggleButton}" 
+                                              Focusable="false"
+                                              IsChecked="{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <ContentPresenter Name="ContentSite"
+                                                  IsHitTestVisible="False" 
+                                                  Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left" />
+                                <Popup Name="Popup"
+                                       Placement="Bottom"
+                                       IsOpen="{TemplateBinding IsDropDownOpen}"
+                                       AllowsTransparency="True" 
+                                       Focusable="False"
+                                       PopupAnimation="Slide">
+                                    <Grid Name="DropDown"
+                                          SnapsToDevicePixels="True"
+                                          MinWidth="{TemplateBinding ActualWidth}"
+                                          MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                        <Border Name="DropDownBorder"
+                                                Background="#1E293B"
+                                                BorderBrush="#334155"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Margin="0,4,0,0">
+                                            <ScrollViewer Margin="4" SnapsToDevicePixels="True">
+                                                <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
+                                            </ScrollViewer>
+                                        </Border>
+                                    </Grid>
+                                </Popup>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="HasItems" Value="false">
+                                    <Setter TargetName="DropDownBorder" Property="Height" Value="95"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="ItemContainerStyle">
+                    <Setter.Value>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="Foreground" Value="White"/>
+                            <Setter Property="Padding" Value="12,8"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ComboBoxItem">
+                                        <Border Name="Border" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True" CornerRadius="4">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="true">
+                                                <Setter TargetName="Border" Property="Background" Value="#F04A2A"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="true">
+                                                <Setter TargetName="Border" Property="Background" Value="#A83119"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid Background="#0A0E1A">
         <!-- Netflix-style Background Grid -->
-        <Image Source="pack://siteoforigin:,,,/Resources/surveillance_gallery_background_1776691419912.png" 
+        <Image Source="pack://application:,,,/Vms.Desktop;component/Resources/surveillance_gallery_background_1776691419912.png" 
                Stretch="UniformToFill" 
                HorizontalAlignment="Center" 
                VerticalAlignment="Center"
@@ -185,9 +308,98 @@
                     <TextBox Style="{StaticResource EnterpriseInputStyle}" Text="{Binding Username}"/>
 
                     <TextBlock Text="PASSWORD" Foreground="#8B94A3" FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
-                    <PasswordBox x:Name="PasswordInput" Style="{StaticResource EnterprisePasswordStyle}"/>
+                    <Grid Margin="0,0,0,16">
+                        <TextBox Style="{StaticResource EnterpriseInputStyle}" Margin="0" Padding="16,10,50,10"
+                                 Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"/>
+                        <PasswordBox x:Name="PasswordInput" Style="{StaticResource EnterprisePasswordStyle}" Margin="0" Padding="16,10,50,10"
+                                     Visibility="{Binding ShowPassword, Converter={StaticResource InverseBoolToVis}}"/>
+                        <Button Command="{Binding ToggleShowPasswordCommand}" 
+                                Width="36" Height="36" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                                Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False" Panel.ZIndex="10"
+                                ToolTip="Toggle Password Visibility">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="btnBorder" Background="Transparent" CornerRadius="8" Padding="4">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="btnBorder" Property="Background" Value="#334155"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <Path Width="20" Height="20" Stretch="Uniform"
+                                  StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Fill="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Data" Value="{StaticResource IconEyeOff}"/>
+                                        <Setter Property="Stroke" Value="#8B94A3"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowPassword}" Value="True">
+                                                <Setter Property="Data" Value="{StaticResource IconEye}"/>
+                                                <Setter Property="Stroke" Value="#F04A2A"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </Button>
+                    </Grid>
 
-                    <Grid Margin="0,0,0,20">
+                    <!-- Confirm Password & User Role (Register Mode Only) -->
+                    <StackPanel Visibility="{Binding IsRegisterMode, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="CONFIRM PASSWORD" Foreground="#8B94A3" FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <Grid Margin="0,0,0,16">
+                            <TextBox Style="{StaticResource EnterpriseInputStyle}" Margin="0" Padding="16,10,50,10"
+                                     Text="{Binding ConfirmPassword, UpdateSourceTrigger=PropertyChanged}"/>
+                            <PasswordBox x:Name="ConfirmPasswordInput" Style="{StaticResource EnterprisePasswordStyle}" Margin="0" Padding="16,10,50,10"
+                                         Visibility="{Binding ShowConfirmPassword, Converter={StaticResource InverseBoolToVis}}"/>
+                            <Button Command="{Binding ToggleShowConfirmPasswordCommand}" 
+                                    Width="36" Height="36" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                                    Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False" Panel.ZIndex="10"
+                                    ToolTip="Toggle Confirm Password Visibility">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="btnBorder" Background="Transparent" CornerRadius="8" Padding="4">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="btnBorder" Property="Background" Value="#334155"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <Path Width="20" Height="20" Stretch="Uniform"
+                                      StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Fill="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Data" Value="{StaticResource IconEyeOff}"/>
+                                            <Setter Property="Stroke" Value="#8B94A3"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ShowConfirmPassword}" Value="True">
+                                                    <Setter Property="Data" Value="{StaticResource IconEye}"/>
+                                                    <Setter Property="Stroke" Value="#F04A2A"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                            </Button>
+                        </Grid>
+
+                        <TextBlock Text="USER ROLE" Foreground="#8B94A3" FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <ComboBox Style="{StaticResource EnterpriseComboBoxStyle}"
+                                  ItemsSource="{Binding AvailableRoles}"
+                                  SelectedItem="{Binding SelectedRole}"/>
+                    </StackPanel>
+
+                    <Grid Margin="0,0,0,20" Visibility="{Binding IsRegisterMode, Converter={StaticResource InverseBoolToVis}}">
                         <CheckBox Content="Remember context" Foreground="#8B94A3" IsChecked="{Binding IsRememberMeChecked}" VerticalAlignment="Center">
                             <CheckBox.Style>
                                 <Style TargetType="CheckBox">
@@ -213,8 +425,39 @@
                         </CheckBox>
                     </Grid>
 
-                    <Button Content="ACCESS CONSOLE" Style="{StaticResource PrimaryActionBtn}" Command="{Binding LoginCommand}" Height="45"/>
+                    <Button Content="ACCESS CONSOLE" Style="{StaticResource PrimaryActionBtn}" Command="{Binding LoginCommand}" Height="45" Visibility="{Binding IsRegisterMode, Converter={StaticResource InverseBoolToVis}}"/>
+                    <Button Content="CREATE ACCOUNT" Style="{StaticResource PrimaryActionBtn}" Command="{Binding RegisterCommand}" Height="45" Visibility="{Binding IsRegisterMode, Converter={StaticResource BoolToVis}}"/>
+                    
                     <TextBlock Text="{Binding ErrorMessage}" Foreground="#F04A2A" FontSize="12" Margin="0,16,0,0" HorizontalAlignment="Center" TextAlignment="Center"/>
+
+                    <!-- Toggle Registration / Login Links -->
+                    <Button Command="{Binding ToggleRegisterModeCommand}"
+                            Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand" Margin="0,16,0,0"
+                            Visibility="{Binding IsRegisterMode, Converter={StaticResource InverseBoolToVis}}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <ContentPresenter/>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="Not a user? " Foreground="#8B94A3" FontSize="12"/>
+                            <TextBlock Text="Create new user" Foreground="#F04A2A" FontSize="12" FontWeight="Bold" TextDecorations="Underline"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Command="{Binding ToggleRegisterModeCommand}"
+                            Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand" Margin="0,16,0,0"
+                            Visibility="{Binding IsRegisterMode, Converter={StaticResource BoolToVis}}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <ContentPresenter/>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="Already have an account? " Foreground="#8B94A3" FontSize="12"/>
+                            <TextBlock Text="Log in" Foreground="#F04A2A" FontSize="12" FontWeight="Bold" TextDecorations="Underline"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </StackPanel>
 

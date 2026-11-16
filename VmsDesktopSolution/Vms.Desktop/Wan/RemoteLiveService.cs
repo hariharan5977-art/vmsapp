@@ -37,6 +37,24 @@ namespace Vms.Desktop.Wan
             _api = api;
         }
 
+        private static string GetLogPath(string fileName)
+        {
+            try
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string logDir = System.IO.Path.Combine(localApp, "VmsPro", "Logs");
+                if (!System.IO.Directory.Exists(logDir))
+                {
+                    System.IO.Directory.CreateDirectory(logDir);
+                }
+                return System.IO.Path.Combine(logDir, fileName);
+            }
+            catch
+            {
+                return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
+            }
+        }
+
         private static bool IsSocketConnectable(string ip, int port)
         {
             if (string.IsNullOrEmpty(ip)) return false;
@@ -76,7 +94,7 @@ namespace Vms.Desktop.Wan
         private static bool IsDeviceReachable(DeviceInfo device)
         {
             if (device == null) return false;
-            if (!string.IsNullOrEmpty(device.CloudId)) return true;
+            if (IsRemoteP2pDevice(device)) return true;
             if (string.IsNullOrEmpty(device.IpAddress)) return false;
             
             int port = device.Port;
@@ -101,7 +119,7 @@ namespace Vms.Desktop.Wan
             _sessions[key] = session;
 
             bool isLocal = IsDeviceReachable(device);
-            string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
+            string logPath = GetLogPath("vms_login_debug.log");
             try { 
                 System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] StartLive for {device.Name} (IP={device.IpAddress}, CloudId={device.CloudId}). Local Reachable: {isLocal}\n"); 
             } catch {}
@@ -164,7 +182,7 @@ namespace Vms.Desktop.Wan
 
         private async Task StartRemoteStreamAsync(DeviceInfo device, int channelIndex, StreamType streamType, StreamSession session)
         {
-            string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
+            string logPath = GetLogPath("vms_login_debug.log");
             SemaphoreSlim? startLock = null;
             bool lockHeld = false;
             bool useStartLock = true;
@@ -301,7 +319,7 @@ namespace Vms.Desktop.Wan
                 session.CurrentStreamType = StreamType.Main;
             }
 
-            string logPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vms_login_debug.log");
+            string logPath = GetLogPath("vms_login_debug.log");
             try
             {
                 System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] H265 decoder unavailable. Retrying MAIN stream for {device!.Name} CH {channelIndex}\n");
@@ -341,9 +359,102 @@ namespace Vms.Desktop.Wan
             }
         }
 
+        public string SwitchStreamQuality(string currentSessionKey, DeviceInfo device, int channelIndex, StreamType newStreamType, IntPtr hwnd)
+        {
+            string logPath = GetLogPath("vms_login_debug.log");
+            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] SwitchStreamQuality called for {device.Name} CH {channelIndex} to {newStreamType} (SessionKey={currentSessionKey})\n"); } catch {}
+
+            if (string.IsNullOrEmpty(currentSessionKey))
+            {
+                return StartLive(device, channelIndex, newStreamType, hwnd);
+            }
+
+            if (_sessions.TryGetValue(currentSessionKey, out var session))
+            {
+                // Local stream branch
+                if (session.GatewaySessionId != null && session.GatewaySessionId.StartsWith("LOCAL:"))
+                {
+                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] Delegating local SwitchStreamQuality...\n"); } catch {}
+                    string localKey = session.GatewaySessionId.Substring(6);
+                    string newLocalKey = Vms.Desktop.Entry.App.LiveService.SwitchStreamQuality(localKey, device, channelIndex, newStreamType, hwnd);
+                    session.GatewaySessionId = "LOCAL:" + newLocalKey;
+                    session.CurrentStreamType = newStreamType;
+                    return currentSessionKey;
+                }
+
+                // WAN/Remote stream branch: Reconnect internal WebSocket on-the-fly
+                if (session.Streamer != null)
+                {
+                    try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] Seamlessly switching WAN stream URL...\n"); } catch {}
+                    
+                    // Run async so we don't block the UI/calling background thread
+                    Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var streamInfo = await _api.StartLiveStreamAsync(device.Id, channelIndex, (int)newStreamType);
+                            if (streamInfo != null && !string.IsNullOrEmpty(streamInfo.WebSocketUrl))
+                            {
+                                // Stop old stream on gateway
+                                string? oldGatewayId = session.GatewaySessionId;
+                                if (!string.IsNullOrEmpty(oldGatewayId) && !oldGatewayId.StartsWith("LOCAL:"))
+                                {
+                                    _ = _api.StopLiveStreamAsync(oldGatewayId);
+                                }
+
+                                // Switch WebSocket URL in place
+                                await session.Streamer.SwitchUrlAsync(streamInfo.WebSocketUrl);
+                                
+                                session.GatewaySessionId = streamInfo.SessionId;
+                                session.CurrentStreamType = newStreamType;
+                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] Seamless quality switch succeeded. New GatewaySessionId: {streamInfo.SessionId}\n"); } catch {}
+                            }
+                            else
+                            {
+                                try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] Seamless quality switch failed: failed to retrieve WebSocket URL.\n"); } catch {}
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] Seamless quality switch exception: {ex.Message}\n"); } catch {}
+                        }
+                    });
+
+                    return currentSessionKey; // Return the exact same session key
+                }
+            }
+
+            // Fallback: stop old and start new
+            try { System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:HH.mm.ss}] [RemoteLive] Switch fallback: stopping and restarting...\n"); } catch {}
+            RequestStopLive(currentSessionKey);
+            System.Threading.Thread.Sleep(150);
+            return StartLive(device, channelIndex, newStreamType, hwnd);
+        }
+
         public void SetAudio(string sessionKey, bool enable, int volume = 100)
         {
             if (string.IsNullOrEmpty(sessionKey)) return;
+
+            // Trigger Bridge API audio toggle for native TVT SDK stream
+            try
+            {
+                var api = Vms.Desktop.ServiceLocator.ApiService;
+                if (api != null)
+                {
+                    _ = System.Threading.Tasks.Task.Run(async () =>
+                    {
+                        try
+                        {
+                            using var http = new System.Net.Http.HttpClient { BaseAddress = api.GetBaseAddress() };
+                            var json = System.Text.Json.JsonSerializer.Serialize(new { tileId = sessionKey, volume = enable ? 100 : 0, track = "main" });
+                            var content = new System.Net.Http.StringContent(json, System.Text.Encoding.UTF8, "application/json");
+                            await http.PostAsync("tiles/setvolume", content);
+                        }
+                        catch { }
+                    });
+                }
+            }
+            catch { }
 
             if (_sessions.TryGetValue(sessionKey, out var session))
             {
@@ -386,23 +497,22 @@ namespace Vms.Desktop.Wan
 
         public bool StartTalk(DeviceInfo device, int channelIndex)
         {
-            if (IsDeviceReachable(device))
-            {
-                if (device.SdkSessionId <= 0)
-                {
-                    device.SdkSessionId = -2;
-                }
-                return Vms.Desktop.Entry.App.LiveService.StartTalk(device, channelIndex);
-            }
-            return false;
+            if (device == null) return false;
+            return Vms.Desktop.Entry.App.LiveService.StartTalk(device, channelIndex);
         }
 
         public void StopTalk(DeviceInfo device)
         {
-            if (IsDeviceReachable(device))
+            if (device != null)
             {
                 Vms.Desktop.Entry.App.LiveService.StopTalk(device);
             }
+        }
+
+        public bool ToggleLightAlarm(DeviceInfo device, int channelIndex, bool enable)
+        {
+            if (device == null) return false;
+            return Vms.Desktop.Entry.App.LiveService.ToggleLightAlarm(device, channelIndex, enable);
         }
 
         public void MuteAllLiveSessions()

@@ -69,7 +69,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization(opt =>
 {
-    opt.AddPolicy("AdminOnly", p => p.RequireRole("admin"));
+    opt.AddPolicy("AdminOnly", p => p.RequireRole("admin", "Admin"));
 });
 
 // ── SignalR ───────────────────────────────────────────────────────
@@ -132,6 +132,9 @@ DeviceEndpoints.Map(app);
 StreamEndpoints.Map(app, app.Configuration);
 PlaybackEndpoints.Map(app);
 PtzEndpoints.Map(app);
+UserEndpoints.Map(app);
+UpdateEndpoints.Map(app);
+
 
 // ── Health check (public, no auth) ───────────────────────────────
 app.MapGet("/wan/health", () => Results.Ok(new

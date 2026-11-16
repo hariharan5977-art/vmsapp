@@ -20,6 +20,7 @@ namespace TvtBridge.Services
 
         private readonly string _localUsersPath;
         private bool _mongoAvailable = false;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Attempts, DateTime LockoutEnd)> _failedLoginTracker = new(StringComparer.OrdinalIgnoreCase);
 
         public MongoUserManager(IConfiguration configuration, ILogger<MongoUserManager> logger)
         {
@@ -145,10 +146,124 @@ namespace TvtBridge.Services
         }
 
 
+        private List<SavedUser> GetAllFromLocalFile()
+        {
+            var list = new List<SavedUser>();
+            try
+            {
+                if (!File.Exists(_localUsersPath)) return list;
+                var json = File.ReadAllText(_localUsersPath);
+                var users = System.Text.Json.JsonSerializer.Deserialize<List<SavedUser>>(json, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (users != null) list.AddRange(users);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"[LocalUser] Read failed: {ex.Message}");
+            }
+            return list;
+        }
+
+        private void SaveLocalUsersList(List<SavedUser> users)
+        {
+            try
+            {
+                var json = System.Text.Json.JsonSerializer.Serialize(users, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                string[] savePaths = new[]
+                {
+                    System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TvtBridge", "local_users.json"),
+                    System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ColorOnVms", "local_users.json"),
+                    System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VmsEnterprise", "local_users.json"),
+                    System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "local_users.json")
+                };
+                foreach (var p in savePaths)
+                {
+                    try
+                    {
+                        var dir = System.IO.Path.GetDirectoryName(p);
+                        if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir)) System.IO.Directory.CreateDirectory(dir);
+                        File.WriteAllText(p, json);
+                    }
+                    catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[LocalUser] Save failed");
+            }
+        }
+
+        private void SaveUserToLocalFile(SavedUser user)
+        {
+            try
+            {
+                var users = GetAllFromLocalFile();
+                var existingIndex = users.FindIndex(u => u.Username.Equals(user.Username, StringComparison.OrdinalIgnoreCase) || (u.Id != null && u.Id == user.Id));
+                if (existingIndex >= 0)
+                {
+                    users[existingIndex] = user;
+                }
+                else
+                {
+                    users.Add(user);
+                }
+                SaveLocalUsersList(users);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[LocalUser] SaveUserToLocalFile failed");
+            }
+        }
+
+        private void RemoveUserFromLocalFile(string id)
+        {
+            try
+            {
+                var users = GetAllFromLocalFile();
+                users.RemoveAll(u => u.Id == id || u.Username.Equals(id, StringComparison.OrdinalIgnoreCase));
+                SaveLocalUsersList(users);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[LocalUser] RemoveUserFromLocalFile failed");
+            }
+        }
+
         public List<SavedUser> GetAll()
         {
-            try { return _users?.Find(_ => true).ToList() ?? new List<SavedUser>(); }
-            catch (Exception ex) { _logger.LogError(ex, "[Mongo-User] GetAll failed"); return new List<SavedUser>(); }
+            var result = new Dictionary<string, SavedUser>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var u in GetAllFromLocalFile())
+            {
+                if (!string.IsNullOrEmpty(u.Username))
+                    result[u.Username] = u;
+            }
+
+            if (_mongoAvailable && _users != null)
+            {
+                try
+                {
+                    var dbUsers = _users.Find(_ => true).ToList();
+                    foreach (var u in dbUsers)
+                    {
+                        if (!string.IsNullOrEmpty(u.Username))
+                        {
+                            if (result.TryGetValue(u.Username, out var localUser) && 
+                                (u.AssignedDeviceIds == null || u.AssignedDeviceIds.Count == 0) && 
+                                localUser.AssignedDeviceIds != null && localUser.AssignedDeviceIds.Count > 0)
+                            {
+                                u.AssignedDeviceIds = localUser.AssignedDeviceIds;
+                            }
+                            result[u.Username] = u;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning($"[Mongo-User] GetAll from DB failed: {ex.Message}");
+                }
+            }
+
+            return result.Values.ToList();
         }
 
         public SavedUser? GetById(string id)
@@ -156,7 +271,8 @@ namespace TvtBridge.Services
             try
             {
                 if (string.IsNullOrEmpty(id)) return null;
-                return _users?.Find(u => u.Id == id).FirstOrDefault();
+                var all = GetAll();
+                return all.FirstOrDefault(u => u.Id == id || u.Username.Equals(id, StringComparison.OrdinalIgnoreCase));
             }
             catch (Exception ex) { _logger.LogError(ex, $"[Mongo-User] GetById({id}) failed"); return null; }
         }
@@ -167,31 +283,15 @@ namespace TvtBridge.Services
             {
                 if (string.IsNullOrEmpty(username)) return null;
 
-                // Try MongoDB first if available
-                if (_mongoAvailable && _users != null)
-                {
-                    try
-                    {
-                        var exactFilter = Builders<SavedUser>.Filter.Eq(u => u.Username, username);
-                        var user = _users.Find(exactFilter).FirstOrDefault();
-                        if (user != null) return user;
-
-                        var regexFilter = Builders<SavedUser>.Filter.Regex(u => u.Username,
-                            new BsonRegularExpression($"^{Regex.Escape(username)}$", "i"));
-                        return _users.Find(regexFilter).FirstOrDefault();
-                    }
-                    catch { /* fall through to local file */ }
-                }
-
-                // Fallback to local JSON file
-                return GetUserFromLocalFile(username);
+                var all = GetAll();
+                return all.FirstOrDefault(u => u.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
             }
             catch (Exception ex) { _logger.LogError(ex, $"[Mongo-User] GetByUsername({username}) failed"); return null; }
         }
 
         public void Add(SavedUser user)
         {
-            if (user == null || _users == null) return;
+            if (user == null) return;
             try
             {
                 if (string.IsNullOrEmpty(user.Id)) user.Id = ObjectId.GenerateNewId().ToString();
@@ -204,25 +304,51 @@ namespace TvtBridge.Services
 
                 user.CreatedAt = DateTime.UtcNow;
                 user.UpdatedAt = DateTime.UtcNow;
-                _users.InsertOne(user);
-                _logger.LogInformation($"[Mongo-User] Registered new user: {user.Username}");
+
+                if (_mongoAvailable && _users != null)
+                {
+                    try
+                    {
+                        _users.InsertOne(user);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning($"[Mongo-User] InsertOne failed: {ex.Message}");
+                    }
+                }
+
+                SaveUserToLocalFile(user);
+                _logger.LogInformation($"[Mongo-User] Registered & persisted user: {user.Username} ({user.Id})");
             }
             catch (Exception ex) { _logger.LogError(ex, "[Mongo-User] Add failed"); }
         }
 
         public void Update(string id, SavedUser user)
         {
-            if (user == null || _users == null) return;
+            if (user == null) return;
             try
             {
-                // Ensure to hash password before updating if it's changed and not already hashed
                 if (!string.IsNullOrEmpty(user.Password) && !user.Password.StartsWith("$2"))
                 {
                     user.Password = BCrypt.Net.BCrypt.HashPassword(user.Password);
                 }
 
                 user.UpdatedAt = DateTime.UtcNow;
-                _users.ReplaceOne(u => u.Id == id, user, new ReplaceOptions { IsUpsert = false });
+
+                if (_mongoAvailable && _users != null)
+                {
+                    try
+                    {
+                        var filter = Builders<SavedUser>.Filter.Or(
+                            Builders<SavedUser>.Filter.Eq(u => u.Id, id),
+                            Builders<SavedUser>.Filter.Eq(u => u.Username, user.Username)
+                        );
+                        _users.ReplaceOne(filter, user, new ReplaceOptions { IsUpsert = true });
+                    }
+                    catch { }
+                }
+
+                SaveUserToLocalFile(user);
                 _logger.LogInformation($"[Mongo-User] Updated user: {user.Username} ({id})");
             }
             catch (Exception ex) { _logger.LogError(ex, $"[Mongo-User] Update({id}) failed"); }
@@ -230,10 +356,19 @@ namespace TvtBridge.Services
 
         public void Remove(string id)
         {
-            if (_users == null) return;
+            if (string.IsNullOrEmpty(id)) return;
             try
             {
-                _users.DeleteOne(u => u.Id == id);
+                if (_mongoAvailable && _users != null)
+                {
+                    try
+                    {
+                        _users.DeleteOne(u => u.Id == id);
+                    }
+                    catch { }
+                }
+
+                RemoveUserFromLocalFile(id);
                 _logger.LogInformation($"[Mongo-User] Removed user with id: {id}");
             }
             catch (Exception ex) { _logger.LogError(ex, $"[Mongo-User] Remove({id}) failed"); }
@@ -244,6 +379,13 @@ namespace TvtBridge.Services
             try
             {
                 _logger.LogInformation($"[Auth] Attempt for user: {username}");
+
+                if (!string.IsNullOrEmpty(username) && _failedLoginTracker.TryGetValue(username, out var lockoutInfo) && lockoutInfo.LockoutEnd > DateTime.UtcNow)
+                {
+                    int remainingMinutes = (int)Math.Ceiling((lockoutInfo.LockoutEnd - DateTime.UtcNow).TotalMinutes);
+                    _logger.LogWarning($"[Auth] Account '{username}' is LOCKED OUT. Remaining: {remainingMinutes} min.");
+                    return null;
+                }
 
                 SavedUser? user = null;
 
@@ -298,11 +440,25 @@ namespace TvtBridge.Services
 
                 if (passwordValid)
                 {
+                    _failedLoginTracker.TryRemove(username, out _);
                     _logger.LogInformation($"[Auth] SUCCESS for user: {username} (ID: {user.Id})");
                     return user;
                 }
                 else
                 {
+                    _failedLoginTracker.AddOrUpdate(
+                        username,
+                        _ => (1, DateTime.MinValue),
+                        (_, current) =>
+                        {
+                            int next = current.Attempts + 1;
+                            if (next >= 5)
+                            {
+                                _logger.LogWarning($"[Auth] Account '{username}' LOCKED OUT for 15 minutes after {next} failed attempts.");
+                                return (0, DateTime.UtcNow.AddMinutes(15));
+                            }
+                            return (next, DateTime.MinValue);
+                        });
                     _logger.LogWarning($"[Auth] FAILED (Invalid Password) for user: {username}");
                     return null;
                 }

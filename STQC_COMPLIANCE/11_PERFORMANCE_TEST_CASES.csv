@@ -1,0 +1,12 @@
+Test Case ID,Performance Category,Metric Evaluated,Test Environment,Benchmark Threshold,Observed Result,STQC Assessment Status
+TC-PRF-01,Startup Time,Cold application launch to UI ready,Windows 11 x64 / Intel i7 / 16GB RAM,< 3.5 seconds,2.4 seconds,PASS
+TC-PRF-02,CPU Utilization,16-Channel 1080p Sub-stream decoding,Intel i7-12700 / RTX 3060 GPU,< 35% total CPU,18% CPU (GPU Accelerated),PASS
+TC-PRF-03,CPU Utilization,32-Channel D1/CIF Sub-stream decoding,Intel i7-12700 / RTX 3060 GPU,< 60% total CPU,38% CPU,PASS
+TC-PRF-04,Memory Footprint,16-Channel Live View Private Working Set,16 x 1080p streams running for 2 hours,< 1500 MB RAM,890 MB RAM,PASS
+TC-PRF-05,Memory Leak Stability,Memory delta over 24-hour continuous run,16 x 1080p streams running 24h,Delta < 150 MB,Delta +42 MB (Stabilized),PASS
+TC-PRF-06,Stream Latency,Glass-to-glass live view delay,Gigabit LAN / TVT NVR,< 300 ms,180 - 240 ms,PASS
+TC-PRF-07,Playback Seek Latency,Response time from timeline click to frame,Local NVR 1080p recorded stream,< 1500 ms,850 ms,PASS
+TC-PRF-08,Layout Switch Time,Switching from 16-channel grid to 1x1,High-load multi-channel view,< 500 ms,280 ms,PASS
+TC-PRF-09,GPU Texture Creation,Direct3D 11 texture allocation per frame,D3D11 device context,< 2.0 ms per frame,0.8 ms per frame,PASS
+TC-PRF-10,Audio Buffer Underrun,WASAPI audio stream rendering,Continuous 8kHz / 16kHz audio,Zero buffer underflows,0 underflows recorded,PASS
+

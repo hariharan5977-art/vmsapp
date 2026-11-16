@@ -194,7 +194,9 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Style="{StaticResource NavButtonStyle}" Command="{Binding NavigateCommand}" CommandParameter="Users" Tag="{Binding Path=CurrentPageTitle, Converter={StaticResource StringToActiveConverter}, ConverterParameter='User Management'}">
+                    <Button Style="{StaticResource NavButtonStyle}" Command="{Binding NavigateCommand}" CommandParameter="Users" 
+                            Visibility="{Binding IsAdmin, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Tag="{Binding Path=CurrentPageTitle, Converter={StaticResource StringToActiveConverter}, ConverterParameter='User Management'}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconUsers}" Fill="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Users" FontSize="13" VerticalAlignment="Center"/>
@@ -228,10 +230,13 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Ellipse Width="34" Height="34" Fill="{DynamicResource PrimaryBlueBrush}" Margin="0,0,10,0"/>
+                            <Grid Width="34" Height="34" Margin="0,0,10,0">
+                                <Ellipse Fill="{DynamicResource PrimaryBlueBrush}"/>
+                                <TextBlock Text="{Binding CurrentUserInitials}" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,0,0">
-                                <TextBlock Text="Admin" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
-                                <TextBlock Text="Administrator" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
+                                <TextBlock Text="{Binding CurrentUserName}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" MaxWidth="130"/>
+                                <TextBlock Text="{Binding CurrentUserRole}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="130"/>
                             </StackPanel>
                         </Grid>
                     </Button>

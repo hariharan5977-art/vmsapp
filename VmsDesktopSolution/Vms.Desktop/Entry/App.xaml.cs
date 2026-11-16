@@ -14,7 +14,7 @@ namespace Vms.Desktop.Entry
         public static Vms.Core.Services.IOnvifService OnvifService { get; } = new Vms.SdkAdapter.Services.GenericOnvifService();
         public static Vms.Core.Services.IIpCameraProbeService ProbeService { get; } = new Vms.SdkAdapter.Services.IpCameraProbeService();
         public static Vms.Core.Services.ILiveService LiveService { get; } = new Vms.SdkAdapter.Unified.FinalUnifiedLiveService(OnvifService, DeviceService);
-        public static Vms.Core.Services.IPlaybackService PlaybackService { get; } = new Vms.SdkAdapter.Services.PlaybackStreamService();
+        public static Vms.Core.Services.IPlaybackService PlaybackService { get; } = new Vms.SdkAdapter.Services.PlaybackStreamService(DeviceService);
 
         public App()
         {
@@ -29,7 +29,7 @@ namespace Vms.Desktop.Entry
         {
             ServiceLocator.LiveService = new Vms.Desktop.Wan.RemoteLiveService(api);
             ServiceLocator.PlaybackService = new Vms.Desktop.Wan.RemotePlaybackService(api);
-            System.Diagnostics.Debug.WriteLine("[App] Configured TRUE Remote mode (Using WebSockets via AWS Gateway).");
+            System.Diagnostics.Debug.WriteLine("[App] Configured TRUE Remote mode (Using WebSockets via Cloud Gateway / Render).");
         }
 
         public static void EnableLocalServices()
@@ -39,35 +39,66 @@ namespace Vms.Desktop.Entry
             System.Diagnostics.Debug.WriteLine("[App] Switched to LOCAL services.");
         }
 
+        private static void SafeLog(string message)
+        {
+            try
+            {
+                var logDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ColorOnVms", "Logs");
+                if (!System.IO.Directory.Exists(logDir))
+                {
+                    System.IO.Directory.CreateDirectory(logDir);
+                }
+                var logPath = System.IO.Path.Combine(logDir, "startup.log");
+                System.IO.File.AppendAllText(logPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}\n");
+            }
+            catch { }
+        }
+
         protected override void OnStartup(StartupEventArgs e)
         {
+            AppDomain.CurrentDomain.UnhandledException += (s, ev) =>
+            {
+                var ex = ev.ExceptionObject as Exception;
+                SafeLog($"[UNHANDLED AppDomain] {DateTime.Now}: {ex}");
+                MessageBox.Show($"Application Error: {ex?.Message}\n\n{ex}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            };
+
+            this.DispatcherUnhandledException += (s, ev) =>
+            {
+                SafeLog($"[UNHANDLED Dispatcher] {DateTime.Now}: {ev.Exception}");
+                MessageBox.Show($"Application UI Exception: {ev.Exception.Message}\n\n{ev.Exception}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                ev.Handled = true;
+            };
+
+            this.ShutdownMode = ShutdownMode.OnMainWindowClose;
+
             try {
-                System.IO.File.WriteAllText("startup.log", "App Initializing...\n");
-                System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+                SafeLog("App Initializing...");
+                System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.Default;
                 
-                System.IO.File.AppendAllText("startup.log", "Applying Theme...\n");
+                SafeLog("Applying Theme...");
                 try {
                     var settings = Vms.Desktop.Services.SettingsService.Instance.Current;
                     ApplyTheme(settings.Theme);
                 } catch (Exception ex) {
-                    System.IO.File.AppendAllText("startup.log", "Theme Apply Error: " + ex.ToString() + "\n");
+                    SafeLog("Theme Apply Error: " + ex.ToString());
                 }
 
                 Vms.Desktop.Services.ApiService.EnsureBridgeRunning();
 
-                System.IO.File.AppendAllText("startup.log", "Initializing SDK...\n");
+                SafeLog("Initializing SDK...");
                 DeviceService.InitSdk();
                 
-                System.IO.File.AppendAllText("startup.log", "Creating MainWindow...\n");
+                SafeLog("Creating MainWindow...");
                 var window = new MainWindow();
                 
-                System.IO.File.AppendAllText("startup.log", "Showing MainWindow...\n");
+                SafeLog("Showing MainWindow...");
                 window.Show();
                 
-                System.IO.File.AppendAllText("startup.log", "App Ready.\n");
+                SafeLog("App Ready.");
                 base.OnStartup(e);
             } catch (Exception ex) {
-                System.IO.File.AppendAllText("startup.log", "CRASH: " + ex.ToString() + "\n");
+                SafeLog("CRASH: " + ex.ToString());
                 MessageBox.Show("Startup Crash: " + ex.Message);
             }
         }
@@ -92,26 +123,24 @@ namespace Vms.Desktop.Entry
                     themeName = GetWindowsSystemTheme();
                 }
 
-                System.IO.File.AppendAllText("startup.log", $"ApplyTheme: themeName={themeName}\n");
+                SafeLog($"ApplyTheme: themeName={themeName}");
 
                 string themeUri = string.Equals(themeName, "Light", StringComparison.OrdinalIgnoreCase) 
                     ? "pack://application:,,,/Vms.Desktop;component/Resources/LightTheme.xaml" 
                     : "pack://application:,,,/Vms.Desktop;component/Resources/DarkTheme.xaml";
 
-                System.IO.File.AppendAllText("startup.log", $"ApplyTheme: themeUri={themeUri}\n");
+                SafeLog($"ApplyTheme: themeUri={themeUri}");
 
                 var dicts = Application.Current.Resources.MergedDictionaries;
                 
-                System.IO.File.AppendAllText("startup.log", $"ApplyTheme BEFORE UPDATE: MergedDictionaries count={dicts.Count}\n");
+                SafeLog($"ApplyTheme BEFORE UPDATE: MergedDictionaries count={dicts.Count}");
                 for (int i = 0; i < dicts.Count; i++)
                 {
-                    System.IO.File.AppendAllText("startup.log", $"  Dict {i}: Source={dicts[i].Source}\n");
+                    SafeLog($"  Dict {i}: Source={dicts[i].Source}");
                 }
 
                 var themeUriObj = new Uri(themeUri, UriKind.RelativeOrAbsolute);
 
-                // Find if we already have a theme dictionary loaded.
-                // We identify the theme dictionary by checking if its Source contains "LightTheme" or "DarkTheme".
                 int themeIndex = -1;
                 for (int i = 0; i < dicts.Count; i++)
                 {
@@ -130,43 +159,39 @@ namespace Vms.Desktop.Entry
                          dicts[themeIndex].Source.OriginalString.Equals(themeUri, StringComparison.OrdinalIgnoreCase) ||
                          dicts[themeIndex].Source.OriginalString.EndsWith(themeUri.Split('/').Last(), StringComparison.OrdinalIgnoreCase)))
                     {
-                        System.IO.File.AppendAllText("startup.log", $"ApplyTheme: Theme {themeName} is already applied at index {themeIndex}. Skipping.\n");
+                        SafeLog($"ApplyTheme: Theme {themeName} is already applied at index {themeIndex}. Skipping.");
                         return;
                     }
-                    System.IO.File.AppendAllText("startup.log", $"ApplyTheme: Replacing theme dictionary at index {themeIndex}\n");
+                    SafeLog($"ApplyTheme: Replacing theme dictionary at index {themeIndex}");
                     dicts[themeIndex] = new ResourceDictionary { Source = themeUriObj };
                 }
                 else
                 {
-                    System.IO.File.AppendAllText("startup.log", $"ApplyTheme: Inserting theme dictionary at index 0\n");
+                    SafeLog($"ApplyTheme: Inserting theme dictionary at index 0");
                     dicts.Insert(0, new ResourceDictionary { Source = themeUriObj });
                 }
 
-                System.IO.File.AppendAllText("startup.log", $"ApplyTheme AFTER UPDATE: MergedDictionaries count={dicts.Count}\n");
+                SafeLog($"ApplyTheme AFTER UPDATE: MergedDictionaries count={dicts.Count}");
                 for (int i = 0; i < dicts.Count; i++)
                 {
-                    System.IO.File.AppendAllText("startup.log", $"  Dict {i}: Source={dicts[i].Source}\n");
+                    SafeLog($"  Dict {i}: Source={dicts[i].Source}");
                 }
 
                 try
                 {
                     var bgBrush = Application.Current.Resources["BgDarkBrush"] as System.Windows.Media.SolidColorBrush;
                     var textColor = Application.Current.Resources["TextPrimaryBrush"] as System.Windows.Media.SolidColorBrush;
-                    System.IO.File.AppendAllText("startup.log", $"DIAGNOSTIC: BgDarkBrush Color={bgBrush?.Color}, TextPrimaryBrush Color={textColor?.Color}\n");
+                    SafeLog($"DIAGNOSTIC: BgDarkBrush Color={bgBrush?.Color}, TextPrimaryBrush Color={textColor?.Color}");
                 }
                 catch (Exception diagEx)
                 {
-                    System.IO.File.AppendAllText("startup.log", $"DIAGNOSTIC ERROR: {diagEx.Message}\n");
+                    SafeLog($"DIAGNOSTIC ERROR: {diagEx.Message}");
                 }
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error applying theme: {ex.Message}");
-                try
-                {
-                    System.IO.File.AppendAllText("startup.log", $"ApplyTheme Error: {ex}\n");
-                }
-                catch { }
+                SafeLog($"ApplyTheme Error: {ex}");
             }
         }
 
@@ -185,11 +210,7 @@ namespace Vms.Desktop.Entry
             }
             catch (Exception ex)
             {
-                try
-                {
-                    System.IO.File.AppendAllText("startup.log", $"GetWindowsSystemTheme Error: {ex}\n");
-                }
-                catch { }
+                SafeLog($"GetWindowsSystemTheme Error: {ex}");
             }
             return "Dark";
         }

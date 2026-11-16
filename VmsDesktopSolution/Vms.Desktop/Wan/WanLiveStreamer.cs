@@ -16,7 +16,7 @@ namespace Vms.Desktop.Wan
     /// </summary>
     public class WanLiveStreamer : IDisposable
     {
-        private readonly string _wsUrl;
+        private string _wsUrl;
         private readonly IntPtr _hwnd;
         private readonly Action<string> _logger;
         private readonly Action<int>? _onDecoderCreateFailed;
@@ -34,6 +34,8 @@ namespace Vms.Desktop.Wan
         private static int _globalPortCounter = 1000;
         private int _frameRxCount = 0;
         private bool _decoderFailureNotified;
+        private int _lastKnownW = 0;   // cached frame width  — bridge may send 0 sporadically
+        private int _lastKnownH = 0;   // cached frame height — avoids green screen from zero-size decode
 
         // Audio playback state
         private volatile bool _isMuted = true;
@@ -73,6 +75,34 @@ namespace Vms.Desktop.Wan
             _hwnd = hwnd;
             _logger = logger;
             _onDecoderCreateFailed = onDecoderCreateFailed;
+        }
+
+        public async Task SwitchUrlAsync(string newWsUrl)
+        {
+            _logger($"[WanStream] Switching WS URL to {newWsUrl} (existing decoder and display port stay active)");
+            
+            // 1. Cancel and dispose the active WebSocket reader loop
+            var oldCts = _cts;
+            _cts = null;
+            oldCts?.Cancel();
+
+            var oldWs = _ws;
+            _ws = null;
+            if (oldWs != null)
+            {
+                try { await oldWs.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Switching", CancellationToken.None); } catch {}
+                try { oldWs.Dispose(); } catch {}
+            }
+
+            // 2. Reset frame count for logging purposes
+            _frameRxCount = 0;
+
+            // 3. Update the URL and restart the connect/stream loop
+            _wsUrl = newWsUrl;
+            _cts = new CancellationTokenSource();
+            
+            var token = _cts.Token;
+            _ = Task.Run(() => ConnectAndStreamAsync(token));
         }
 
         public void Start()
@@ -139,15 +169,22 @@ namespace Vms.Desktop.Wan
 
                     if (type == 1 || type == 4) // Raw Video (1 = H264, 4 = H265)
                     {
-                        ushort w = BitConverter.ToUInt16(msgBytes, 5);
-                        ushort h = BitConverter.ToUInt16(msgBytes, 7);
+                        ushort wRaw = BitConverter.ToUInt16(msgBytes, 5);
+                        ushort hRaw = BitConverter.ToUInt16(msgBytes, 7);
+
+                        // Cache the last known valid dimensions. The TVT SDK callback sometimes
+                        // returns 0x0 for fi.width/fi.height, which causes a zero-size YUV buffer
+                        // and produces an all-green frame. Use the cached value as fallback.
+                        if (wRaw > 0 && hRaw > 0) { _lastKnownW = wRaw; _lastKnownH = hRaw; }
+                        int w = _lastKnownW > 0 ? _lastKnownW : 1920;
+                        int h = _lastKnownH > 0 ? _lastKnownH : 1080;
 
                         byte[] frameData = new byte[dataLen];
                         Buffer.BlockCopy(msgBytes, headerLen, frameData, 0, dataLen);
                         int fc = Interlocked.Increment(ref _frameRxCount);
 
                         if (fc <= 10)
-                            _logger($"[WanStream] Frame#{fc} rx type={type} len={dataLen} {w}x{h}");
+                            _logger($"[WanStream] Frame#{fc} rx type={type} len={dataLen} headerDim={wRaw}x{hRaw} useDim={w}x{h}");
                         QueueVideoFrame(frameData, w, h, isH265: (type == 4));
                     }
                     else if (type == 7)
@@ -342,6 +379,16 @@ namespace Vms.Desktop.Wan
                 {
                     int w = frame.Width;
                     int h = frame.Height;
+
+                    // Guard: never decode into a zero-size buffer — that causes an all-green frame.
+                    // The bridge sometimes sends w=0,h=0 on the first few frames before the SDK
+                    // callback populates fi.width/fi.height. Skip those frames entirely.
+                    if (w <= 0 || h <= 0)
+                    {
+                        _logger($"[WanStream] Skipping frame with invalid dimensions {w}x{h} — waiting for first valid SPS frame.");
+                        return;
+                    }
+
                     int bufSize = w * h * 3 / 2;
                     if (_yuvBuffer == null || _yuvBuffer.Length < bufSize)
                         _yuvBuffer = new byte[bufSize];

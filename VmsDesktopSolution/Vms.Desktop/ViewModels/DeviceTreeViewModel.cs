@@ -46,6 +46,9 @@ namespace Vms.Desktop.ViewModels
 
         public bool IsMultiChannel => Channels.Count > 1 || (Type != null && Type.ToLower().Contains("nvr"));
 
+        public string IpAddress => !string.IsNullOrEmpty(Ip) ? Ip : (ParentDevice?.IpAddress ?? string.Empty);
+        public string CloudId => ParentDevice?.CloudId ?? string.Empty;
+
         public Vms.Core.Models.DeviceInfo? ParentDevice { get; set; }
 
         public ObservableCollection<ChannelNodeViewModel> Channels { get; } = new();

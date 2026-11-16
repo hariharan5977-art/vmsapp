@@ -38,13 +38,46 @@ namespace Vms.Desktop.Services
                 if (remoteSuccess)
                 {
                     AuthenticatedApi = api;
-                    return (new Vms.Desktop.Models.SavedUser 
+                    var loggedIn = api.CurrentUser ?? new Vms.Desktop.Models.SavedUser 
                     { 
-                        Id = "remote", 
+                        Id = username, 
                         Username = username, 
                         DisplayName = username,
-                        Role = "Admin"
-                    }, null);
+                        Role = "Viewer"
+                    };
+
+                    // Enrich with local assigned devices if not already present
+                    if (loggedIn.AssignedDeviceIds == null || loggedIn.AssignedDeviceIds.Count == 0)
+                    {
+                        string[] searchPaths = new[]
+                        {
+                            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TvtBridge", "local_users.json"),
+                            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ColorOnVms", "local_users.json"),
+                            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VmsEnterprise", "local_users.json"),
+                            System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "local_users.json")
+                        };
+                        foreach (var p in searchPaths)
+                        {
+                            if (System.IO.File.Exists(p))
+                            {
+                                try
+                                {
+                                    var json = System.IO.File.ReadAllText(p);
+                                    var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                                    var users = System.Text.Json.JsonSerializer.Deserialize<List<Vms.Desktop.Models.SavedUser>>(json, opts);
+                                    var u = users?.FirstOrDefault(x => x.Id == loggedIn.Id || x.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+                                    if (u?.AssignedDeviceIds != null && u.AssignedDeviceIds.Count > 0)
+                                    {
+                                        loggedIn.AssignedDeviceIds = u.AssignedDeviceIds;
+                                        break;
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+
+                    return (loggedIn, null);
                 }
                 
                 return (null, "Failed to connect to VMS remote gateway. Please check address and credentials.");

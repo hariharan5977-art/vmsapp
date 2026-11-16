@@ -87,17 +87,23 @@ public static class WanAuthEndpoints
         }).AllowAnonymous();
 
         // POST /wan/auth/refresh
-        group.MapPost("/refresh", (
+        group.MapPost("/refresh", async (
             [FromBody] RefreshRequest req,
             IJwtService jwt,
-            JwtConfig config) =>
+            JwtConfig config,
+            TvtBridgeClient bridge,
+            CancellationToken ct) =>
         {
             var (valid, userId) = RefreshTokenStore.Validate(req.RefreshToken);
             if (!valid) return Results.Unauthorized();
 
+            // Fetch actual user role from bridge to prevent demoting to 'user'
+            var user = await bridge.GetAsync<BridgeSavedUser>($"/api/user/{userId}", ct);
+            string role = user?.Role ?? "user";
+
             // Rotate refresh token on every use
             RefreshTokenStore.Revoke(req.RefreshToken);
-            var newAccess = jwt.GenerateAccessToken(userId, new[] { "user" }, Array.Empty<string>());
+            var newAccess = jwt.GenerateAccessToken(userId, new[] { role }, Array.Empty<string>());
             var newRefresh = jwt.GenerateRefreshToken();
             RefreshTokenStore.Store(newRefresh, userId, config.RefreshTokenDays);
 

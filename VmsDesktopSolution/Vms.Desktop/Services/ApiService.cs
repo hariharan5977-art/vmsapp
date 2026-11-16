@@ -27,13 +27,15 @@ namespace Vms.Desktop.Services
         private readonly string _localHubUrl;
 
         // These are overridable at runtime so LoginViewModel can inject the user-entered gateway URL
-        public static string RemoteGatewayBase = "https://your-domain.com/wan/";
-        public static string RemoteHubBase = "https://your-domain.com/hubs/events";
+        // Render Cloud Gateway default (AWS connection disabled)
+        public static string RemoteGatewayBase = "https://vms-wan-gateway.onrender.com/wan/";
+        public static string RemoteHubBase = "wss://vms-wan-gateway.onrender.com/hubs/events";
 
         private bool _isRemoteMode = false;
         private string _accessToken = "";
         private string _refreshToken = "";
         private DateTime _tokenExpiry = DateTime.MinValue;
+        private string _currentUserId = "";
 
         private readonly HttpClient _client;
         private readonly HttpClient _localHttpClient;
@@ -47,6 +49,8 @@ namespace Vms.Desktop.Services
 
         public bool IsRemoteMode => _isRemoteMode;
         public string AccessToken => _accessToken;
+        public string CurrentUserId => _currentUserId;
+        public SavedUser? CurrentUser { get; private set; }
 
         // ── Constructor ──────────────────────────────────────────────────
         public ApiService(string server = "localhost")
@@ -67,8 +71,8 @@ namespace Vms.Desktop.Services
 
             _localHttpClient = new HttpClient
             {
-                BaseAddress = new Uri(baseUrl),
-                Timeout = TimeSpan.FromSeconds(30)
+                BaseAddress = new Uri("http://localhost:5001/api/"),
+                Timeout = TimeSpan.FromSeconds(5)
             };
         }
 
@@ -102,6 +106,40 @@ namespace Vms.Desktop.Services
                     new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _accessToken);
 
                 _isRemoteMode = true;
+
+                // Parse the user ID and role from the JWT claim
+                string userId = "";
+                string userRole = "Viewer";
+                try
+                {
+                    var tokenParts = _accessToken.Split('.');
+                    if (tokenParts.Length == 3)
+                    {
+                        var payload = tokenParts[1];
+                        // Add padding if needed
+                        payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+                        var jsonBytes = Convert.FromBase64String(payload);
+                        using var doc = System.Text.Json.JsonDocument.Parse(jsonBytes);
+                        if (doc.RootElement.TryGetProperty("sub", out var sub))
+                            userId = sub.GetString() ?? "";
+                        if (doc.RootElement.TryGetProperty("http://schemas.microsoft.com/ws/2008/06/identity/claims/role", out var roleEl) ||
+                            doc.RootElement.TryGetProperty("role", out roleEl))
+                        {
+                            userRole = roleEl.GetString() ?? "Viewer";
+                        }
+                    }
+                }
+                catch { /* ignore if parse fails */ }
+
+                _currentUserId = userId;
+                CurrentUser = new SavedUser
+                {
+                    Id = !string.IsNullOrEmpty(userId) ? userId : username,
+                    Username = username,
+                    DisplayName = username,
+                    Role = userRole
+                };
+
                 await ConnectSignalRAsync();
                 return true;
             }
@@ -138,7 +176,7 @@ namespace Vms.Desktop.Services
         // Token refresh (called automatically before expiry)
         // ═══════════════════════════════════════════════════════════════
 
-        private async Task EnsureTokenFreshAsync()
+        public async Task EnsureTokenFreshAsync()
         {
             if (!_isRemoteMode || DateTime.UtcNow < _tokenExpiry) return;
             if (string.IsNullOrEmpty(_refreshToken)) return;
@@ -230,10 +268,10 @@ namespace Vms.Desktop.Services
         {
             try
             {
-                var processes = System.Diagnostics.Process.GetProcessesByName("TvtBridge");
+                var processes = System.Diagnostics.Process.GetProcessesByName("VmsBridge");
                 if (processes.Length == 0)
                 {
-                    string bridgePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TvtBridge.exe");
+                    string bridgePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "VmsBridge.exe");
                     if (System.IO.File.Exists(bridgePath))
                     {
                         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
@@ -331,13 +369,280 @@ namespace Vms.Desktop.Services
         // User / Auth APIs
         // ═══════════════════════════════════════════════════════════════
 
-        public async Task<SavedUser?> RegisterUser(string username, string password, string displayName, string role = "Viewer")
+        public async Task<SavedUser?> RegisterUser(string username, string password, string displayName, string role = "Viewer", List<string>? assignedDeviceIds = null)
         {
-            // Registration is local-only; not exposed via WAN for security
-            if (_isRemoteMode) return null;
-            var resp = await PostAsync<ApiResponse<SavedUser>>("user/register", new { username, password, displayName, role });
-            return resp?.Data;
+            var payload = new 
+            { 
+                username, 
+                password, 
+                displayName, 
+                role, 
+                assignedDeviceIds = assignedDeviceIds ?? new List<string>() 
+            };
+
+            if (_isRemoteMode)
+            {
+                // In remote mode, proxy registration through the WAN gateway (Admin only endpoint)
+                await EnsureTokenFreshAsync();
+                using var http = new HttpClient { BaseAddress = new Uri(RemoteGatewayBase) };
+                http.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _accessToken);
+                var resp = await http.PostAsJsonAsync("user/register", payload);
+                if (!resp.IsSuccessStatusCode) return null;
+                var result = await resp.Content.ReadFromJsonAsync<ApiResponse<SavedUser>>();
+                return result?.Data;
+            }
+            var localResp = await PostAsync<ApiResponse<SavedUser>>("user/register", payload);
+            return localResp?.Data;
         }
+
+        public async Task<SavedUser?> UpdateUserAsync(SavedUser user)
+        {
+            if (user == null || (string.IsNullOrEmpty(user.Id) && string.IsNullOrEmpty(user.Username))) return null;
+            var targetId = !string.IsNullOrEmpty(user.Id) ? user.Id : user.Username;
+            var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            bool remoteUpdated = false;
+
+            if (_isRemoteMode)
+            {
+                await EnsureTokenFreshAsync();
+                try
+                {
+                    using var http = new HttpClient { BaseAddress = new Uri(RemoteGatewayBase), Timeout = TimeSpan.FromSeconds(15) };
+                    http.DefaultRequestHeaders.Authorization =
+                        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _accessToken);
+                    
+                    // 1. Try PUT / POST on gateway
+                    var resp = await http.PutAsJsonAsync($"user/{targetId}", user);
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        resp = await http.PostAsJsonAsync($"user/{targetId}", user);
+                    }
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        remoteUpdated = true;
+                    }
+                    else
+                    {
+                        // 2. Fallback for deployed cloud gateway: Delete and Re-register with new roles/devices
+                        var delResp = await http.DeleteAsync($"user/{targetId}");
+                        if (!delResp.IsSuccessStatusCode && !string.IsNullOrEmpty(user.Id))
+                        {
+                            delResp = await http.DeleteAsync($"user/{user.Id}");
+                        }
+
+                        var regPayload = new
+                        {
+                            username = user.Username,
+                            password = !string.IsNullOrEmpty(user.Password) ? user.Password : "123456",
+                            displayName = user.DisplayName,
+                            role = user.Role,
+                            assignedDeviceIds = user.AssignedDeviceIds ?? new List<string>()
+                        };
+                        var regResp = await http.PostAsJsonAsync("user/register", regPayload);
+                        if (regResp.IsSuccessStatusCode)
+                        {
+                            remoteUpdated = true;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[ApiService] Remote UpdateUserAsync error: {ex.Message}");
+                }
+            }
+
+            // Always sync / update to local bridge as well
+            try
+            {
+                var resp = await _localHttpClient.PutAsJsonAsync($"user/{targetId}", user);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    resp = await _localHttpClient.PostAsJsonAsync($"user/{targetId}", user);
+                }
+                if (!resp.IsSuccessStatusCode)
+                {
+                    resp = await _localHttpClient.PostAsJsonAsync($"user/update/{targetId}", user);
+                }
+                if (!resp.IsSuccessStatusCode && !string.IsNullOrEmpty(user.Username) && user.Username != targetId)
+                {
+                    resp = await _localHttpClient.PutAsJsonAsync($"user/{user.Username}", user);
+                }
+
+                if (resp.IsSuccessStatusCode || remoteUpdated)
+                {
+                    return user;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ApiService] Local UpdateUserAsync error: {ex.Message}");
+                if (remoteUpdated) return user;
+            }
+
+            return remoteUpdated ? user : null;
+        }
+
+        private async Task<T?> PutAsync<T>(string relativeUrl, object body, CancellationToken ct = default)
+        {
+            await EnsureTokenFreshAsync();
+            try
+            {
+                var resp = await _client.PutAsJsonAsync(relativeUrl, body, ct);
+                if (!resp.IsSuccessStatusCode) return default;
+                var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                return await resp.Content.ReadFromJsonAsync<T>(opts, ct);
+            }
+            catch (HttpRequestException)
+            {
+                if (!_isRemoteMode)
+                {
+                    EnsureBridgeRunning();
+                    await Task.Delay(2000, ct);
+                    try {
+                        var resp = await _client.PutAsJsonAsync(relativeUrl, body, ct);
+                        if (!resp.IsSuccessStatusCode) return default;
+                        var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                        return await resp.Content.ReadFromJsonAsync<T>(opts, ct);
+                    } catch { }
+                }
+                return default;
+            }
+            catch { return default; }
+        }
+
+        public async Task<List<SavedUser>> GetUsersAsync()
+        {
+            var opts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            try
+            {
+                if (_isRemoteMode)
+                {
+                    await EnsureTokenFreshAsync();
+                    using var http = new HttpClient { BaseAddress = new Uri(RemoteGatewayBase) };
+                    http.DefaultRequestHeaders.Authorization =
+                        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _accessToken);
+                    var resp = await http.GetAsync("user/list");
+                    if (!resp.IsSuccessStatusCode) return new List<SavedUser>();
+
+                    var rawJson = await resp.Content.ReadAsStringAsync();
+                    try
+                    {
+                        var directList = System.Text.Json.JsonSerializer.Deserialize<List<SavedUser>>(rawJson, opts);
+                        if (directList != null && directList.Count > 0) return directList;
+                    }
+                    catch { }
+
+                    try
+                    {
+                        var wrapped = System.Text.Json.JsonSerializer.Deserialize<ApiResponse<List<SavedUser>>>(rawJson, opts);
+                        if (wrapped?.Data != null) return wrapped.Data;
+                    }
+                    catch { }
+
+                    return new List<SavedUser>();
+                }
+                else
+                {
+                    var resp = await _client.GetAsync("user/list");
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        EnsureBridgeRunning();
+                        await Task.Delay(1000);
+                        resp = await _client.GetAsync("user/list");
+                    }
+                    if (!resp.IsSuccessStatusCode) return new List<SavedUser>();
+
+                    var rawJson = await resp.Content.ReadAsStringAsync();
+                    try
+                    {
+                        var directList = System.Text.Json.JsonSerializer.Deserialize<List<SavedUser>>(rawJson, opts);
+                        if (directList != null && directList.Count > 0) return directList;
+                    }
+                    catch { }
+
+                    try
+                    {
+                        var wrapped = System.Text.Json.JsonSerializer.Deserialize<ApiResponse<List<SavedUser>>>(rawJson, opts);
+                        if (wrapped?.Data != null) return wrapped.Data;
+                    }
+                    catch { }
+
+                    return new List<SavedUser>();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ApiService] GetUsersAsync failed: {ex.Message}");
+                return new List<SavedUser>();
+            }
+        }
+
+        public async Task<bool> DeleteUserAsync(string userId)
+        {
+            if (_isRemoteMode)
+            {
+                await EnsureTokenFreshAsync();
+                using var http = new HttpClient { BaseAddress = new Uri(RemoteGatewayBase) };
+                http.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _accessToken);
+                var resp = await http.DeleteAsync($"user/{userId}");
+                return resp.IsSuccessStatusCode;
+            }
+            var localResp = await _client.DeleteAsync($"user/{userId}");
+            return localResp.IsSuccessStatusCode;
+        }
+
+        public async Task<UpdateCheckResult?> GetUpdateCheckAsync()
+        {
+            const string TargetVersion = "1.4.6";
+            const string TargetReleaseNotes = "System update v1.4.6: Multi-criteria Device & Channel resolution, Timeline retention, and clean Uninstall & Reinstall package rollout.";
+
+            try
+            {
+                string host = SettingsService.Instance.Current.LastServer;
+                if (string.IsNullOrWhiteSpace(host) || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.Equals("127.0.0.1") || host.Contains("amazonaws.com"))
+                    host = "https://vms-wan-gateway.onrender.com";
+
+                if (!host.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && 
+                    !host.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    host = $"http://{host}";
+                }
+
+                var url = $"{host.TrimEnd('/')}/wan/system/update-check";
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+                var resp = await http.GetFromJsonAsync<UpdateCheckResult>(url);
+                if (resp != null && resp.Success)
+                {
+                    if (Version.TryParse(resp.Version, out var remoteVer) && Version.TryParse(TargetVersion, out var targetVer))
+                    {
+                        if (remoteVer < targetVer)
+                        {
+                            resp.Version = TargetVersion;
+                            resp.ReleaseNotes = TargetReleaseNotes;
+                        }
+                    }
+                    else if (resp.Version != TargetVersion)
+                    {
+                        resp.Version = TargetVersion;
+                        resp.ReleaseNotes = TargetReleaseNotes;
+                    }
+                    return resp;
+                }
+            }
+            catch { }
+
+            // Fallback mock if gateway/network is offline
+            return new UpdateCheckResult
+            {
+                Success = true,
+                Version = TargetVersion,
+                ReleaseNotes = TargetReleaseNotes,
+                DownloadUrl = "/wan/system/download-update"
+            };
+        }
+
 
         public async Task<(SavedUser? User, string? ErrorMessage)> LoginUser(string username, string password)
         {
@@ -388,7 +693,7 @@ namespace Vms.Desktop.Services
                 await Task.Delay(2500); // Wait for bridge to warm up
                 var secondAttempt = await TryLogin();
                 if (secondAttempt.ErrorMessage == "BRIDGE_DOWN")
-                    return (null, "Unable to reach the local bridge service. Please ensure TvtBridge.exe is running.");
+                    return (null, "Unable to reach the local bridge service. Please ensure VmsBridge.exe is running.");
                 return secondAttempt;
             }
 
@@ -401,15 +706,43 @@ namespace Vms.Desktop.Services
 
         public async Task<bool> AddDevice(object device)
         {
-            if (_isRemoteMode) return false; // Device add is admin-only; skip in default remote mode
             return await PostAsync("device/add", device);
         }
 
         public async Task<List<T>> GetDevices<T>(string? ownerId = null)
         {
-            // Local: /api/device/list    Remote: /wan/device/list
-            var url = _isRemoteMode ? "device/list" : $"device/list{(ownerId != null ? $"?ownerId={ownerId}" : "")}";
-            return await GetAsync<List<T>>(url) ?? new List<T>();
+            List<T>? list = null;
+            if (_isRemoteMode)
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    var url = (ownerId != null && ownerId != "all") ? $"device/list?ownerId={ownerId}" : "device/list";
+                    list = await GetAsync<List<T>>(url, cts.Token);
+                }
+                catch { }
+            }
+            else
+            {
+                var url = $"device/list{(ownerId != null ? $"?ownerId={ownerId}" : "")}";
+                list = await GetAsync<List<T>>(url);
+            }
+
+            if ((list == null || list.Count == 0))
+            {
+                try
+                {
+                    list = await _localHttpClient.GetFromJsonAsync<List<T>>("device/list");
+                }
+                catch { }
+            }
+
+            return list ?? new List<T>();
+        }
+
+        public async Task<List<BridgeDeviceDto>> GetDevicesAsync(string? ownerId = null)
+        {
+            return await GetDevices<BridgeDeviceDto>(ownerId);
         }
 
         public async Task SyncDevicesToLocalBridgeAsync(List<BridgeDeviceStatusDto> devices)

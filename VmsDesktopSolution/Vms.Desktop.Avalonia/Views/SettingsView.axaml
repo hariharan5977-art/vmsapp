@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Vms.Desktop.Avalonia.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+             x:Class="Vms.Desktop.Avalonia.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <Grid Background="#0b0e14" Margin="24">
+        <Border Background="#161b22" BorderBrush="#30363d" BorderThickness="1" CornerRadius="8" Padding="24" MaxWidth="600" VerticalAlignment="Top">
+            <StackPanel Spacing="16">
+                <TextBlock Text="VMS CLIENT CONFIGURATION" FontSize="18" FontWeight="Bold" Foreground="#e6edf3"/>
+                <TextBlock Text="Cross-Platform Rendering &amp; Gateway Settings" FontSize="12" Foreground="#8b949e"/>
+
+                <Separator Background="#21262d" Height="1"/>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Cloud / Local Gateway URL:" Foreground="#c9d1d9"/>
+                    <TextBox Text="{Binding GatewayUrl}" Background="#0d1117" Foreground="#f0f6fc" BorderBrush="#30363d"/>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Stream Buffer (milliseconds):" Foreground="#c9d1d9"/>
+                    <NumericUpDown Value="{Binding BufferMilliseconds}" Minimum="50" Maximum="5000" Background="#0d1117" Foreground="#f0f6fc"/>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Video Decoder Acceleration:" Foreground="#c9d1d9"/>
+                    <CheckBox IsChecked="{Binding HardwareAcceleration}" Content="Enable Cross-Platform Hardware Acceleration (VideoToolbox / VAAPI)" Foreground="#c9d1d9"/>
+                </StackPanel>
+
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#3fb950" FontSize="12"/>
+
+                <Button Content="Save Configuration" Command="{Binding SaveSettingsCommand}"
+                        Background="#e73455" Foreground="White" FontWeight="Bold" Padding="14,8" CornerRadius="4"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Vms.Desktop.Avalonia.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+             x:Class="Vms.Desktop.Avalonia.Views.LoginView"
+             x:DataType="vm:LoginViewModel">
+
+    <Grid Background="#0d1117">
+        <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                Width="420" Padding="32" Background="#161b22"
+                CornerRadius="8" BorderBrush="#30363d" BorderThickness="1"
+                BoxShadow="0 8 24 #30000000">
+            <StackPanel Spacing="16">
+                <!-- Branding Header -->
+                <StackPanel HorizontalAlignment="Center" Spacing="4">
+                    <TextBlock Text="COLOR ON VMS" FontSize="24" FontWeight="Bold" Foreground="#e73455" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Cross-Platform Desktop Client (macOS &amp; Linux)" FontSize="12" Foreground="#8b949e" HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <Separator Background="#21262d" Height="1" Margin="0,4"/>
+
+                <!-- Server Address -->
+                <StackPanel Spacing="6">
+                    <TextBlock Text="VMS Gateway Server:" FontSize="13" Foreground="#c9d1d9"/>
+                    <TextBox Text="{Binding ServerAddress}" PlaceholderText="https://vms-wan-gateway.onrender.com"
+                             Background="#0d1117" Foreground="#f0f6fc" BorderBrush="#30363d" CornerRadius="4"/>
+                </StackPanel>
+
+                <!-- Username -->
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Username:" FontSize="13" Foreground="#c9d1d9"/>
+                    <TextBox Text="{Binding Username}" PlaceholderText="admin"
+                             Background="#0d1117" Foreground="#f0f6fc" BorderBrush="#30363d" CornerRadius="4"/>
+                </StackPanel>
+
+                <!-- Password -->
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Password:" FontSize="13" Foreground="#c9d1d9"/>
+                    <TextBox Text="{Binding Password}" PasswordChar="●"
+                             Background="#0d1117" Foreground="#f0f6fc" BorderBrush="#30363d" CornerRadius="4"/>
+                </StackPanel>
+
+                <!-- Status Feedback -->
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12"
+                           Foreground="{Binding IsError, Converter={x:Null}}"
+                           IsVisible="{Binding StatusMessage, Converter={x:Null}}"
+                           TextWrapping="Wrap" HorizontalAlignment="Center"/>
+
+                <!-- Login Button -->
+                <Button Content="Connect &amp; Login" Command="{Binding LoginCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Background="#e73455" Foreground="White" FontWeight="SemiBold"
+                        Padding="12,10" CornerRadius="4" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

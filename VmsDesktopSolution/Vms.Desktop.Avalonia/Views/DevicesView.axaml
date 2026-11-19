@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Vms.Desktop.Avalonia.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             x:Class="Vms.Desktop.Avalonia.Views.DevicesView"
+             x:DataType="vm:DevicesViewModel">
+
+    <Grid RowDefinitions="Auto,*" Margin="20" Background="#0b0e14">
+        <!-- Header -->
+        <Border Grid.Row="0" Margin="0,0,0,16">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="CCTV DEVICE MANAGEMENT" FontSize="18" FontWeight="Bold" Foreground="#e6edf3"/>
+                    <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="#8b949e"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="🔄 Refresh from Gateway" Command="{Binding RefreshDevicesCommand}"
+                        Background="#21262d" Foreground="White" Padding="12,6" CornerRadius="4"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Devices Table -->
+        <Border Grid.Row="1" Background="#161b22" BorderBrush="#30363d" BorderThickness="1" CornerRadius="6" Padding="12">
+            <ListBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                     Background="Transparent" BorderThickness="0">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="vm:VmsDeviceItem">
+                        <Border Margin="0,4" Padding="12" Background="#0d1117" BorderBrush="#21262d" BorderThickness="1" CornerRadius="4">
+                            <Grid ColumnDefinitions="*,180,100,100">
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#f0f6fc"/>
+                                    <TextBlock Text="{Binding Type}" FontSize="12" Foreground="#8b949e"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding IpOrCloudId}" VerticalAlignment="Center" Foreground="#58a6ff"/>
+                                <TextBlock Grid.Column="2" Text="{Binding ChannelCount, StringFormat='{}{0} Channels'}" VerticalAlignment="Center" Foreground="#c9d1d9"/>
+                                <TextBlock Grid.Column="3" Text="{Binding Status}" VerticalAlignment="Center" FontWeight="Bold" Foreground="#3fb950"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </Grid>
+</UserControl>

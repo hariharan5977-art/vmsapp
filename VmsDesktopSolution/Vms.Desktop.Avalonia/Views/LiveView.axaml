@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Vms.Desktop.Avalonia.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
+             x:Class="Vms.Desktop.Avalonia.Views.LiveView"
+             x:DataType="vm:LiveViewModel">
+
+    <Grid ColumnDefinitions="260,*" Background="#0b0e14">
+        <!-- Left Sidebar: Camera Tree -->
+        <Border Grid.Column="0" Background="#161b22" BorderBrush="#21262d" BorderThickness="0,0,1,0" Padding="14">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Top" Text="CAMERA DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="#8b949e" Margin="0,0,0,12"/>
+
+                <!-- Layout Buttons -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,16">
+                    <Button Content="1x1" Command="{Binding SetLayoutCommand}" CommandParameter="1" Background="#21262d" Foreground="White" Padding="8,4" CornerRadius="4"/>
+                    <Button Content="2x2" Command="{Binding SetLayoutCommand}" CommandParameter="4" Background="#21262d" Foreground="White" Padding="8,4" CornerRadius="4"/>
+                    <Button Content="3x3" Command="{Binding SetLayoutCommand}" CommandParameter="9" Background="#21262d" Foreground="White" Padding="8,4" CornerRadius="4"/>
+                    <Button Content="4x4" Command="{Binding SetLayoutCommand}" CommandParameter="16" Background="#21262d" Foreground="White" Padding="8,4" CornerRadius="4"/>
+                </StackPanel>
+
+                <ListBox ItemsSource="{Binding AvailableCameras}" SelectedItem="{Binding SelectedCamera}"
+                         Background="Transparent" BorderThickness="0" Foreground="#c9d1d9"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Right: Multi-Camera Video Tiles Grid -->
+        <Grid Grid.Column="1" Margin="8">
+            <ItemsControl ItemsSource="{Binding Tiles}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" Rows="2"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:LiveCameraTile">
+                        <Border Margin="4" Background="#000000" BorderBrush="#30363d" BorderThickness="1" CornerRadius="4">
+                            <Grid>
+                                <!-- Camera Preview Placeholder -->
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+                                    <TextBlock Text="📹" FontSize="36" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding CameraName}" FontSize="14" FontWeight="SemiBold" Foreground="#e6edf3" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding StreamInfo}" FontSize="12" Foreground="#8b949e" HorizontalAlignment="Center"/>
+                                    <Button Content="Toggle Live" Command="{Binding $parent[UserControl].((vm:LiveViewModel)DataContext).StartStreamingTileCommand}" CommandParameter="{Binding}"
+                                            Background="#21262d" Foreground="White" Padding="10,4" CornerRadius="4" HorizontalAlignment="Center"/>
+                                </StackPanel>
+
+                                <!-- Top Overlay Info -->
+                                <Border VerticalAlignment="Top" Background="#80000000" Padding="8,4">
+                                    <DockPanel LastChildFill="False">
+                                        <TextBlock Text="{Binding CameraName}" FontSize="11" Foreground="#58a6ff" DockPanel.Dock="Left"/>
+                                        <TextBlock Text="LIVE" FontSize="10" FontWeight="Bold" Foreground="#3fb950" DockPanel.Dock="Right" IsVisible="{Binding IsStreaming}"/>
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </Grid>
+</UserControl>

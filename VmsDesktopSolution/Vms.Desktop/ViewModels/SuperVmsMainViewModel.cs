@@ -13,6 +13,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using Vms.Core.Services;
 using Vms.Core.Models;
+using Vms.Desktop.Models;
 using Vms.SdkAdapter.Services;
 using Vms.Desktop.Views;
 

@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Vms.Desktop.Avalonia.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="750"
+        x:Class="Vms.Desktop.Avalonia.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="COLOR ON VMS — Cross-Platform Client (macOS / Linux / Windows)"
+        Width="1200" Height="800"
+        MinWidth="900" MinHeight="600"
+        Background="#0b0e14">
+
+    <Grid>
+        <!-- When NOT logged in: Full-window Login view -->
+        <ContentControl Content="{Binding CurrentView}" IsVisible="{Binding !IsLoggedIn}"/>
+
+        <!-- When logged in: Main Surveillance Shell -->
+        <Grid RowDefinitions="50,*" IsVisible="{Binding IsLoggedIn}">
+            <!-- Top Bar -->
+            <Border Grid.Row="0" Background="#161b22" BorderBrush="#21262d" BorderThickness="0,0,0,1" Padding="16,0">
+                <DockPanel LastChildFill="False">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" DockPanel.Dock="Left">
+                        <TextBlock Text="COLOR ON" FontSize="18" FontWeight="Bold" Foreground="#e73455"/>
+                        <TextBlock Text="VMS" FontSize="18" FontWeight="Bold" Foreground="#ffffff"/>
+                        <Border Background="#21262d" CornerRadius="4" Padding="6,2" Margin="10,0,0,0">
+                            <TextBlock Text="Cross-Platform (macOS / Linux)" FontSize="10" Foreground="#58a6ff"/>
+                        </Border>
+                    </StackPanel>
+
+                    <Button Content="Logout" Command="{Binding LogoutCommand}"
+                            DockPanel.Dock="Right" Background="#21262d" Foreground="#f85149"
+                            Padding="12,6" CornerRadius="4" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Bottom Body: Left Nav + Content -->
+            <Grid Grid.Row="1" ColumnDefinitions="80,*">
+                <!-- Left Nav Bar -->
+                <Border Grid.Column="0" Background="#161b22" BorderBrush="#21262d" BorderThickness="0,0,1,0" Padding="0,16">
+                    <StackPanel Spacing="16" HorizontalAlignment="Center">
+                        <Button Content="📹" FontSize="20" ToolTip.Tip="Live View"
+                                Command="{Binding NavigateCommand}" CommandParameter="Live"
+                                Background="#21262d" Foreground="White" Width="52" Height="50" CornerRadius="6"/>
+                        <Button Content="🎞️" FontSize="20" ToolTip.Tip="Playback"
+                                Command="{Binding NavigateCommand}" CommandParameter="Playback"
+                                Background="#21262d" Foreground="White" Width="52" Height="50" CornerRadius="6"/>
+                        <Button Content="🖥️" FontSize="20" ToolTip.Tip="Devices"
+                                Command="{Binding NavigateCommand}" CommandParameter="Devices"
+                                Background="#21262d" Foreground="White" Width="52" Height="50" CornerRadius="6"/>
+                        <Button Content="⚙️" FontSize="20" ToolTip.Tip="Settings"
+                                Command="{Binding NavigateCommand}" CommandParameter="Settings"
+                                Background="#21262d" Foreground="White" Width="52" Height="50" CornerRadius="6"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Center Content Area -->
+                <ContentControl Grid.Column="1" Content="{Binding CurrentView}"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

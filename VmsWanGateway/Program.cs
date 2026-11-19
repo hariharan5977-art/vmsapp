@@ -4,11 +4,17 @@ using Microsoft.IdentityModel.Tokens;
 using VmsWanGateway.Adapters;
 using VmsWanGateway.Auth;
 using VmsWanGateway.Background;
-using VmsWanGateway.Endpoints;
 using VmsWanGateway.Hubs;
 using VmsWanGateway.Relay;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ── Dynamic Port Binding (Render Cloud Migration Support) ─────────
+var renderPort = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrEmpty(renderPort))
+{
+    builder.WebHost.UseUrls($"http://*:{renderPort}");
+}
 
 // ── Windows Service support ───────────────────────────────────────
 builder.Host.UseWindowsService(opt => opt.ServiceName = "VmsWanGateway");
@@ -21,6 +27,9 @@ if (jwtConfig.Secret.Length < 32)
     throw new InvalidOperationException("Jwt:Secret must be at least 32 characters long!");
 
 builder.Services.AddSingleton(jwtConfig);
+
+// ── MVC Controllers ───────────────────────────────────────────────
+builder.Services.AddControllers();
 
 // ── TvtBridge HttpClient ──────────────────────────────────────────
 var bridgeBase = builder.Configuration["TvtBridge:BaseUrl"] ?? "http://localhost:5001";
@@ -84,8 +93,6 @@ builder.Services.AddSignalR(opt =>
 });
 
 // ── CORS ──────────────────────────────────────────────────────────
-// WPF desktop clients send null/custom-scheme origins, so we allow any origin.
-// Security is enforced via JWT authentication, not CORS.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(opt => opt.AddPolicy("WanPolicy", policy =>
 {
@@ -95,11 +102,9 @@ builder.Services.AddCors(opt => opt.AddPolicy("WanPolicy", policy =>
         policy.AllowAnyOrigin();
     policy.AllowAnyHeader()
           .AllowAnyMethod();
-    // Note: AllowCredentials() cannot be combined with AllowAnyOrigin()
     if (allowedOrigins.Length > 0)
         policy.AllowCredentials();
 }));
-
 
 // ── Relay Layer ───────────────────────────────────────────────────
 builder.Services.AddSingleton<RelaySessionStore>();
@@ -126,22 +131,41 @@ app.UseAuthorization();
 // ── SignalR Hub ───────────────────────────────────────────────────
 app.MapHub<VmsEventHub>("/hubs/events");
 
-// ── REST Endpoints ────────────────────────────────────────────────
-WanAuthEndpoints.Map(app);
-DeviceEndpoints.Map(app);
-StreamEndpoints.Map(app, app.Configuration);
-PlaybackEndpoints.Map(app);
-PtzEndpoints.Map(app);
-UserEndpoints.Map(app);
-UpdateEndpoints.Map(app);
+// ── MVC Controllers ───────────────────────────────────────────────
+app.MapControllers();
 
-
-// ── Health check (public, no auth) ───────────────────────────────
-app.MapGet("/wan/health", () => Results.Ok(new
+// ── WebSockets fallback routes ────────────────────────────────────
+app.Map("/wan/stream/live/ws/{sessionId}", async (HttpContext context, LiveStreamRelay relay) =>
 {
-    status    = "ok",
-    service   = "VmsWanGateway",
-    timestamp = DateTime.UtcNow
-}));
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = 400;
+        await context.Response.WriteAsync("Expected WebSocket request.");
+        return;
+    }
+
+    var sessionId = (string?)context.Request.RouteValues["sessionId"] ?? "";
+    var token = context.Request.Query["access_token"].FirstOrDefault();
+    if (string.IsNullOrEmpty(token) && !context.User.Identity?.IsAuthenticated == true)
+    {
+        context.Response.StatusCode = 401;
+        return;
+    }
+
+    using var ws = await context.WebSockets.AcceptWebSocketAsync();
+    await relay.AttachRemoteWebSocketAsync(sessionId, ws, context.RequestAborted);
+});
+
+app.Map("/wan/playback/ws/{sessionId}", async (HttpContext context, PlaybackRelay relay) =>
+{
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = 400;
+        return;
+    }
+    var sessionId = (string?)context.Request.RouteValues["sessionId"] ?? "";
+    using var ws = await context.WebSockets.AcceptWebSocketAsync();
+    await relay.AttachRemoteWebSocketAsync(sessionId, ws, context.RequestAborted);
+});
 
 app.Run();

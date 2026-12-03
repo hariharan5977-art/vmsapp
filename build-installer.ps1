@@ -1,6 +1,6 @@
 $SolutionDir = Get-Location
-$AppProject = "$SolutionDir\VmsDesktopSolution\Vms.Desktop\Vms.Desktop.csproj"
-$BridgeProject = "$SolutionDir\TvtBridge\TvtBridge.csproj"
+$AppProject = "$SolutionDir\frontend\Vms.Desktop\Vms.Desktop.csproj"
+$BridgeProject = "$SolutionDir\backend\TvtBridge\TvtBridge.csproj"
 $PublishDir = "$SolutionDir\BuildArtifacts\VMS_Publish"
 $InstallerDir = "$SolutionDir\VMS.Installer"
 $OutputMsiDir = "$SolutionDir\BuildArtifacts\MSI"

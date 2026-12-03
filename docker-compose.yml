@@ -4,7 +4,7 @@ services:
   tvtbridge:
     build:
       context: .
-      dockerfile: TvtBridge/Dockerfile
+      dockerfile: backend/TvtBridge/Dockerfile
     ports:
       - "5001:5001"
     environment:
@@ -14,7 +14,7 @@ services:
   wangateway:
     build:
       context: .
-      dockerfile: VmsWanGateway/Dockerfile
+      dockerfile: backend/VmsWanGateway/Dockerfile
     ports:
       - "5002:5002"
     environment:

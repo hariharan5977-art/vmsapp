@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Vms.Desktop.Avalonia.ViewModels"
+             xmlns:models="clr-namespace:Vms.Desktop.Avalonia.Models"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
              x:Class="Vms.Desktop.Avalonia.Views.DevicesView"
              x:DataType="vm:DevicesViewModel">
@@ -25,7 +26,7 @@
             <ListBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
                      Background="Transparent" BorderThickness="0">
                 <ListBox.ItemTemplate>
-                    <DataTemplate DataType="vm:VmsDeviceItem">
+                    <DataTemplate DataType="models:VmsDeviceItem">
                         <Border Margin="0,4" Padding="12" Background="#0d1117" BorderBrush="#21262d" BorderThickness="1" CornerRadius="4">
                             <Grid ColumnDefinitions="*,180,100,100">
                                 <StackPanel Grid.Column="0">

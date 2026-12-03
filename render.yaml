@@ -2,7 +2,7 @@ services:
   - type: web
     name: vms-wan-gateway
     env: docker
-    dockerfilePath: ./VmsWanGateway/Dockerfile
+    dockerfilePath: ./backend/VmsWanGateway/Dockerfile
     dockerContext: .
     plan: standard
     region: singapore

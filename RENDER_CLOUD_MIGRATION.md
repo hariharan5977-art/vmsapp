@@ -50,7 +50,7 @@ The repository now contains a root [`render.yaml`](./render.yaml) specification 
 4. Render will automatically detect [`render.yaml`](./render.yaml) and configure the service:
    - **Service Name:** `vms-wan-gateway`
    - **Environment:** Docker
-   - **Dockerfile Path:** `./VmsWanGateway/Dockerfile`
+   - **Dockerfile Path:** `./backend/VmsWanGateway/Dockerfile`
    - **Region:** Singapore (`singapore`)
    - **Health Check Path:** `/wan/health`
 5. Click **Apply**. Render will automatically build the Docker image and deploy the live web service.
@@ -65,7 +65,7 @@ If creating the web service manually on Render without Blueprints:
 3. Configure the settings:
    - **Name:** `vms-wan-gateway`
    - **Language:** `Docker`
-   - **Dockerfile Path:** `./VmsWanGateway/Dockerfile`
+   - **Dockerfile Path:** `./backend/VmsWanGateway/Dockerfile`
    - **Docker Context:** `.`
    - **Branch:** `main`
 4. In **Environment Variables**, add:

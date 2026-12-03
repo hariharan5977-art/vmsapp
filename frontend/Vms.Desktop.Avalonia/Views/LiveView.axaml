@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:Vms.Desktop.Avalonia.ViewModels"
+             xmlns:models="clr-namespace:Vms.Desktop.Avalonia.Models"
              mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
              x:Class="Vms.Desktop.Avalonia.Views.LiveView"
              x:DataType="vm:LiveViewModel">
@@ -35,7 +36,7 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:LiveCameraTile">
+                    <DataTemplate DataType="models:LiveCameraTile">
                         <Border Margin="4" Background="#000000" BorderBrush="#30363d" BorderThickness="1" CornerRadius="4">
                             <Grid>
                                 <!-- Camera Preview Placeholder -->

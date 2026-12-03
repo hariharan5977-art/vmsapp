@@ -36,7 +36,7 @@ The cross-platform client utilizes a **decoupled gateway model**: instead of lin
 
 ## 2. Project Location
 
-* **Project File**: `VmsDesktopSolution/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj`
+* **Project File**: `frontend/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj`
 * **Target Framework**: `net9.0` (pure cross-platform)
 * **Design Pattern**: MVVM / MVC with CommunityToolkit.Mvvm
 
@@ -48,7 +48,7 @@ You can build and publish self-contained executables for macOS from any develope
 
 ### A. macOS Apple Silicon (M1, M2, M3, M4)
 ```bash
-dotnet publish VmsDesktopSolution/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
+dotnet publish frontend/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
   -c Release \
   -r osx-arm64 \
   --self-contained true \
@@ -58,7 +58,7 @@ dotnet publish VmsDesktopSolution/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.cspr
 
 ### B. macOS Intel (x64)
 ```bash
-dotnet publish VmsDesktopSolution/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
+dotnet publish frontend/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
   -c Release \
   -r osx-x64 \
   --self-contained true \
@@ -81,7 +81,7 @@ chmod +x "ColorOnVms.app/Contents/MacOS/ColorOnVms"
 
 ### A. Linux x64 (Ubuntu, Debian, Fedora, Arch)
 ```bash
-dotnet publish VmsDesktopSolution/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
+dotnet publish frontend/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
   -c Release \
   -r linux-x64 \
   --self-contained true \
@@ -91,7 +91,7 @@ dotnet publish VmsDesktopSolution/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.cspr
 
 ### B. Linux ARM64 (Raspberry Pi 4/5, Nvidia Jetson)
 ```bash
-dotnet publish VmsDesktopSolution/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
+dotnet publish frontend/Vms.Desktop.Avalonia/Vms.Desktop.Avalonia.csproj \
   -c Release \
   -r linux-arm64 \
   --self-contained true \

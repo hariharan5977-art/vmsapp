@@ -3,16 +3,16 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 # Copy project files
-COPY ["VmsWanGateway/VmsWanGateway.csproj", "VmsWanGateway/"]
+COPY ["backend/VmsWanGateway/VmsWanGateway.csproj", "backend/VmsWanGateway/"]
 
 # Restore dependencies
-RUN dotnet restore "VmsWanGateway/VmsWanGateway.csproj"
+RUN dotnet restore "backend/VmsWanGateway/VmsWanGateway.csproj"
 
 # Copy entire source
 COPY . .
 
 # Publish release build
-WORKDIR "/src/VmsWanGateway"
+WORKDIR "/src/backend/VmsWanGateway"
 RUN dotnet publish "VmsWanGateway.csproj" -c Release -o /app/publish
 
 # Final stage - using lightweight Linux ASP.NET Core runtime

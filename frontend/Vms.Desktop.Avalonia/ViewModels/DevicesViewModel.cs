@@ -2,19 +2,11 @@ using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Vms.Desktop.Avalonia.Models;
 using Vms.Desktop.Avalonia.Services;
 
 namespace Vms.Desktop.Avalonia.ViewModels
 {
-    public class VmsDeviceItem : ObservableObject
-    {
-        public string Name { get; set; } = "";
-        public string IpOrCloudId { get; set; } = "";
-        public string Status { get; set; } = "Online";
-        public int ChannelCount { get; set; } = 8;
-        public string Type { get; set; } = "NVR";
-    }
-
     public partial class DevicesViewModel : ViewModelBase
     {
         private readonly WanApiService _api;

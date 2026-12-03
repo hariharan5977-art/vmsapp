@@ -25,9 +25,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\VmsDesktopSolution\Vms.Core\Vms.Core.csproj" />
-    <ProjectReference Include="..\VmsDesktopSolution\Vms.SdkAdapter\Vms.SdkAdapter.csproj" />
-    <ProjectReference Include="..\VmsDesktopSolution\Vms.Desktop\Vms.Desktop.csproj" />
+    <ProjectReference Include="..\frontend\Vms.Core\Vms.Core.csproj" />
+    <ProjectReference Include="..\frontend\Vms.SdkAdapter\Vms.SdkAdapter.csproj" />
+    <ProjectReference Include="..\frontend\Vms.Desktop\Vms.Desktop.csproj" />
   </ItemGroup>
 
 </Project>

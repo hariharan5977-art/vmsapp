@@ -1,6 +1,6 @@
 Stop-Process -Name dotnet -Force -ErrorAction SilentlyContinue
 cd "d:\project - Copy\backend\TvtBridge"
-$sdkSource = "d:\project - Copy\NetSdk.csharp.win.1.3.2.202512011718\Windows\bin_release\Release_vcx_x64"
+$sdkSource = "d:\project - Copy\backend\NetSdk.csharp.win.1.3.2.202512011718\Windows\bin_release\Release_vcx_x64"
 $sdkDest1 = "d:\project - Copy\backend\TvtBridge\bin\Debug\net9.0-windows"
 $sdkDest2 = "d:\project - Copy\backend\TvtBridge\bin\Debug\net9.0-windows\win-x64"
 

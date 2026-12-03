@@ -2,9 +2,9 @@ $SolutionDir = Get-Location
 $AppProject = "$SolutionDir\frontend\Vms.Desktop\Vms.Desktop.csproj"
 $BridgeProject = "$SolutionDir\backend\TvtBridge\TvtBridge.csproj"
 $PublishDir = "$SolutionDir\BuildArtifacts\VMS_Publish"
-$InstallerDir = "$SolutionDir\VMS.Installer"
+$InstallerDir = "$SolutionDir\frontend\VMS.Installer"
 $OutputMsiDir = "$SolutionDir\BuildArtifacts\MSI"
-$SdkPath = "$SolutionDir\NetSdk.csharp.win.1.3.2.202512011718\Windows\bin_release\Release_vcx_x64"
+$SdkPath = "$SolutionDir\backend\NetSdk.csharp.win.1.3.2.202512011718\Windows\bin_release\Release_vcx_x64"
 
 if (Test-Path $PublishDir) { Remove-Item -Recurse -Force $PublishDir }
 if (Test-Path $OutputMsiDir) { Remove-Item -Recurse -Force $OutputMsiDir }
@@ -97,13 +97,13 @@ foreach ($file in $files) {
 }
 
 $xml += "    </ComponentGroup>`n  </Fragment>`n</Wix>"
-$xml | Out-File -FilePath "$SolutionDir\VMS.Installer\Dependencies.wxs" -Encoding utf8
+$xml | Out-File -FilePath "$InstallerDir\Dependencies.wxs" -Encoding utf8
 
 # Code Signing Step for Binaries
 Write-Host "Signing application executables and libraries..." -ForegroundColor Cyan
 $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -match "ColorOn VMS Enterprise" } | Select-Object -First 1
 if (-not $cert) {
-    & "$SolutionDir\scripts\create-codesign-cert.ps1"
+    & "$SolutionDir\frontend\scripts\create-codesign-cert.ps1"
     $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -match "ColorOn VMS Enterprise" } | Select-Object -First 1
 }
 

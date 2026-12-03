@@ -50,7 +50,7 @@
   <!-- Copy native DLLs from root SDK folder to output directory -->
   <Target Name="CopyNativeDlls" BeforeTargets="Build">
     <PropertyGroup>
-       <NetSdkPath>..\..\NetSdk.csharp.win.1.3.2.202512011718\Windows\bin_release\Release_vcx_x64</NetSdkPath>
+       <NetSdkPath>..\..\backend\NetSdk.csharp.win.1.3.2.202512011718\Windows\bin_release\Release_vcx_x64</NetSdkPath>
     </PropertyGroup>
     <ItemGroup>
       <NativeDlls Include="$(NetSdkPath)\*.dll" />

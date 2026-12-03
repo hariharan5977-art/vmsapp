@@ -41,13 +41,13 @@ The system is now configured to deploy and run on **Render Cloud (render.com)**.
 
 ### 2. Automated Blueprint Deployment via `render.yaml`
 
-The repository now contains a root [`render.yaml`](./render.yaml) specification file.
+The repository contains a root [`render.yaml`](../render.yaml) specification file.
 
 #### Steps to Deploy on Render:
 1. Log in to your [Render Dashboard](https://dashboard.render.com/).
 2. Click **New +** and select **Blueprint**.
 3. Connect your GitHub repository (`hariirah070-lab/coloron-vms`).
-4. Render will automatically detect [`render.yaml`](./render.yaml) and configure the service:
+4. Render will automatically detect [`render.yaml`](../render.yaml) and configure the service:
    - **Service Name:** `vms-wan-gateway`
    - **Environment:** Docker
    - **Dockerfile Path:** `./backend/VmsWanGateway/Dockerfile`

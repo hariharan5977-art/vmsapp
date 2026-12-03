@@ -1,9 +1,9 @@
-$SolutionDir = Get-Location
+$SolutionDir = Split-Path -Parent $PSScriptRoot
 $AppProject = "$SolutionDir\frontend\Vms.Desktop\Vms.Desktop.csproj"
 $BridgeProject = "$SolutionDir\backend\TvtBridge\TvtBridge.csproj"
-$PublishDir = "$SolutionDir\BuildArtifacts\VMS_Publish"
-$InstallerDir = "$SolutionDir\frontend\VMS.Installer"
-$OutputMsiDir = "$SolutionDir\BuildArtifacts\MSI"
+$PublishDir = "$PSScriptRoot\BuildArtifacts\VMS_Publish"
+$InstallerDir = "$PSScriptRoot\VMS.Installer"
+$OutputMsiDir = "$PSScriptRoot\BuildArtifacts\MSI"
 $SdkPath = "$SolutionDir\backend\NetSdk.csharp.win.1.3.2.202512011718\Windows\bin_release\Release_vcx_x64"
 
 if (Test-Path $PublishDir) { Remove-Item -Recurse -Force $PublishDir }
@@ -132,7 +132,7 @@ if ((Test-Path $msiFile) -and $cert) {
 }
 
 # Copy certificate helper installer into MSI folder
-$CertDir = "$SolutionDir\BuildArtifacts\Certificate"
+$CertDir = "$PSScriptRoot\BuildArtifacts\Certificate"
 if (Test-Path "$CertDir\ColorOn_Certificate.cer") {
     Copy-Item "$CertDir\ColorOn_Certificate.cer" -Destination $OutputMsiDir -Force
 }

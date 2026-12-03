@@ -17,12 +17,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="test_login_script.cs" />
-    <Compile Remove="scratch\**" />
-    <None Include="scratch\**" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.1.0" />
     <PackageReference Include="MongoDB.Driver" Version="3.7.0" />
     <PackageReference Include="NAudio" Version="2.2.1" />

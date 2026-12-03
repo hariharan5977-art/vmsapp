@@ -19,8 +19,7 @@ Professional-grade Video Management System (VMS) with a strict two-folder MVC ar
 - **`VmsWanGateway/`**: ASP.NET Core 8.0 MVC Cloud Gateway (Render Cloud & Docker ready).
 - **`TvtBridge/`**: ASP.NET Core 9.0 MVC Hardware Bridge for P2P NAT, live streaming, playback, and MongoDB persistence.
 - **`TvtVms/`**: Native video engine and core libraries.
-- **`NetSdk.csharp.win.1.3.2.202512011718/` & `NetSdk.cpp.win.1.3.2.202512021353/`**: Native TVT SDK binaries and headers.
-- **`DbFixer/`**: Database maintenance utility.
+- **`NetSdk.csharp.win.1.3.2.202512011718/`**: Native 64-bit TVT SDK binaries.
 
 ---
 
